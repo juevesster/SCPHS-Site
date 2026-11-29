@@ -6,6 +6,8 @@
   <title>Contact Us – Sta. Cruz Pingkian High School (SCPHS)</title>
   <meta name="description" content="Contact Sta. Cruz Pingkian High School (School ID: 300648) – address, phone, email, office hours, map, and inquiry form." />
   <link rel="stylesheet" href="../assets/css/styles.css" />
+  <script type="module" src="../../assets/js/message-notifier.js"></script>
+
   <style>
     :root {
       --ct-primary: #0f4c81;
@@ -618,6 +620,75 @@
     </div>
   </footer>
 
+    <script type="module">
+    import { db } from "../assets/js/firebase-config.js";
+    import { collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // ... keep your existing clock & copy-to-clipboard code ...
+
+    const form = document.getElementById("scphs-contact-form");
+    const statusBox = document.getElementById("form-status");
+    const submitBtn = document.getElementById("btn-send-message");
+
+    function showAlert(type, msg) {
+      statusBox.className = `ct-alert ${type}`;
+      statusBox.textContent = msg;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (form.querySelector('input[name="_gotcha"]').value) return;
+
+      const name = document.getElementById("sender-name").value.trim();
+      const email = document.getElementById("sender-email").value.trim();
+      const phone = document.getElementById("sender-phone").value.trim();
+      const topic = document.getElementById("inquiry-topic").value;
+      const message = document.getElementById("sender-message").value.trim();
+
+      if (!name || !email || !message) {
+        showAlert("err", "Please complete your full name, email address, and message.");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Sending Message...";
+
+      try {
+        // 1. Save directly to Firestore for real-time Admin & Guidance Inbox
+        await addDoc(collection(db, "school_messages"), {
+          source: "contact_page",
+          topic,
+          senderName: name,
+          senderEmail: email,
+          senderPhone: phone || "Not provided",
+          message,
+          status: "unread",
+          createdAt: serverTimestamp()
+        });
+
+        // 2. Also send email copy via Formspree (non-blocking)
+        fetch(form.getAttribute("action"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({
+            _subject: `[SCPHS Contact • ${topic}] Inquiry from ${name}`,
+            _replyto: email,
+            source: "SCPHS Main Contact Page",
+            name, email, phone: phone || "Not provided", topic, message
+          })
+        }).catch(() => {});
+
+        showAlert("ok", "Thank you! Your message has been delivered to Sta. Cruz Pingkian High School.");
+        form.reset();
+      } catch (err) {
+        console.error("Message delivery error:", err);
+        showAlert("err", "Could not send online right now. Please email 300648@deped.gov.ph or call +63 967-8848989.");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Send Message";
+      }
+    });
+  </script>
   <!-- Chatbot mount & loader -->
   <div id="scphs-chatbot-root"></div>
   <script>
