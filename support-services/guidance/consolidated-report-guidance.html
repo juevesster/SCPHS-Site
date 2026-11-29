@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DepEd Consolidated Guidance & Child Protection Report | SCPHS</title>
+  <link rel="stylesheet" href="../../assets/css/styles.css" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --gc-primary: #0f4c81;
+      --gc-border: #cbd5e1;
+      --gc-text-main: #0f172a;
+      --gc-text-muted: #475569;
+      --bg-page: #f1f5f9;
+      --accent-blue: #2563eb;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --warn-bg: #fef9c3;
+      --warn-text: #854d0e;
+      --danger-bg: #fee2e2;
+      --danger-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      background: var(--bg-page);
+      color: var(--gc-text-main);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+
+    .page-wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .back-link {
+      color: var(--accent-blue);
+      text-decoration: none;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 1px solid var(--gc-border);
+      background: #fff;
+      color: var(--gc-text-main);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover { background: #f8fafc; }
+    .btn-primary { background: var(--gc-primary); color: #fff; border-color: var(--gc-primary); }
+    .btn-primary:hover { background: #0c3d68; }
+    .btn-excel { background: #15803d; color: #fff; border-color: #15803d; }
+    .btn-excel:hover { background: #166534; }
+
+    .panel {
+      background: #fff;
+      border: 1px solid var(--gc-border);
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--gc-text-muted);
+      margin-bottom: 5px;
+    }
+
+    .field-group select,
+    .field-group input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--gc-border);
+      border-radius: 7px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--gc-text-main);
+    }
+
+    .status-note {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--gc-text-muted);
+    }
+
+    /* DepEd Official Sheet */
+    .report-sheet {
+      background: #fff;
+      border: 1px solid var(--gc-border);
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    .deped-header {
+      text-align: center;
+      margin-bottom: 18px;
+      line-height: 1.35;
+    }
+
+    .deped-header .sub { font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+    .deped-header .school { font-size: 1.05rem; font-weight: 800; color: var(--gc-primary); margin-top: 2px; }
+    .deped-header .title { font-size: 1.15rem; font-weight: 800; text-transform: uppercase; margin-top: 8px; }
+    .deped-header .period-line { font-size: 0.92rem; font-weight: 600; color: var(--gc-text-muted); margin-top: 4px; }
+
+    .meta-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px 18px;
+      background: #f8fafc;
+      border: 1px solid var(--gc-border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 20px;
+      font-size: 0.88rem;
+    }
+
+    .meta-strip input,
+    .meta-strip select {
+      border: none;
+      border-bottom: 1px dashed #94a3b8;
+      background: transparent;
+      font-weight: 600;
+      color: var(--gc-text-main);
+      padding: 2px 4px;
+      width: 100%;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .kpi-card {
+      border: 1px solid var(--gc-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: #f8fafc;
+    }
+
+    .kpi-card .label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--gc-text-muted); }
+    .kpi-card .val { font-size: 1.45rem; font-weight: 800; color: var(--gc-primary); margin-top: 4px; }
+
+    .section-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--gc-primary);
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--gc-primary);
+      padding-bottom: 6px;
+      margin: 24px 0 12px;
+    }
+
+    .table-responsive {
+      overflow-x: auto;
+      margin-bottom: 16px;
+    }
+
+    table.report-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+
+    table.report-table th,
+    table.report-table td {
+      border: 1px solid #64748b;
+      padding: 7px 8px;
+      vertical-align: top;
+    }
+
+    table.report-table th {
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .center { text-align: center; }
+
+    .editable-cell {
+      min-width: 90px;
+      outline: none;
+      background: #fffbeb;
+    }
+
+    .editable-cell:focus {
+      outline: 2px solid var(--accent-blue);
+      background: #fff;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .pill-resolved { background: var(--success-bg); color: var(--success-text); }
+    .pill-ongoing { background: var(--warn-bg); color: var(--warn-text); }
+    .pill-referred { background: var(--danger-bg); color: var(--danger-text); }
+
+    .signatories {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 24px;
+      margin-top: 32px;
+      page-break-inside: avoid;
+    }
+
+    .sig-box {
+      font-size: 0.86rem;
+    }
+
+    .sig-line {
+      border-bottom: 1px solid #0f172a;
+      margin-top: 36px;
+      margin-bottom: 4px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .sig-role {
+      font-size: 0.78rem;
+      color: var(--gc-text-muted);
+      text-align: center;
+    }
+
+    #loading-box, #denied-box {
+      text-align: center;
+      padding: 48px 20px;
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid var(--gc-border);
+    }
+
+    @media print {
+      @page { size: A4 landscape; margin: 10mm; }
+      body { background: #fff; }
+      .page-wrap { max-width: none; padding: 0; }
+      .top-bar, .panel, #loading-box, #denied-box { display: none !important; }
+      .report-sheet { border: none; box-shadow: none; padding: 0; border-radius: 0; }
+      .editable-cell { background: transparent !important; }
+      .table-responsive { overflow: visible; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <div class="top-bar">
+      <a href="index.html" class="back-link">← Back to Guidance Center</a>
+      <div class="toolbar">
+        <button type="button" class="btn" id="btn-save-local">💾 Save Period Notes</button>
+        <button type="button" class="btn btn-excel" id="btn-export-xlsx">📊 Export Excel (.xlsx)</button>
+        <button type="button" class="btn btn-primary" id="btn-print">🖨️ Print Consolidated Report</button>
+      </div>
+    </div>
+
+    <div id="loading-box">Loading Guidance & Child Protection records from Firestore...</div>
+    <div id="denied-box" style="display:none;">
+      <h2 style="color:#dc2626; margin-top:0;">Access Restricted</h2>
+      <p>Please sign in with a Guidance Counselor, Teacher, or Admin account to generate consolidated reports.</p>
+    </div>
+
+    <div id="report-app" style="display:none;">
+      <!-- Period & Filter Controls -->
+      <div class="panel">
+        <div class="controls-grid">
+          <div class="field-group">
+            <label for="period-mode">Report Frequency</label>
+            <select id="period-mode">
+              <option value="monthly">Monthly Report</option>
+              <option value="quarterly">Quarterly Report</option>
+              <option value="annual">Annual Report</option>
+            </select>
+          </div>
+
+          <div class="field-group" id="month-picker-wrap">
+            <label for="month-picker">Month</label>
+            <input type="month" id="month-picker" />
+          </div>
+
+          <div class="field-group" id="quarter-picker-wrap" style="display:none;">
+            <label for="quarter-picker">Quarter</label>
+            <select id="quarter-picker">
+              <option value="Q1">1st Quarter (Jun – Aug)</option>
+              <option value="Q2">2nd Quarter (Sep – Nov)</option>
+              <option value="Q3">3rd Quarter (Dec – Feb)</option>
+              <option value="Q4">4th Quarter (Mar – May)</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="school-year">School Year</label>
+            <input type="text" id="school-year" value="2026-2027" />
+          </div>
+
+          <div class="field-group">
+            <label for="grade-filter">Grade Level</label>
+            <select id="grade-filter">
+              <option value="ALL">All Grade Levels</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="category-filter">Case Focus</label>
+            <select id="category-filter">
+              <option value="ALL">All Guidance Matters</option>
+              <option value="BULLYING">Bullying Only (RA 10627)</option>
+              <option value="CAR">CAR Only</option>
+              <option value="CICL">CICL Only</option>
+              <option value="CHILD_ABUSE">Child Abuse / Discipline</option>
+            </select>
+          </div>
+        </div>
+        <div class="status-note" id="filter-summary">Showing records for the selected period.</div>
+      </div>
+
+      <!-- Printable DepEd Consolidated Sheet -->
+      <div class="report-sheet" id="report-sheet">
+        <div class="deped-header">
+          <div class="sub">Republic of the Philippines • Department of Education</div>
+          <div class="sub">Region II – Cagayan Valley • Schools Division of Nueva Vizcaya</div>
+          <div class="school">STA. CRUZ PINGKIAN HIGH SCHOOL (School ID: 300648)</div>
+          <div class="title" id="report-main-title">Monthly Consolidated Guidance & Child Protection Report</div>
+          <div class="period-line" id="report-period-subtitle">Period Covered: — | School Year 2026–2027</div>
+        </div>
+
+        <div class="meta-strip">
+          <div><strong>District / Municipality:</strong> <input type="text" id="meta-municipality" value="Kayapa, Nueva Vizcaya" /></div>
+          <div><strong>Date Prepared:</strong> <input type="date" id="meta-date-prepared" /></div>
+          <div><strong>Child Protection Focal / Counselor:</strong> <input type="text" id="meta-counselor" placeholder="Enter name of Guidance Counselor / Designate" /></div>
+          <div><strong>School Head:</strong> <input type="text" id="meta-principal" placeholder="Enter name of School Head" /></div>
+        </div>
+
+        <!-- Summary KPIs -->
+        <div class="kpi-row">
+          <div class="kpi-card"><div class="label">Total Cases</div><div class="val" id="kpi-total">0</div></div>
+          <div class="kpi-card"><div class="label">Bullying (RA 10627)</div><div class="val" id="kpi-bullying">0</div></div>
+          <div class="kpi-card"><div class="label">CAR Cases</div><div class="val" id="kpi-car">0</div></div>
+          <div class="kpi-card"><div class="label">CICL Cases</div><div class="val" id="kpi-cicl">0</div></div>
+          <div class="kpi-card"><div class="label">Resolved</div><div class="val" id="kpi-resolved">0</div></div>
+          <div class="kpi-card"><div class="label">Ongoing / Referred</div><div class="val" id="kpi-active">0</div></div>
+        </div>
+
+        <!-- Section A: Consolidated Tally Matrix by Case Type & Sex -->
+        <div class="section-title">I. Consolidated Summary Matrix by Case Classification & Sex</div>
+        <div class="table-responsive">
+          <table class="report-table" id="summary-matrix-table">
+            <thead>
+              <tr>
+                <th rowspan="2" style="width:28%;">Case Classification / Guidance Matter</th>
+                <th colspan="3">No. of Cases / Learners Involved</th>
+                <th colspan="3">Case Status</th>
+                <th rowspan="2">Remarks / Period Notes</th>
+              </tr>
+              <tr>
+                <th>Male</th>
+                <th>Female</th>
+                <th>Total</th>
+                <th>Resolved</th>
+                <th>Ongoing</th>
+                <th>Referred</th>
+              </tr>
+            </thead>
+            <tbody id="summary-matrix-body"></tbody>
+          </table>
+        </div>
+
+        <!-- Section B: Consolidated Bullying Incidents (Anti-Bullying / Child Protection Detail) -->
+        <div class="section-title">II. Consolidated Bullying & Child Protection Incident Log (RA 10627 / D.O. 40 & 55)</div>
+        <div class="table-responsive">
+          <table class="report-table" id="bullying-detail-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Date</th>
+                <th>Case Type / Nature of Bullying</th>
+                <th>Learner Involved (Name / Sex / Grade-Section)</th>
+                <th>Alleged Offender / Details (Editable)</th>
+                <th>Intervention / Action Taken (Editable)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="bullying-detail-body"></tbody>
+          </table>
+        </div>
+
+        <!-- Section C: All Filtered Guidance Matters Register -->
+        <div class="section-title">III. Complete Guidance & Discipline Case Register (Selected Period)</div>
+        <div class="table-responsive">
+          <table class="report-table" id="all-cases-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Date</th>
+                <th>LRN</th>
+                <th>Learner Name</th>
+                <th>Sex</th>
+                <th>Grade & Section</th>
+                <th>Classification</th>
+                <th>Case / Violation / Intervention</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="all-cases-body"></tbody>
+          </table>
+        </div>
+
+        <!-- Signatories -->
+        <div class="signatories">
+          <div class="sig-box">
+            <div>Prepared and Submitted by:</div>
+            <div class="sig-line" id="sig-counselor-name">Guidance Counselor / Designate</div>
+            <div class="sig-role">Guidance & Counseling / Child Protection Committee</div>
+          </div>
+          <div class="sig-box">
+            <div>Concurred / Noted by:</div>
+            <div class="sig-line" id="sig-principal-name">School Head</div>
+            <div class="sig-role">School Principal, Sta. Cruz Pingkian High School</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { auth, db } from "../../assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getCurrentUserProfile } from "../../assets/js/roles.js";
+
+    const STORAGE_KEY = "scphs_consolidated_guidance_report_v1";
+
+    const loadingBox = document.getElementById("loading-box");
+    const deniedBox = document.getElementById("denied-box");
+    const reportApp = document.getElementById("report-app");
+
+    const periodModeEl = document.getElementById("period-mode");
+    const monthPickerEl = document.getElementById("month-picker");
+    const quarterPickerEl = document.getElementById("quarter-picker");
+    const schoolYearEl = document.getElementById("school-year");
+    const gradeFilterEl = document.getElementById("grade-filter");
+    const categoryFilterEl = document.getElementById("category-filter");
+
+    let ALL_RECORDS = [];
+    let CURRENT_FILTERED = [];
+
+    // Initialize default dates
+    const now = new Date();
+    const localYearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    monthPickerEl.value = localYearMonth;
+    document.getElementById("meta-date-prepared").value = now.toISOString().slice(0, 10);
+
+    function normalizeSex(sexRaw) {
+      const s = String(sexRaw || "").trim().toLowerCase();
+      if (s === "m" || s === "male" || s === "boy") return "Male";
+      if (s === "f" || s === "female" || s === "girl") return "Female";
+      return "Unspecified";
+    }
+
+    function normalizeStatus(statusRaw) {
+      const s = String(statusRaw || "").toLowerCase();
+      if (s.includes("resolv") || s.includes("close") || s.includes("settled")) return "Resolved";
+      if (s.includes("refer") || s.includes("mswdo") || s.includes("dswd") || s.includes("pnp")) return "Referred";
+      return "Ongoing";
+    }
+
+    function classifyRecord(text, explicitType) {
+      const t = `${explicitType || ""} ${text || ""}`.toLowerCase();
+      if (t.includes("cicl") || t.includes("conflict with the law")) return "CICL";
+      if (t.includes("car") || t.includes("at risk")) return "CAR";
+      if (
+        t.includes("bully") ||
+        t.includes("physical bullying") ||
+        t.includes("social bullying") ||
+        t.includes("cyber bullying") ||
+        t.includes("retaliation") ||
+        t.includes("class c")
+      ) {
+        return "BULLYING";
+      }
+      if (t.includes("abuse") || t.includes("assault") || t.includes("injury") || t.includes("class d")) {
+        return "CHILD_ABUSE";
+      }
+      return "DISCIPLINE_GUIDANCE";
+    }
+
+    function parseDateSafe(val) {
+      if (!val) return null;
+      if (typeof val?.toDate === "function") return val.toDate();
+      if (typeof val === "number") return new Date(val);
+      const d = new Date(val);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    function formatDateStr(d) {
+      if (!d) return "—";
+      return d.toISOString().slice(0, 10);
+    }
+
+    function matchesPeriod(recordDate) {
+      const mode = periodModeEl.value;
+      if (mode === "annual") return true;
+      if (!recordDate) return true; // Keep undated entries if needed or filter below
+
+      if (mode === "monthly") {
+        const [yStr, mStr] = (monthPickerEl.value || localYearMonth).split("-");
+        return recordDate.getFullYear() === Number(yStr) && (recordDate.getMonth() + 1) === Number(mStr);
+      }
+
+      if (mode === "quarterly") {
+        // DepEd school calendar quarters: Q1 (Jun-Aug), Q2 (Sep-Nov), Q3 (Dec-Feb), Q4 (Mar-May)
+        const m = recordDate.getMonth() + 1;
+        const q = quarterPickerEl.value;
+        if (q === "Q1") return [6, 7, 8].includes(m);
+        if (q === "Q2") return [9, 10, 11].includes(m);
+        if (q === "Q3") return [12, 1, 2].includes(m);
+        if (q === "Q4") return [3, 4, 5].includes(m);
+      }
+      return true;
+    }
+
+    async function loadAllGuidanceData() {
+      const records = [];
+      const gradesSet = new Set();
+
+      const classesSnap = await getDocs(collection(db, "classes"));
+      for (const classDoc of classesSnap.docs) {
+        const classData = classDoc.data();
+        const classLabel = classData.classLabel || classData.sectionName || "Unassigned Section";
+        const gradeMatch = classLabel.match(/grade\s*\d+|\d+/i);
+        const gradeLabel = gradeMatch ? gradeMatch[0].replace(/^grade\s*/i, "Grade ") : "Other";
+        if (gradeLabel !== "Other") gradesSet.add(gradeLabel);
+
+        const studentsSnap = await getDocs(collection(db, "classes", classDoc.id, "students"));
+        for (const studentDoc of studentsSnap.docs) {
+          const s = studentDoc.data();
+          const studentName = s.fullName || [s.lastName, s.firstName].filter(Boolean).join(", ") || "Unnamed Learner";
+          const lrn = s.lrn || "NO LRN";
+          const sex = normalizeSex(s.sex || s.gender);
+
+          // 1. Violations array on student doc
+          const violations = Array.isArray(s.violations) ? s.violations : [];
+          violations.forEach((v, idx) => {
+            const vObj = typeof v === "string" ? { violation: v } : (v || {});
+            const d = parseDateSafe(vObj.date || vObj.timestamp || vObj.createdAt);
+            const desc = vObj.violation || vObj.description || "Recorded Violation";
+            const cat = classifyRecord(desc, vObj.category);
+            records.push({
+              id: `viol_${studentDoc.id}_${idx}`,
+              source: "violations",
+              dateObj: d,
+              dateStr: vObj.date || formatDateStr(d),
+              lrn,
+              studentName,
+              sex,
+              gradeLabel,
+              classLabel,
+              category: cat,
+              nature: desc,
+              offenderDetails: vObj.offender || "—",
+              intervention: vObj.intervention || vObj.actionTaken || "Guidance counseling / conference",
+              status: normalizeStatus(vObj.status)
+            });
+          });
+
+          // 2. case_monitoring subcollection
+          try {
+            const cmSnap = await getDocs(collection(db, "classes", classDoc.id, "students", studentDoc.id, "case_monitoring"));
+            cmSnap.forEach(cmDoc => {
+              const cm = cmDoc.data();
+              const bullyingTypes = Array.isArray(cm.bullyingTypes) ? cm.bullyingTypes.join(", ") : "";
+              const combinedText = `${cm.caseType || ""} ${cm.category || ""} ${bullyingTypes} ${cm.description || ""}`;
+              const cat = classifyRecord(combinedText, cm.category);
+              const d = parseDateSafe(cm.incidentDate || cm.dateOpened || cm.createdAt || cm.timestamp);
+              records.push({
+                id: `cm_${cmDoc.id}`,
+                source: "case_monitoring",
+                dateObj: d,
+                dateStr: cm.incidentDate || formatDateStr(d),
+                lrn,
+                studentName,
+                sex,
+                gradeLabel,
+                classLabel,
+                category: cat,
+                nature: [cm.caseType, bullyingTypes, cm.description].filter(Boolean).join(" — ") || "Monitored Case",
+                offenderDetails: cm.offenderName || cm.perpetrator || "—",
+                intervention: cm.interventions || cm.actionTaken || (cm.agency ? `Referred to ${cm.agency}` : "Case monitoring in progress"),
+                status: normalizeStatus(cm.caseStatus || cm.status)
+              });
+            });
+          } catch (_) {
+            // Subcollection may not exist for every student
+          }
+
+          // 3. lrp_cases subcollection
+          try {
+            const lrpSnap = await getDocs(collection(db, "classes", classDoc.id, "students", studentDoc.id, "lrp_cases"));
+            lrpSnap.forEach(lrpDoc => {
+              const lrp = lrpDoc.data();
+              const combinedText = `${lrp.caseType || ""} ${lrp.category || ""} ${lrp.incidentDetails || ""}`;
+              const cat = classifyRecord(combinedText, lrp.category);
+              const d = parseDateSafe(lrp.incidentDate || lrp.dateIntake || lrp.createdAt);
+              const offenderInfo = [
+                lrp.offenderName,
+                lrp.offenderAge ? `Age ${lrp.offenderAge}` : "",
+                lrp.offenderSex ? normalizeSex(lrp.offenderSex) : ""
+              ].filter(Boolean).join(" • ") || "—";
+
+              records.push({
+                id: `lrp_${lrpDoc.id}`,
+                source: "lrp_cases",
+                dateObj: d,
+                dateStr: lrp.incidentDate || lrp.dateIntake || formatDateStr(d),
+                lrn,
+                studentName,
+                sex,
+                gradeLabel,
+                classLabel,
+                category: cat,
+                nature: lrp.caseType || lrp.incidentDetails || "LRP Intake Case",
+                offenderDetails: offenderInfo,
+                intervention: lrp.initialActions || lrp.referralTo || "Initial intake & assessment",
+                status: normalizeStatus(lrp.status || (lrp.referralTo ? "Referred" : "Ongoing"))
+              });
+            });
+          } catch (_) {
+            // Subcollection may not exist for every student
+          }
+        }
+      }
+
+      // Populate Grade Filter options
+      const sortedGrades = Array.from(gradesSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      gradeFilterEl.innerHTML = `<option value="ALL">All Grade Levels</option>` +
+        sortedGrades.map(g => `<option value="${g}">${g}</option>`).join("");
+
+      records.sort((a, b) => {
+        const ta = a.dateObj ? a.dateObj.getTime() : 0;
+        const tb = b.dateObj ? b.dateObj.getTime() : 0;
+        return tb - ta;
+      });
+
+      ALL_RECORDS = records;
+      renderAll();
+    }
+
+    function getPeriodTitle() {
+      const mode = periodModeEl.value;
+      const sy = schoolYearEl.value.trim() || "2026-2027";
+      if (mode === "monthly") {
+        const [y, m] = (monthPickerEl.value || localYearMonth).split("-");
+        const dateLabel = new Date(Number(y), Number(m) - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+        return {
+          title: "Monthly Consolidated Guidance & Child Protection Report",
+          subtitle: `Period Covered: ${dateLabel} | School Year ${sy}`,
+          fileTag: `${y}-${m}`
+        };
+      }
+      if (mode === "quarterly") {
+        const qText = quarterPickerEl.options[quarterPickerEl.selectedIndex].text;
+        return {
+          title: "Quarterly Consolidated Guidance & Child Protection Report",
+          subtitle: `Period Covered: ${qText} | School Year ${sy}`,
+          fileTag: `${quarterPickerEl.value}_SY${sy}`
+        };
+      }
+      return {
+        title: "Annual Consolidated Guidance & Child Protection Report",
+        subtitle: `Period Covered: Full School Year ${sy}`,
+        fileTag: `Annual_SY${sy}`
+      };
+    }
+
+    function renderAll() {
+      monthPickerEl.parentElement.style.display = periodModeEl.value === "monthly" ? "block" : "none";
+      quarterPickerEl.parentElement.style.display = periodModeEl.value === "quarterly" ? "block" : "none";
+
+      const pInfo = getPeriodTitle();
+      document.getElementById("report-main-title").textContent = pInfo.title;
+      document.getElementById("report-period-subtitle").textContent = pInfo.subtitle;
+
+      const selectedGrade = gradeFilterEl.value;
+      const selectedCat = categoryFilterEl.value;
+
+      CURRENT_FILTERED = ALL_RECORDS.filter(r => {
+        if (!matchesPeriod(r.dateObj)) return false;
+        if (selectedGrade !== "ALL" && r.gradeLabel !== selectedGrade) return false;
+        if (selectedCat !== "ALL" && r.category !== selectedCat) return false;
+        return true;
+      });
+
+      const totalCount = CURRENT_FILTERED.length;
+      const bullyingCount = CURRENT_FILTERED.filter(r => r.category === "BULLYING").length;
+      const carCount = CURRENT_FILTERED.filter(r => r.category === "CAR").length;
+      const ciclCount = CURRENT_FILTERED.filter(r => r.category === "CICL").length;
+      const resolvedCount = CURRENT_FILTERED.filter(r => r.status === "Resolved").length;
+      const activeCount = CURRENT_FILTERED.filter(r => r.status !== "Resolved").length;
+
+      document.getElementById("kpi-total").textContent = totalCount;
+      document.getElementById("kpi-bullying").textContent = bullyingCount;
+      document.getElementById("kpi-car").textContent = carCount;
+      document.getElementById("kpi-cicl").textContent = ciclCount;
+      document.getElementById("kpi-resolved").textContent = resolvedCount;
+      document.getElementById("kpi-active").textContent = activeCount;
+      document.getElementById("filter-summary").textContent =
+        `${pInfo.subtitle} — ${totalCount} matching guidance record(s) found across student files.`;
+
+      renderSummaryMatrix();
+      renderBullyingTable();
+      renderAllCasesTable();
+    }
+
+    function renderSummaryMatrix() {
+      const categories = [
+        { key: "BULLYING", label: "Bullying Incidents (RA 10627 / D.O. No. 55)" },
+        { key: "CAR", label: "Children at Risk (CAR – D.O. No. 18)" },
+        { key: "CICL", label: "Children in Conflict with the Law (CICL – D.O. No. 18)" },
+        { key: "CHILD_ABUSE", label: "Child Abuse / Physical or Verbal Assault / Class D" },
+        { key: "DISCIPLINE_GUIDANCE", label: "General Guidance, Counseling & School Discipline" }
+      ];
+
+      const body = document.getElementById("summary-matrix-body");
+      let grandM = 0, grandF = 0, grandAll = 0, grandRes = 0, grandOng = 0, grandRef = 0;
+
+      const rowsHtml = categories.map(cat => {
+        const subset = CURRENT_FILTERED.filter(r => r.category === cat.key);
+        const m = subset.filter(r => r.sex === "Male").length;
+        const f = subset.filter(r => r.sex === "Female").length;
+        const all = subset.length;
+        const res = subset.filter(r => r.status === "Resolved").length;
+        const ong = subset.filter(r => r.status === "Ongoing").length;
+        const ref = subset.filter(r => r.status === "Referred").length;
+
+        grandM += m; grandF += f; grandAll += all; grandRes += res; grandOng += ong; grandRef += ref;
+
+        return `
+          <tr>
+            <td><strong>${cat.label}</strong></td>
+            <td class="num">${m}</td>
+            <td class="num">${f}</td>
+            <td class="num"><strong>${all}</strong></td>
+            <td class="num">${res}</td>
+            <td class="num">${ong}</td>
+            <td class="num">${ref}</td>
+            <td class="editable-cell" contenteditable="true" data-note-key="matrix_${cat.key}"></td>
+          </tr>
+        `;
+      }).join("");
+
+      const totalRow = `
+        <tr style="background:#f1f5f9; font-weight:800;">
+          <td>TOTAL CONSOLIDATED CASES</td>
+          <td class="num">${grandM}</td>
+          <td class="num">${grandF}</td>
+          <td class="num">${grandAll}</td>
+          <td class="num">${grandRes}</td>
+          <td class="num">${grandOng}</td>
+          <td class="num">${grandRef}</td>
+          <td class="editable-cell" contenteditable="true" data-note-key="matrix_total"></td>
+        </tr>
+      `;
+
+      body.innerHTML = rowsHtml + totalRow;
+    }
+
+    function renderBullyingTable() {
+      const bullyingRows = CURRENT_FILTERED.filter(r => r.category === "BULLYING" || r.category === "CHILD_ABUSE");
+      const body = document.getElementById("bullying-detail-body");
+
+      if (!bullyingRows.length) {
+        body.innerHTML = `<tr><td colspan="7" class="center">No Bullying or Child Protection detail records for this period.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = bullyingRows.map((r, idx) => {
+        const pillClass = r.status === "Resolved" ? "pill-resolved" : (r.status === "Referred" ? "pill-referred" : "pill-ongoing");
+        return `
+          <tr>
+            <td class="center">${idx + 1}</td>
+            <td>${r.dateStr}</td>
+            <td><strong>${r.category.replace("_", " ")}</strong><br/>${r.nature}</td>
+            <td><strong>${r.studentName}</strong><br/>${r.sex} • ${r.classLabel}</td>
+            <td class="editable-cell" contenteditable="true">${r.offenderDetails}</td>
+            <td class="editable-cell" contenteditable="true">${r.intervention}</td>
+            <td class="center"><span class="pill ${pillClass}">${r.status}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderAllCasesTable() {
+      const body = document.getElementById("all-cases-body");
+      if (!CURRENT_FILTERED.length) {
+        body.innerHTML = `<tr><td colspan="9" class="center">No guidance cases recorded for this filter.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = CURRENT_FILTERED.map((r, idx) => {
+        const pillClass = r.status === "Resolved" ? "pill-resolved" : (r.status === "Referred" ? "pill-referred" : "pill-ongoing");
+        return `
+          <tr>
+            <td class="center">${idx + 1}</td>
+            <td>${r.dateStr}</td>
+            <td>${r.lrn}</td>
+            <td><strong>${r.studentName}</strong></td>
+            <td class="center">${r.sex === "Male" ? "M" : (r.sex === "Female" ? "F" : "—")}</td>
+            <td>${r.classLabel}</td>
+            <td>${r.category}</td>
+            <td>${r.nature} <em>(${r.intervention})</em></td>
+            <td class="center"><span class="pill ${pillClass}">${r.status}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function savePeriodNotesToLocal() {
+      const payload = {
+        municipality: document.getElementById("meta-municipality").value,
+        counselor: document.getElementById("meta-counselor").value,
+        principal: document.getElementById("meta-principal").value,
+        notes: {}
+      };
+      document.querySelectorAll("[data-note-key]").forEach(el => {
+        payload.notes[el.dataset.noteKey] = el.textContent.trim();
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      syncSignatories();
+      alert("Consolidated report details & notes saved locally.");
+    }
+
+    function restorePeriodNotesFromLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data.municipality) document.getElementById("meta-municipality").value = data.municipality;
+        if (data.counselor) document.getElementById("meta-counselor").value = data.counselor;
+        if (data.principal) document.getElementById("meta-principal").value = data.principal;
+        syncSignatories();
+        if (data.notes) {
+          document.querySelectorAll("[data-note-key]").forEach(el => {
+            if (data.notes[el.dataset.noteKey]) el.textContent = data.notes[el.dataset.noteKey];
+          });
+        }
+      } catch (_) {}
+    }
+
+    function syncSignatories() {
+      const c = document.getElementById("meta-counselor").value.trim();
+      const p = document.getElementById("meta-principal").value.trim();
+      document.getElementById("sig-counselor-name").textContent = c || "Guidance Counselor / Designate";
+      document.getElementById("sig-principal-name").textContent = p || "School Head";
+    }
+
+    function exportToExcel() {
+      if (typeof XLSX === "undefined") {
+        alert("Excel export library failed to load. You can still print or save as PDF.");
+        return;
+      }
+      const pInfo = getPeriodTitle();
+      const wb = XLSX.utils.book_new();
+
+      const summarySheet = XLSX.utils.table_to_sheet(document.getElementById("summary-matrix-table"));
+      const bullyingSheet = XLSX.utils.table_to_sheet(document.getElementById("bullying-detail-table"));
+      const registerSheet = XLSX.utils.table_to_sheet(document.getElementById("all-cases-table"));
+
+      XLSX.utils.book_append_sheet(wb, summarySheet, "Summary Matrix");
+      XLSX.utils.book_append_sheet(wb, bullyingSheet, "Bullying & CP Detail");
+      XLSX.utils.book_append_sheet(wb, registerSheet, "All Guidance Cases");
+
+      XLSX.writeFile(wb, `SCPHS_Consolidated_Guidance_${pInfo.fileTag}.xlsx`);
+    }
+
+    // Event listeners
+    [periodModeEl, monthPickerEl, quarterPickerEl, schoolYearEl, gradeFilterEl, categoryFilterEl].forEach(el => {
+      el.addEventListener("change", renderAll);
+    });
+
+    document.getElementById("meta-counselor").addEventListener("input", syncSignatories);
+    document.getElementById("meta-principal").addEventListener("input", syncSignatories);
+    document.getElementById("btn-save-local").addEventListener("click", savePeriodNotesToLocal);
+    document.getElementById("btn-export-xlsx").addEventListener("click", exportToExcel);
+    document.getElementById("btn-print").addEventListener("click", () => window.print());
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        loadingBox.style.display = "none";
+        deniedBox.style.display = "block";
+        return;
+      }
+      try {
+        const profile = await getCurrentUserProfile();
+        const allowed = Boolean(
+          profile?.primaryRole === "admin" ||
+          profile?.primaryRole === "teacher" ||
+          profile?.isSuperAdmin ||
+          profile?.permissions?.canManageClasses ||
+          profile?.permissions?.canEnterGrades
+        );
+        if (!allowed) {
+          loadingBox.style.display = "none";
+          deniedBox.style.display = "block";
+          return;
+        }
+        await loadAllGuidanceData();
+        restorePeriodNotesFromLocal();
+        loadingBox.style.display = "none";
+        reportApp.style.display = "block";
+      } catch (err) {
+        console.error("Error loading consolidated report:", err);
+        loadingBox.textContent = "Error loading consolidated records. Check console for details.";
+      }
+    });
+  </script>
+</body>
+</html>
