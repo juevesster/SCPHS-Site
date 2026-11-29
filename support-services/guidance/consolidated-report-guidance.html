@@ -493,7 +493,6 @@
     let ALL_RECORDS = [];
     let CURRENT_FILTERED = [];
 
-    // Initialize default dates
     const now = new Date();
     const localYearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     monthPickerEl.value = localYearMonth;
@@ -549,7 +548,7 @@
     function matchesPeriod(recordDate) {
       const mode = periodModeEl.value;
       if (mode === "annual") return true;
-      if (!recordDate) return true; // Keep undated entries if needed or filter below
+      if (!recordDate) return true;
 
       if (mode === "monthly") {
         const [yStr, mStr] = (monthPickerEl.value || localYearMonth).split("-");
@@ -557,7 +556,6 @@
       }
 
       if (mode === "quarterly") {
-        // DepEd school calendar quarters: Q1 (Jun-Aug), Q2 (Sep-Nov), Q3 (Dec-Feb), Q4 (Mar-May)
         const m = recordDate.getMonth() + 1;
         const q = quarterPickerEl.value;
         if (q === "Q1") return [6, 7, 8].includes(m);
@@ -569,19 +567,40 @@
     }
 
     async function loadAllGuidanceData() {
+      loadingBox.textContent = "Fetching class sections...";
       const records = [];
       const gradesSet = new Set();
 
       const classesSnap = await getDocs(collection(db, "classes"));
-      for (const classDoc of classesSnap.docs) {
-        const classData = classDoc.data();
-        const classLabel = classData.classLabel || classData.sectionName || "Unassigned Section";
-        const gradeMatch = classLabel.match(/grade\s*\d+|\d+/i);
-        const gradeLabel = gradeMatch ? gradeMatch[0].replace(/^grade\s*/i, "Grade ") : "Other";
-        if (gradeLabel !== "Other") gradesSet.add(gradeLabel);
+      const classDocs = classesSnap.docs;
 
-        const studentsSnap = await getDocs(collection(db, "classes", classDoc.id, "students"));
-        for (const studentDoc of studentsSnap.docs) {
+      // Fetch all students across all classes in parallel
+      loadingBox.textContent = `Fetching student rosters across ${classDocs.length} section(s)...`;
+      const classStudentResults = await Promise.all(
+        classDocs.map(async (classDoc) => {
+          const classData = classDoc.data();
+          const classLabel = classData.classLabel || classData.sectionName || "Unassigned Section";
+          const gradeMatch = classLabel.match(/grade\s*\d+|\d+/i);
+          const gradeLabel = gradeMatch ? gradeMatch[0].replace(/^grade\s*/i, "Grade ") : "Other";
+          if (gradeLabel !== "Other") gradesSet.add(gradeLabel);
+
+          const studentsSnap = await getDocs(collection(db, "classes", classDoc.id, "students"));
+          return { classId: classDoc.id, classLabel, gradeLabel, studentDocs: studentsSnap.docs };
+        })
+      );
+
+      // Build flat student list and fetch subcollections in parallel batches
+      const allStudentTasks = [];
+      for (const group of classStudentResults) {
+        for (const studentDoc of group.studentDocs) {
+          allStudentTasks.push({ ...group, studentDoc });
+        }
+      }
+
+      loadingBox.textContent = `Consolidating records for ${allStudentTasks.length} learner(s)...`;
+
+      await Promise.all(
+        allStudentTasks.map(async ({ classId, classLabel, gradeLabel, studentDoc }) => {
           const s = studentDoc.data();
           const studentName = s.fullName || [s.lastName, s.firstName].filter(Boolean).join(", ") || "Unnamed Learner";
           const lrn = s.lrn || "NO LRN";
@@ -612,10 +631,14 @@
             });
           });
 
-          // 2. case_monitoring subcollection
-          try {
-            const cmSnap = await getDocs(collection(db, "classes", classDoc.id, "students", studentDoc.id, "case_monitoring"));
-            cmSnap.forEach(cmDoc => {
+          // 2 & 3. Fetch case_monitoring & lrp_cases in parallel per student
+          const [cmRes, lrpRes] = await Promise.allSettled([
+            getDocs(collection(db, "classes", classId, "students", studentDoc.id, "case_monitoring")),
+            getDocs(collection(db, "classes", classId, "students", studentDoc.id, "lrp_cases"))
+          ]);
+
+          if (cmRes.status === "fulfilled") {
+            cmRes.value.forEach((cmDoc) => {
               const cm = cmDoc.data();
               const bullyingTypes = Array.isArray(cm.bullyingTypes) ? cm.bullyingTypes.join(", ") : "";
               const combinedText = `${cm.caseType || ""} ${cm.category || ""} ${bullyingTypes} ${cm.description || ""}`;
@@ -638,14 +661,10 @@
                 status: normalizeStatus(cm.caseStatus || cm.status)
               });
             });
-          } catch (_) {
-            // Subcollection may not exist for every student
           }
 
-          // 3. lrp_cases subcollection
-          try {
-            const lrpSnap = await getDocs(collection(db, "classes", classDoc.id, "students", studentDoc.id, "lrp_cases"));
-            lrpSnap.forEach(lrpDoc => {
+          if (lrpRes.status === "fulfilled") {
+            lrpRes.value.forEach((lrpDoc) => {
               const lrp = lrpDoc.data();
               const combinedText = `${lrp.caseType || ""} ${lrp.category || ""} ${lrp.incidentDetails || ""}`;
               const cat = classifyRecord(combinedText, lrp.category);
@@ -673,13 +692,10 @@
                 status: normalizeStatus(lrp.status || (lrp.referralTo ? "Referred" : "Ongoing"))
               });
             });
-          } catch (_) {
-            // Subcollection may not exist for every student
           }
-        }
-      }
+        })
+      );
 
-      // Populate Grade Filter options
       const sortedGrades = Array.from(gradesSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       gradeFilterEl.innerHTML = `<option value="ALL">All Grade Levels</option>` +
         sortedGrades.map(g => `<option value="${g}">${g}</option>`).join("");
@@ -921,7 +937,6 @@
       XLSX.writeFile(wb, `SCPHS_Consolidated_Guidance_${pInfo.fileTag}.xlsx`);
     }
 
-    // Event listeners
     [periodModeEl, monthPickerEl, quarterPickerEl, schoolYearEl, gradeFilterEl, categoryFilterEl].forEach(el => {
       el.addEventListener("change", renderAll);
     });
@@ -932,13 +947,26 @@
     document.getElementById("btn-export-xlsx").addEventListener("click", exportToExcel);
     document.getElementById("btn-print").addEventListener("click", () => window.print());
 
+    // Guard against hanging auth state in strict browsers
+    let authResolved = false;
+    setTimeout(() => {
+      if (!authResolved) {
+        loadingBox.innerHTML = `
+          <div style="color:#d97706; font-weight:700; margin-bottom:6px;">Authentication check is taking longer than expected</div>
+          <div style="font-size:0.9rem; color:#475569;">Ensure you are signed in to the SCPHS Portal and browser shields/VPN are not blocking Firebase.</div>
+        `;
+      }
+    }, 10000);
+
     onAuthStateChanged(auth, async (user) => {
+      authResolved = true;
       if (!user) {
         loadingBox.style.display = "none";
         deniedBox.style.display = "block";
         return;
       }
       try {
+        loadingBox.textContent = "Verifying Guidance / Admin permissions...";
         const profile = await getCurrentUserProfile();
         const allowed = Boolean(
           profile?.primaryRole === "admin" ||
