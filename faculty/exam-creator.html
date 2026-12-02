@@ -1129,6 +1129,46 @@
     return GEMINI_API_KEY;
   }
 
+  function repairAndParseJson(rawText) {
+    let cleaned = String(rawText || "")
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+
+    try {
+      return JSON.parse(cleaned);
+    } catch (_) {
+      // Escape literal control characters inside string values and retry
+      let out = "";
+      let inString = false;
+      let escaped = false;
+      for (let i = 0; i < cleaned.length; i++) {
+        const ch = cleaned[i];
+        if (escaped) {
+          out += ch;
+          escaped = false;
+          continue;
+        }
+        if (ch === "\\") {
+          out += ch;
+          escaped = true;
+          continue;
+        }
+        if (ch === '"') {
+          inString = !inString;
+          out += ch;
+          continue;
+        }
+        if (inString && (ch === "\n" || ch === "\r")) {
+          out += ch === "\n" ? "\\n" : "";
+          continue;
+        }
+        out += ch;
+      }
+      return JSON.parse(out);
+    }
+  }
+
   async function callGeminiJson(promptText) {
     const key = ensureKey();
     if (!key) throw new Error("Gemini API Key is required.");
@@ -1145,7 +1185,7 @@
               contents: [{ role: "user", parts: [{ text: promptText }] }],
               generationConfig: {
                 temperature: 0.3,
-                maxOutputTokens: 8192,
+                maxOutputTokens: 16384,
                 responseMimeType: "application/json"
               }
             })
@@ -1156,8 +1196,12 @@
           const msg = data.error?.message || `HTTP ${res.status}`;
           throw new Error(`${model}: ${msg}`);
         }
-        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-        return JSON.parse(rawText);
+        const candidate = data.candidates?.[0];
+        if (candidate?.finishReason === "MAX_TOKENS") {
+          throw new Error(`${model}: Response hit token limit (try smaller batch size).`);
+        }
+        const rawText = candidate?.content?.parts?.[0]?.text || "{}";
+        return repairAndParseJson(rawText);
       } catch (err) {
         if (!primaryErr) primaryErr = err;
         const msg = String(err?.message || "");
@@ -1167,6 +1211,96 @@
       }
     }
     throw primaryErr || new Error("Gemini failed to respond.");
+  }
+
+  function splitCountsIntoBatches(mix, maxPerBatch = 20) {
+    const types = ["multiple_choice", "true_false", "identification", "matching", "essay"];
+    const remaining = {};
+    let totalLeft = 0;
+    for (const t of types) {
+      remaining[t] = Math.max(0, Number(mix[t]) || 0);
+      totalLeft += remaining[t];
+    }
+
+    const batches = [];
+    while (totalLeft > 0) {
+      const batchMix = { multiple_choice: 0, true_false: 0, identification: 0, matching: 0, essay: 0 };
+      let budget = maxPerBatch;
+      for (const t of types) {
+        if (budget <= 0) break;
+        const take = Math.min(remaining[t], budget);
+        batchMix[t] = take;
+        remaining[t] -= take;
+        totalLeft -= take;
+        budget -= take;
+      }
+      batches.push(batchMix);
+    }
+    return batches;
+  }
+
+  function rebuildTosMatrixFromQuestions(questions, tos, compText, customTopic) {
+    const is1B = tos.formType === "1B";
+    const totalQ = questions.length || 1;
+    const baseTopics = compText
+      .split("\n")
+      .map((l) => l.replace(/^- /, "").trim())
+      .filter(Boolean);
+    const topicList = baseTopics.length ? baseTopics : [customTopic || "General Competency"];
+
+    let cursor = 1;
+    const n = topicList.length;
+
+    return topicList.map((rawTopic, idx) => {
+      const isLast = idx === n - 1;
+      const startItem = cursor;
+      const chunkSize = isLast
+        ? (totalQ - startItem + 1)
+        : Math.max(1, Math.round(totalQ / n));
+      const endItem = Math.min(totalQ, startItem + chunkSize - 1);
+      const slice = questions.slice(startItem - 1, endItem);
+
+      let lotsCount = 0;
+      let hotsCount = 0;
+      let soloCount = 0;
+      for (const q of slice) {
+        const g = String(q.cognitiveGroup || "LOTS").toUpperCase();
+        if (g === "SOLO" && is1B) soloCount++;
+        else if (g === "HOTS") hotsCount++;
+        else lotsCount++;
+      }
+
+      const lotsPlacement = lotsCount > 0
+        ? (lotsCount === 1 ? `${startItem}` : `${startItem}-${startItem + lotsCount - 1}`)
+        : "-";
+      const hotsStart = startItem + lotsCount;
+      const hotsPlacement = hotsCount > 0
+        ? (hotsCount === 1 ? `${hotsStart}` : `${hotsStart}-${hotsStart + hotsCount - 1}`)
+        : "-";
+      const soloStart = hotsStart + hotsCount;
+      const soloPlacement = (is1B && soloCount > 0)
+        ? (soloCount === 1 ? `${soloStart}` : `${soloStart}-${soloStart + soloCount - 1}`)
+        : "-";
+
+      cursor = endItem + 1;
+      const codeMatch = rawTopic.match(/^\[([^\]]+)\]\s*(.*)$/);
+      const code = codeMatch ? codeMatch[1] : `LC-${idx + 1}`;
+      const desc = codeMatch ? codeMatch[2] : rawTopic;
+
+      return {
+        areaTopic: desc.slice(0, 45),
+        competency: `[${code}] ${desc}`,
+        daysTaught: Math.max(1, Math.round((slice.length / totalQ) * 20)),
+        percentage: Number(((slice.length / totalQ) * 100).toFixed(2)),
+        totalItems: slice.length,
+        lotsCount,
+        lotsPlacement,
+        hotsCount,
+        hotsPlacement,
+        soloCount,
+        soloPlacement
+      };
+    });
   }
 
   $("btnGenerateExam").addEventListener("click", async () => {
@@ -1189,6 +1323,11 @@
       essay: Number($("cntEssay").value) || 0
     };
 
+    const batches = splitCountsIntoBatches(mix, 20);
+    if (!batches.length) {
+      return alert("Enter at least 1 question in the exam question types mix.");
+    }
+
     const grade = $("pickGrade").value || "11";
     const classLabel = $("pickClass").value ? ($("pickClass").selectedOptions[0]?.textContent || "") : "";
     const gradeSectionLabel = classLabel || (grade === "K" ? "Kindergarten" : `Grade ${grade}`);
@@ -1199,7 +1338,6 @@
 
     const status = $("genStatus");
     status.classList.remove("hidden");
-    status.textContent = `Generating DepEd CID Assessment Form ${tos.formType} TOS & exam questions with Gemini AI...`;
     $("btnGenerateExam").disabled = true;
 
     const compText = selectedComps.length
@@ -1207,81 +1345,79 @@
       : `- [TOPIC] ${customTopic}`;
 
     const soloSpec = is1B
-      ? `- HOTS SOLO-based Assessment Items / Super Items (${tos.soloPct}% = ${tos.soloItems} items): Relational & Extended Abstract SOLO items`
+      ? `- HOTS SOLO-based Assessment Items / Super Items (${tos.soloPct}%): Relational & Extended Abstract SOLO items`
       : "";
 
-    const prompt = `You are a Philippine DepEd Master Teacher and Assessment Specialist in Schools Division of Nueva Vizcaya (DO 009, s. 2026).
-Create a complete, high-quality exam and an official DepEd CID Assessment Form ${tos.formType} Table of Specifications (TOS).
+    const allQuestions = [];
+    let nextOrder = 1;
+
+    try {
+      for (let bIdx = 0; bIdx < batches.length; bIdx++) {
+        const bMix = batches[bIdx];
+        const batchCount = Object.values(bMix).reduce((a, b) => a + b, 0);
+        status.textContent = `Generating batch ${bIdx + 1} of ${batches.length} (${batchCount} items) via Gemini AI...`;
+
+        const prompt = `You are a Philippine DepEd Master Teacher and Assessment Specialist in Schools Division of Nueva Vizcaya (DO 009, s. 2026).
+Generate batch ${bIdx + 1} of ${batches.length} (${batchCount} items total in this batch), starting item numbering at ${nextOrder}.
 
 Context:
 - Grade Level & Section: ${gradeSectionLabel}
 - Subject: ${subjectName}
 - Term: ${term === "4" ? "Legacy" : "Term " + term}, Week ${week}
-- Content Standard: ${CURRENT_BOW.termDoc?.contentStandard || "N/A"}
-- Performance Standard: ${CURRENT_BOW.termDoc?.performanceStandard || "N/A"}
 - Competencies / Topics:
 ${compText}
 ${customTopic ? `Additional Focus: ${customTopic}` : ""}
 
-DepEd Division CID Assessment Form ${tos.formType} TOS Target:
-- LOTS (${tos.lotsPct}% = ${tos.lotsItems} items): Remembering, Understanding
-- HOTS (${tos.hotsPct}% = ${tos.hotsItems} items): Applying, Analyzing, Evaluating, Creating
+Cognitive Mix Target:
+- LOTS (${tos.lotsPct}% overall): Remembering, Understanding
+- HOTS (${tos.hotsPct}% overall): Applying, Analyzing, Evaluating, Creating
 ${soloSpec}
 
-Exact Question Type Counts to Generate:
-- multiple_choice: ${mix.multiple_choice} items (4 options, correct_answer must be "A", "B", "C", or "D")
-- true_false: ${mix.true_false} items (correct_answer must be "True" or "False")
-- identification: ${mix.identification} items (short exact term/phrase as correct_answer)
-- matching: ${mix.matching} items (each item has matching_pairs array of { "left": "...", "right": "..." })
-- essay: ${mix.essay} items (HOTS / SOLO constructed response with points: 5 or 10, and rubric/sample answer in correct_answer)
+Exact Question Type Counts for THIS BATCH:
+- multiple_choice: ${bMix.multiple_choice} items (4 options, correct_answer must be "A", "B", "C", or "D")
+- true_false: ${bMix.true_false} items (correct_answer must be "True" or "False")
+- identification: ${bMix.identification} items (short exact term/phrase as correct_answer)
+- matching: ${bMix.matching} items (each item has matching_pairs array of { "left": "...", "right": "..." })
+- essay: ${bMix.essay} items (HOTS / SOLO constructed response with points: 5 or 10, and rubric/sample answer in correct_answer)
 
-STRICT FORMATTING & CID TOS RULES:
-1. Group item numbers sequentially by competency/topic so each row in "tosMatrix" has contiguous item placement ranges (e.g., "1-4", "5-6", "7-10") that add up to 100.00% distribution across all rows.
+STRICT FORMATTING RULES:
+1. Start "order" at ${nextOrder} and increment sequentially.
 2. Never include radio buttons, circles, or bullet symbols (such as ○, ●, ◉, ◎, •) in questions or options.
-3. In "options", write ONLY the plain answer choice text without any leading letter, number, or dot (e.g., ["Parisukat (Square)", "Bilog (Circle)", "Tatsulok (Triangle)", "Parihaba (Rectangle)"], NEVER "A. Parisukat (Square)").
-4. Include a concise step-by-step "solution" field for every question explaining how to solve or justify the answer.
-5. When a math graph, number line, geometric figure, or simple diagram helps visualize the question, provide a clean self-contained inline <svg viewBox="0 0 280 170" width="280" height="170">...</svg> in "svgGraph"; otherwise set "svgGraph" to "".
+3. In "options", write ONLY plain answer choice text without leading letter/number/dot (e.g., ["Parisukat", "Bilog", "Tatsulok", "Parihaba"]).
+4. Keep "solution" brief (1 concise sentence) and set "svgGraph" to "" unless a simple inline <svg> diagram is needed.
+5. Escape all double quotes inside strings properly so output is valid JSON.
 
-Return STRICT JSON matching this exact schema:
+Return STRICT JSON matching:
 {
-  "title": "${title}",
-  "tosMatrix": [
-    {
-      "areaTopic": "Area / Major Topic Name",
-      "competency": "Code + Instructional Objectives / Learning Competencies (Knowledge, Skills, Values/Attitudes)",
-      "daysTaught": 4,
-      "percentage": 20.00,
-      "totalItems": 12,
-      "lotsCount": 7,
-      "lotsPlacement": "1-7",
-      "hotsCount": 5,
-      "hotsPlacement": "8-12",
-      "soloCount": 0,
-      "soloPlacement": "-"
-    }
-  ],
   "questions": [
     {
-      "order": 1,
+      "order": ${nextOrder},
       "type": "multiple_choice",
       "bloomLevel": "Remembering",
       "cognitiveGroup": "LOTS",
       "competencyCode": "LC-1",
       "points": 1,
       "question": "Question text here",
-      "options": ["Option A text", "Option B text", "Option C text", "Option D text"],
+      "options": ["Option A", "Option B", "Option C", "Option D"],
       "correct_answer": "A",
-      "solution": "Step-by-step explanation here",
+      "solution": "Brief explanation.",
       "svgGraph": "",
       "matching_pairs": []
     }
   ]
 }`;
 
-    try {
-      const result = await callGeminiJson(prompt);
+        const batchResult = await callGeminiJson(prompt);
+        const batchQs = Array.isArray(batchResult.questions) ? batchResult.questions : [];
+        for (const q of batchQs) {
+          allQuestions.push(normalizeQuestion({ ...q, order: nextOrder++ }, allQuestions.length));
+        }
+      }
+
+      const rebuiltMatrix = rebuildTosMatrixFromQuestions(allQuestions, tos, compText, customTopic);
+
       GENERATED_EXAM = {
-        title: result.title || title,
+        title,
         gradeLevel: grade,
         gradeSectionLabel,
         subjectCode: $("pickSubject").value || subjectName,
@@ -1292,8 +1428,8 @@ Return STRICT JSON matching this exact schema:
         timeAllotment: $("tosTimeAllotment").value.trim() || "1 Hour",
         testTimeAllotment: $("tosTestTimeAllotment").value.trim() || "1 Hour",
         tos,
-        tosMatrix: result.tosMatrix || [],
-        questions: (result.questions || []).map((q, idx) => normalizeQuestion(q, idx)),
+        tosMatrix: rebuiltMatrix,
+        questions: allQuestions,
         preparedBy: currentUser?.displayName || currentUser?.email || "Subject Teacher",
         reviewedBy: $("tosReviewedBy").value.trim(),
         approvedBy: $("tosApprovedBy").value.trim()
@@ -1303,110 +1439,13 @@ Return STRICT JSON matching this exact schema:
       renderGeneratedPreview();
       renderTosMatrix();
       saveGeneratedQuestionsToBank(GENERATED_EXAM);
-      status.textContent = `Generated ${GENERATED_EXAM.questions.length} items using DepEd CID Assessment Form ${tos.formType}. Open the "Official DepEd TOS" tab to view or print!`;
+      status.textContent = `Completed ${GENERATED_EXAM.questions.length} items across ${batches.length} batch(es) using DepEd CID Assessment Form ${tos.formType}.`;
     } catch (err) {
       status.textContent = `Generation Error: ${err.message}`;
     } finally {
       $("btnGenerateExam").disabled = false;
     }
   });
-
-  function makeBankDedupeKey(item) {
-    const qNorm = String(item.question || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    const subjNorm = String(item.subject || "").toLowerCase().trim();
-    return `${subjNorm}::${qNorm}`;
-  }
-
-  async function saveGeneratedQuestionsToBank(examObj) {
-    if (!examObj?.questions?.length) return;
-    const existingLocal = JSON.parse(localStorage.getItem(LOCAL_BANK_KEY) || "[]");
-    const seen = new Set(existingLocal.map((x) => x.dedupeKey || makeBankDedupeKey(x)));
-    const bowSummary = Array.from(document.querySelectorAll(".bow-comp-cb:checked"))
-      .map((cb) => CURRENT_BOW.competencies[Number(cb.value)]?.code || "")
-      .filter(Boolean).join(", ");
-    const toAdd = [];
-
-    for (const q of examObj.questions) {
-      const bowTag = q.competencyCode || bowSummary || $("customTopicInput").value.trim().slice(0, 60);
-      const record = {
-        id: "qb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-        gradeLevel: examObj.gradeLevel || "",
-        subject: examObj.subjectName || "",
-        term: String(examObj.term || "1"),
-        week: String(examObj.week || "1"),
-        bowRef: bowTag,
-        competencyCode: q.competencyCode || bowTag,
-        bloomLevel: q.bloomLevel || "Remembering",
-        cognitiveGroup: q.cognitiveGroup || "LOTS",
-        type: q.type || "multiple_choice",
-        points: Number(q.points) || 1,
-        question: q.question || "",
-        options: q.options || [],
-        correct_answer: q.correct_answer || "",
-        solution: q.solution || "",
-        svgGraph: q.svgGraph || "",
-        imageDataUrl: q.imageDataUrl || "",
-        matching_pairs: q.matching_pairs || [],
-        createdByUid: currentUser?.uid || "guest",
-        createdAt: new Date().toISOString()
-      };
-      record.dedupeKey = makeBankDedupeKey(record);
-      if (!seen.has(record.dedupeKey)) {
-        seen.add(record.dedupeKey);
-        toAdd.push(record);
-      }
-    }
-
-    if (!toAdd.length) return;
-    localStorage.setItem(LOCAL_BANK_KEY, JSON.stringify([...toAdd, ...existingLocal]));
-
-    for (const rec of toAdd) {
-      try {
-        await addDoc(collection(db, "question_bank"), { ...rec, createdAt: serverTimestamp() });
-      } catch (_) {}
-    }
-  }
-
-  function importStagedFromBankOrRepo() {
-    const mode = urlParams.get("imported");
-    if (mode === "bank") {
-      const staged = JSON.parse(localStorage.getItem(STAGED_PULL_KEY) || "[]");
-      if (!staged.length) return;
-      localStorage.removeItem(STAGED_PULL_KEY);
-
-      const existingQs = GENERATED_EXAM?.questions || [];
-      const combined = [...existingQs, ...staged].map((q, idx) => normalizeQuestion(q, idx));
-      GENERATED_EXAM = {
-        title: GENERATED_EXAM?.title || $("examTitle").value.trim() || "Bank-Imported Assessment",
-        gradeLevel: GENERATED_EXAM?.gradeLevel || $("pickGrade").value || "",
-        gradeSectionLabel: GENERATED_EXAM?.gradeSectionLabel || "",
-        subjectCode: GENERATED_EXAM?.subjectCode || $("pickSubject").value || "",
-        subjectName: GENERATED_EXAM?.subjectName || staged[0]?.subject || "Subject",
-        term: GENERATED_EXAM?.term || staged[0]?.term || $("pickTerm").value || "1",
-        week: GENERATED_EXAM?.week || staged[0]?.week || $("pickWeek").value || "1",
-        cidFormType: $("cidFormType").value,
-        timeAllotment: $("tosTimeAllotment").value,
-        testTimeAllotment: $("tosTestTimeAllotment").value,
-        tos: recalcTOS(),
-        tosMatrix: GENERATED_EXAM?.tosMatrix || [],
-        questions: combined,
-        preparedBy: currentUser?.displayName || currentUser?.email || "Subject Teacher",
-        reviewedBy: $("tosReviewedBy").value,
-        approvedBy: $("tosApprovedBy").value
-      };
-      $("scoreTotal").value = combined.reduce((s, q) => s + (Number(q.points) || 1), 0);
-      renderGeneratedPreview();
-      renderTosMatrix();
-    } else if (mode === "repo") {
-      const repoItem = JSON.parse(localStorage.getItem(STAGED_REPO_KEY) || "null");
-      if (!repoItem) return;
-      localStorage.removeItem(STAGED_REPO_KEY);
-      if (repoItem.term) $("pickTerm").value = String(repoItem.term);
-      if (repoItem.week) $("pickWeek").value = String(repoItem.week);
-      if (repoItem.title && !$("examTitle").value) $("examTitle").value = repoItem.title;
-      $("customTopicInput").value = `[Repository: ${repoItem.title}] ${repoItem.content || ""}`.slice(0, 800);
-    }
-  }
 
   // ============================================================
   // 5. RENDER PREVIEW, VISUALS & DEPED CID FORM 1A / 1B TOS MATRIX
