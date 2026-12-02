@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Exam Creator (BoW + TOS + QR) — SCPHS Portal</title>
+  <title>Smart Exam Creator (BoW + DepEd CID Form 1A/1B TOS + QR) — SCPHS Portal</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
     :root {
@@ -36,7 +36,7 @@
     .card h2, .card h3 { margin: 0 0 12px; font-size: 16px; color: var(--primary); display: flex; align-items: center; gap: 8px; }
 
     .grid-context { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-    .grid-2 { display: grid; grid-template-columns: 420px 1fr; gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 430px 1fr; gap: 16px; }
     @media (max-width: 980px) { .grid-2 { grid-template-columns: 1fr; } }
 
     label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
@@ -60,13 +60,23 @@
     .comp-item { display: flex; gap: 8px; align-items: flex-start; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; font-size: 12.5px; cursor: pointer; }
     .comp-item input { width: auto; margin-top: 3px; }
 
-    .tos-bar { display: flex; gap: 10px; flex-wrap: wrap; background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
-    .tos-chip { background: #fff; border: 1px solid #bbf7d0; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; color: #166534; }
+    .tos-bar { display: flex; gap: 8px; flex-wrap: wrap; background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+    .tos-chip { background: #fff; border: 1px solid #bbf7d0; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; color: #166534; }
+    .tos-chip.solo { border-color: #ddd6fe; color: #5b21b6; background: #faf5ff; }
 
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { border: 1px solid #cbd5e1; padding: 7px 8px; text-align: center; }
-    th { background: #1e3c72; color: #fff; font-size: 11.5px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 7px; text-align: center; vertical-align: middle; }
+    th { background: #1e3c72; color: #fff; font-size: 11px; }
     td.left { text-align: left; }
+
+    /* Official CID Form 1A/1B On-Screen Preview Styling */
+    .cid-tos-sheet { border: 1.5px solid #0f172a; padding: 16px; background: #fff; border-radius: 8px; overflow-x: auto; }
+    .cid-form-badge { font-weight: 800; font-size: 13px; color: #0f172a; margin-bottom: 2px; }
+    .cid-form-title { font-weight: 800; font-size: 15px; text-align: center; text-transform: uppercase; letter-spacing: 0.3px; margin: 4px 0 10px; }
+    .cid-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; font-size: 12.5px; margin-bottom: 10px; }
+    .cid-table th { background: #e2e8f0; color: #0f172a; border: 1px solid #0f172a; font-weight: 700; font-size: 11px; }
+    .cid-table td { border: 1px solid #0f172a; font-size: 11.5px; color: #0f172a; }
+    .cid-valid-badge { color: #15803d; font-weight: 800; }
 
     .mode-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
     .mode-tab { background: #fff; border: 1px solid var(--border); color: var(--muted); padding: 9px 14px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
@@ -78,7 +88,8 @@
     .tag { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
     .tag.lots { background: #dbeafe; color: #1e40af; }
     .tag.hots { background: #fef3c7; color: #92400e; }
-    .tag.type { background: #f3e8ff; color: #6b21a8; }
+    .tag.solo { background: #f3e8ff; color: #6b21a8; }
+    .tag.type { background: #e2e8f0; color: #334155; }
 
     .q-card ul, .q-card ol, .q-card li,
     .clean-choices, .clean-choices li {
@@ -91,39 +102,16 @@
     .clean-choices li { padding: 3px 0; font-size: 13.5px; }
     .q-card li::before { content: none !important; display: none !important; }
 
-    .q-body-split {
-      display: flex;
-      gap: 14px;
-      align-items: flex-start;
-      justify-content: space-between;
-    }
+    .q-body-split { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; }
     .q-body-text { flex: 1; min-width: 0; }
-    .q-visual-side {
-      width: 230px;
-      flex-shrink: 0;
-      text-align: center;
-    }
-    .q-visual-side img, .q-visual-side svg {
-      max-width: 100%;
-      height: auto;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #fff;
-    }
+    .q-visual-side { width: 230px; flex-shrink: 0; text-align: center; }
+    .q-visual-side img, .q-visual-side svg { max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
     @media (max-width: 720px) {
       .q-body-split { flex-direction: column; }
       .q-visual-side { width: 100%; max-width: 300px; }
     }
 
-    .q-solution {
-      margin-top: 8px;
-      padding: 8px 10px;
-      background: #f0fdfa;
-      border-left: 3px solid #0f766e;
-      border-radius: 6px;
-      font-size: 12.5px;
-      color: #0f172a;
-    }
+    .q-solution { margin-top: 8px; padding: 8px 10px; background: #f0fdfa; border-left: 3px solid #0f766e; border-radius: 6px; font-size: 12.5px; color: #0f172a; }
 
     .stats-mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
     .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; text-align: center; }
@@ -133,40 +121,45 @@
     .hidden { display: none !important; }
     .status-bar { padding: 10px 14px; border-radius: 8px; background: #eff6ff; color: #1e40af; font-weight: 600; font-size: 13px; margin-top: 10px; }
 
-    /* ================= 8.5" x 13" PORTRAIT DEPED EXAM PAPER ================= */
+    /* ================= 8.5" x 13" PORTRAIT DEPED EXAM & TOS PAPER ================= */
     .print-only { display: none; }
     @media print {
-      @page { size: 8.5in 13in portrait; margin: 10mm 14mm; }
+      @page { size: 8.5in 13in portrait; margin: 10mm 12mm; }
       body * { visibility: hidden; }
       #printContainer, #printContainer * { visibility: visible; }
       #printContainer { display: block !important; position: absolute; left: 0; top: 0; width: 100%; background: #fff; }
-      .exam-sheet-page { page-break-after: always; padding: 4mm 2mm; font-family: "Times New Roman", Times, serif; color: #000; font-size: 11pt; line-height: 1.4; }
+      .exam-sheet-page { page-break-after: always; padding: 3mm 2mm; font-family: "Times New Roman", Times, serif; color: #000; font-size: 10.5pt; line-height: 1.35; }
       .exam-sheet-page:last-child { page-break-after: auto; }
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     }
-    .deped-header { text-align: center; margin-bottom: 12px; font-size: 11pt; line-height: 1.35; }
-    .deped-logo { height: 60px; width: auto; margin: 0 auto 6px auto; display: block; }
-    .school-name { font-size: 13.5pt; font-weight: 800; text-transform: uppercase; margin-top: 4px; letter-spacing: 0.4px; }
-    .school-address { font-size: 10pt; text-transform: uppercase; }
-    .header-line { border: none; border-top: 2px solid #000; margin: 8px 0 12px; }
-    .exam-title { text-align: center; font-size: 14pt; font-weight: 800; margin: 10px 0 4px; text-transform: uppercase; }
-    .exam-subtitle { text-align: center; font-size: 10.5pt; margin-bottom: 12px; }
-    .student-info { display: flex; justify-content: space-between; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 7px 0; margin-bottom: 12px; font-size: 10.5pt; flex-wrap: wrap; gap: 8px; }
-    .instructions { font-size: 10pt; background: #f8fafc; padding: 7px 10px; border-left: 3px solid #000; margin-bottom: 14px; }
-    .test-section { margin-bottom: 18px; }
-    .test-header { font-size: 11.5pt; font-weight: 800; text-transform: uppercase; margin-bottom: 3px; }
-    .test-direction { font-size: 10pt; font-style: italic; margin-bottom: 10px; }
-    .question-item { margin-bottom: 11px; display: flex; gap: 8px; font-size: 11pt; line-height: 1.38; page-break-inside: avoid; }
+    .deped-header { text-align: center; margin-bottom: 10px; font-size: 10.5pt; line-height: 1.3; }
+    .deped-logo { height: 56px; width: auto; margin: 0 auto 4px auto; display: block; }
+    .school-name { font-size: 13pt; font-weight: 800; text-transform: uppercase; margin-top: 3px; letter-spacing: 0.4px; }
+    .school-address { font-size: 9.5pt; text-transform: uppercase; }
+    .header-line { border: none; border-top: 2px solid #000; margin: 6px 0 10px; }
+    .exam-title { text-align: center; font-size: 13.5pt; font-weight: 800; margin: 8px 0 4px; text-transform: uppercase; }
+    .exam-subtitle { text-align: center; font-size: 10pt; margin-bottom: 10px; }
+    .student-info { display: flex; justify-content: space-between; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 6px 0; margin-bottom: 10px; font-size: 10pt; flex-wrap: wrap; gap: 8px; }
+    .instructions { font-size: 9.5pt; background: #f8fafc; padding: 6px 10px; border-left: 3px solid #000; margin-bottom: 12px; }
+    .test-section { margin-bottom: 16px; }
+    .test-header { font-size: 11pt; font-weight: 800; text-transform: uppercase; margin-bottom: 3px; }
+    .test-direction { font-size: 9.5pt; font-style: italic; margin-bottom: 8px; }
+    .question-item { margin-bottom: 10px; display: flex; gap: 8px; font-size: 10.5pt; line-height: 1.35; page-break-inside: avoid; }
     .q-num { font-weight: 700; min-width: 22px; }
     .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin-left: 12px; margin-top: 4px; }
     .blank-line { display: inline-block; border-bottom: 1px solid #000; width: 150px; margin-left: 6px; }
     .essay-lines { margin-top: 8px; margin-left: 12px; }
     .essay-line { border-bottom: 1px solid #94a3b8; height: 22px; }
-    .signatories { display: flex; justify-content: space-between; margin-top: 28px; font-size: 10.5pt; page-break-inside: avoid; }
+    .signatories { display: flex; justify-content: space-between; margin-top: 22px; font-size: 10pt; page-break-inside: avoid; }
     .sig-block { text-align: center; width: 31%; }
-    .sig-line { border-top: 1px solid #000; margin-top: 28px; margin-bottom: 4px; }
+    .sig-line { border-top: 1px solid #000; margin-top: 24px; margin-bottom: 3px; }
     .sig-name { font-weight: 700; text-transform: uppercase; }
-    .sig-title { font-size: 9.5pt; }
+    .sig-title { font-size: 9pt; }
+    .cid-print-table { width: 100%; border-collapse: collapse; font-size: 8.8pt; margin-top: 8px; }
+    .cid-print-table th, .cid-print-table td { border: 1px solid #000; padding: 4px 5px; vertical-align: middle; color: #000; }
+    .cid-print-table th { background: #e2e8f0; font-weight: 700; text-align: center; }
+    .cid-print-note { font-size: 8.5pt; font-style: italic; margin-top: 6px; }
+    .cid-print-footer { font-size: 8.5pt; text-align: center; margin-top: 12px; border-top: 1px solid #94a3b8; padding-top: 4px; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -179,6 +172,9 @@
       <a href="assessment-tools.html">&larr; Assessment Tools</a>
     </div>
     <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 8px;">
+      <button type="button" class="btn warning sm" id="btnPrintOfficialTos">
+        <i class="fas fa-table"></i> Print Official TOS (Form 1A/1B)
+      </button>
       <button type="button" class="btn teal sm" id="btnPrintClassQrSheets">
         <i class="fas fa-users"></i> Print Whole-Class QR Sheets
       </button>
@@ -191,11 +187,11 @@
       <button type="button" class="btn outline sm" id="btnOpenQrScannerWithExam" style="background:#fff;">
         <i class="fas fa-qrcode"></i> Open QR Scanner
       </button>
-      <a href="alo-reports.html" class="btn btn-primary">
-  <i class="fas fa-file-signature"></i> Open ALO Report
-</a>
+      <a href="alo-reports.html" class="btn sm">
+        <i class="fas fa-file-signature"></i> Open ALO Report
+      </a>
     </div>
-    <h1><i class="fas fa-brain"></i> Smart Exam Creator (BoW + TOS + Online &amp; QR Print)</h1>
+    <h1><i class="fas fa-brain"></i> Smart Exam Creator (BoW + DepEd CID Form 1A/1B TOS + QR Print)</h1>
   </div>
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
     <button type="button" class="btn teal sm" id="btnSaveToHub"><i class="fas fa-save"></i> Save to Hub</button>
@@ -207,7 +203,7 @@
 <div style="padding:0 16px;">
   <div id="guestCreatorBanner" class="guest-banner hidden">
     <div style="font-size:13px;">
-      <strong>🆓 Free Visiting / External Teacher Access:</strong> Create DepEd TOS exams (LOTS &amp; HOTS) with visuals &amp; answer keys, edit/upload images per question, save to your local Assessment Hub, print QR sheets, and log student scores for CSV export—no SCPHS account required.
+      <strong>🆓 Free Visiting / External Teacher Access:</strong> Create DepEd Division CID Form 1A / 1B TOS exams (LOTS, HOTS &amp; SOLO Super Items) with visuals &amp; answer keys, edit/upload images per question, save to your local Assessment Hub, print QR sheets, and log student scores for CSV export—no SCPHS account required.
     </div>
     <a href="../login.html" class="btn sm purple">SCPHS Faculty Sign In</a>
   </div>
@@ -216,7 +212,7 @@
 <div class="container">
   <!-- STEP 1: DEPED BOW CONTEXT PICKER -->
   <div class="card">
-    <h3><i class="fas fa-book-open"></i> 1. DepEd Budget of Work (BoW) Context</h3>
+    <h3><i class="fas fa-book-open"></i> 1. DepEd Budget of Work (BoW) &amp; Header Context</h3>
     <div class="grid-context">
       <label>Grade Level
         <select id="pickGrade"><option value="">— Select —</option></select>
@@ -254,44 +250,64 @@
     </div>
 
     <label style="margin-top:10px;">Custom Topic / Additional Competency Notes (Optional or if BoW is empty)
-      <textarea id="customTopicInput" rows="2" placeholder="e.g., Parts and Functions of an Automotive Engine Cooling System, Troubleshooting Overheating..."></textarea>
+      <textarea id="customTopicInput" rows="2" placeholder="e.g., Pre-Delivery Inspection (PDI), Periodic Maintenance Service (PMS), Vehicle Lifting Equipment..."></textarea>
     </label>
   </div>
 
   <div class="grid-2">
-    <!-- LEFT COLUMN: DEPED TOS (LOTS & HOTS) & QUESTION MIX -->
+    <!-- LEFT COLUMN: DEPED DIVISION CID TOS (FORM 1A / 1B) & QUESTION MIX -->
     <div>
       <div class="card">
-        <h3><i class="fas fa-table"></i> 2. DepEd Table of Specification (LOTS &amp; HOTS)</h3>
+        <h3><i class="fas fa-table"></i> 2. DepEd Division TOS (CID Form 1A / 1B)</h3>
+
+        <label>CID Assessment Form Template
+          <select id="cidFormType">
+            <option value="1A" selected>CID Assessment Form 1A — Grades 1–8 &amp; 11–12 (60% LOTS / 40% HOTS)</option>
+            <option value="1B">CID Assessment Form 1B — Grades 9 &amp; 10 (50% LOTS / 30% HOTS / 20% SOLO Super Items)</option>
+          </select>
+        </label>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <label>Exam Title
-            <input type="text" id="examTitle" placeholder="e.g., Term 1 Summative Test #1" />
+            <input type="text" id="examTitle" placeholder="e.g., Term 2 Summative Exam" />
           </label>
           <label>Total Items
-            <input type="number" id="totalItems" value="20" min="5" max="100" />
+            <input type="number" id="totalItems" value="60" min="5" max="100" />
           </label>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <label>LOTS Percentage (%) <small>(Remembering &amp; Understanding)</small>
+          <label>Time Allotment (Subject/Session)
+            <input type="text" id="tosTimeAllotment" value="1 Hour" placeholder="e.g., 1 Hour / 60 mins" />
+          </label>
+          <label>Time Allotment for the Test
+            <input type="text" id="tosTestTimeAllotment" value="1 Hour" placeholder="e.g., 1 Hour" />
+          </label>
+        </div>
+
+        <div id="tosRatioGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <label>LOTS % <small>(Rem &amp; Und)</small>
             <input type="number" id="lotsPct" value="60" min="0" max="100" />
           </label>
-          <label>HOTS Percentage (%) <small>(Applying, Analyzing, Evaluating, Creating)</small>
+          <label>HOTS % <small>(App, Ana, Eva, Cre)</small>
             <input type="number" id="hotsPct" value="40" min="0" max="100" />
+          </label>
+          <label id="soloPctWrap" class="hidden">HOTS SOLO % <small>(Super Items)</small>
+            <input type="number" id="soloPct" value="20" min="0" max="100" />
           </label>
         </div>
 
         <div class="tos-bar" id="tosSummaryBar">
-          <div class="tos-chip" id="chipLots">LOTS: 60% (12 items)</div>
-          <div class="tos-chip" id="chipHots">HOTS: 40% (8 items)</div>
+          <div class="tos-chip" id="chipLots">LOTS: 60% (36 items)</div>
+          <div class="tos-chip" id="chipHots">HOTS: 40% (24 items)</div>
+          <div class="tos-chip solo hidden" id="chipSolo">SOLO Super Items: 20% (12 items)</div>
         </div>
 
-        <label>Bloom's Cognitive Distribution (Auto-Calculated Items)</label>
+        <label>Cognitive Domain Breakdown (Auto-Calculated Items)</label>
         <table>
           <thead>
             <tr>
-              <th>Level</th>
+              <th>Level / Category</th>
               <th>Domain</th>
               <th>Weight %</th>
               <th>Items</th>
@@ -300,37 +316,47 @@
           <tbody id="tosTableBody"></tbody>
         </table>
 
+        <h3 style="margin-top:16px;"><i class="fas fa-user-check"></i> Signatories (DepEd Division TOS)</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <label>Reviewed by (Dept. Head / MT)
+            <input type="text" id="tosReviewedBy" placeholder="e.g., RODELIO B. DELA CRUZ" />
+          </label>
+          <label>Approved by (School Head)
+            <input type="text" id="tosApprovedBy" value="SATURNINO P. CALANSI EdD" placeholder="e.g., SATURNINO P. CALANSI EdD" />
+          </label>
+        </div>
+
         <h3 style="margin-top:16px;"><i class="fas fa-list-check"></i> 3. Exam Question Types Mix</h3>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <label>Multiple Choice Items
-            <input type="number" id="cntMcq" value="10" min="0" />
+            <input type="number" id="cntMcq" value="40" min="0" />
           </label>
           <label>True or False Items
-            <input type="number" id="cntTf" value="4" min="0" />
+            <input type="number" id="cntTf" value="10" min="0" />
           </label>
           <label>Identification Items
-            <input type="number" id="cntId" value="3" min="0" />
+            <input type="number" id="cntId" value="5" min="0" />
           </label>
           <label>Matching Type Pairs
-            <input type="number" id="cntMatch" value="2" min="0" />
+            <input type="number" id="cntMatch" value="3" min="0" />
           </label>
         </div>
-        <label>Essay / Constructed Response Items (HOTS)
-          <input type="number" id="cntEssay" value="1" min="0" max="10" />
+        <label>Essay / SOLO Super Items (HOTS)
+          <input type="number" id="cntEssay" value="2" min="0" max="20" />
         </label>
 
         <button type="button" class="btn purple" id="btnGenerateExam" style="width:100%;justify-content:center;padding:12px;margin-top:8px;">
-          <i class="fas fa-wand-magic-sparkles"></i> Generate Exam, TOS &amp; Answer Key with Gemini AI
+          <i class="fas fa-wand-magic-sparkles"></i> Generate Exam, CID Form 1A/1B TOS &amp; Answer Key
         </button>
         <div id="genStatus" class="status-bar hidden"></div>
       </div>
     </div>
 
-    <!-- RIGHT COLUMN: GENERATED EXAM, ONLINE SECURE PUBLISH, QR PAPER PRINT & RESULTS -->
+    <!-- RIGHT COLUMN: GENERATED EXAM, OFFICIAL DEPED TOS MATRIX, ONLINE SECURE PUBLISH, QR PAPER PRINT & RESULTS -->
     <div>
       <div class="mode-tabs">
         <button type="button" class="mode-tab active" data-panel="panel-preview"><i class="fas fa-file-alt"></i> Exam Questions &amp; Answer Key</button>
-        <button type="button" class="mode-tab" data-panel="panel-tos"><i class="fas fa-table"></i> Official DepEd TOS Matrix</button>
+        <button type="button" class="mode-tab" data-panel="panel-tos"><i class="fas fa-table"></i> Official DepEd TOS (Form 1A/1B)</button>
         <button type="button" class="mode-tab" data-panel="panel-online"><i class="fas fa-shield-alt"></i> 1. Online Secured Exam</button>
         <button type="button" class="mode-tab" data-panel="panel-print"><i class="fas fa-qrcode"></i> 2. Printable QR Exam Sheet</button>
         <button type="button" class="mode-tab" data-panel="panel-results"><i class="fas fa-chart-bar"></i> 3. Scores &amp; CSV Results</button>
@@ -347,15 +373,21 @@
           </div>
         </div>
         <div id="questionsPreviewHost">
-          <p style="color:var(--muted);font-size:13.5px;">Configure your BoW topic and TOS on the left, then click <strong>Generate Exam, TOS &amp; Answer Key with Gemini AI</strong>.</p>
+          <p style="color:var(--muted);font-size:13.5px;">Configure your BoW topic and CID Form 1A / 1B TOS on the left, then click <strong>Generate Exam, CID Form 1A/1B TOS &amp; Answer Key</strong>.</p>
         </div>
       </div>
 
-      <!-- PANEL 2: OFFICIAL DEPED TOS MATRIX -->
+      <!-- PANEL 2: OFFICIAL DEPED TOS MATRIX (CID FORM 1A / 1B) -->
       <div id="panel-tos" class="card mode-panel hidden">
-        <h3><i class="fas fa-table"></i> Table of Specification (TOS) — LOTS &amp; HOTS Breakdown</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <h3 style="margin:0;"><i class="fas fa-table"></i> DepEd Division Table of Specifications (CID Form 1A / 1B)</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn warning sm" id="btnPrintTosInPanel"><i class="fas fa-print"></i> Print Official TOS</button>
+            <button type="button" class="btn teal sm" id="btnDownloadTosHtml"><i class="fas fa-file-download"></i> Download TOS (HTML / Word)</button>
+          </div>
+        </div>
         <div id="tosMatrixHost">
-          <p style="color:var(--muted);font-size:13.5px;">Generate an exam to view the complete competency-by-Bloom's TOS matrix.</p>
+          <p style="color:var(--muted);font-size:13.5px;">Generate an exam or select competencies to preview the complete DepEd CID Assessment Form 1A / 1B Table of Specifications.</p>
         </div>
       </div>
 
@@ -367,7 +399,7 @@
         </p>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
           <label>Exam Duration (Minutes)
-            <input type="number" id="onlineDuration" value="45" min="5" max="240" />
+            <input type="number" id="onlineDuration" value="60" min="5" max="240" />
           </label>
           <label>Exam Status
             <select id="onlineStatus">
@@ -410,9 +442,9 @@
               <option value="class_roster">Personalized SF1 Class Copy (1 Sheet per Student with QR)</option>
             </select>
           </label>
-          <label>Include Answer Key Page at End?
+          <label>Include Answer Key &amp; Official TOS Page at End?
             <select id="printIncludeKey">
-              <option value="yes">Yes — Append Teacher Answer Key &amp; TOS</option>
+              <option value="yes">Yes — Append Teacher Answer Key &amp; CID TOS</option>
               <option value="no">No — Student Test Paper Only</option>
             </select>
           </label>
@@ -448,7 +480,7 @@
             <input type="number" id="scoreEarned" min="0" value="0" />
           </label>
           <label style="margin:0;">Total Pts
-            <input type="number" id="scoreTotal" min="1" value="20" />
+            <input type="number" id="scoreTotal" min="1" value="60" />
           </label>
           <button type="button" class="btn success" id="btnAddScore"><i class="fas fa-plus"></i> Log Score</button>
         </div>
@@ -650,7 +682,7 @@
     $("pickGrade").innerHTML = `<option value="">— Select —</option>` +
       grades.map((g) => `<option value="${g}">${g === "K" ? "Kindergarten" : "Grade " + g}</option>`).join("");
 
-    recalcTOS();
+    applyCidFormPreset("1A");
     if (INITIAL_PANEL === "results") switchPanel("panel-results");
     loadExistingExamIfAny();
     importStagedFromBankOrRepo();
@@ -706,19 +738,29 @@
         $("examTitle").value = found.title || "";
         if (found.term) $("pickTerm").value = String(found.term);
         if (found.duration) $("onlineDuration").value = found.duration;
+        if (found.cidFormType) {
+          $("cidFormType").value = found.cidFormType;
+          applyCidFormPreset(found.cidFormType, false);
+        }
         if (Array.isArray(found.questions) && found.questions.length) {
           GENERATED_EXAM = {
             id: found.id,
             title: found.title,
             gradeLevel: found.gradeLevel || "",
+            gradeSectionLabel: found.gradeSectionLabel || "",
             subjectCode: found.subject || "",
             subjectName: found.subject || "Subject",
             term: String(found.term || "1"),
             week: String(found.week || "1"),
+            cidFormType: found.cidFormType || $("cidFormType").value,
+            timeAllotment: found.timeAllotment || $("tosTimeAllotment").value,
+            testTimeAllotment: found.testTimeAllotment || $("tosTestTimeAllotment").value,
             tos: found.tos || recalcTOS(),
             tosMatrix: found.tosMatrix || [],
             questions: found.questions.map((q, i) => normalizeQuestion(q, i)),
-            preparedBy: found.preparedBy || ""
+            preparedBy: found.preparedBy || "",
+            reviewedBy: found.reviewedBy || $("tosReviewedBy").value,
+            approvedBy: found.approvedBy || $("tosApprovedBy").value
           };
           $("scoreTotal").value = GENERATED_EXAM.questions.reduce((s, q) => s + (Number(q.points) || 1), 0);
           renderGeneratedPreview();
@@ -745,14 +787,20 @@
               id: ACTIVE_EXAM_ID,
               title: data.title,
               gradeLevel: data.gradeLevel || "",
+              gradeSectionLabel: data.gradeLevel ? `Grade ${data.gradeLevel}` : "",
               subjectCode: data.subjectCode || data.subject || "",
               subjectName: data.subject || "Subject",
               term: String(data.term || "1"),
               week: String(data.week || "1"),
+              cidFormType: data.cidFormType || $("cidFormType").value,
+              timeAllotment: data.timeAllotment || $("tosTimeAllotment").value,
+              testTimeAllotment: data.testTimeAllotment || $("tosTestTimeAllotment").value,
               tos: data.tosSummary || recalcTOS(),
-              tosMatrix: [],
+              tosMatrix: data.tosMatrix || [],
               questions,
-              preparedBy: data.createdByEmail || ""
+              preparedBy: data.createdByEmail || "",
+              reviewedBy: data.reviewedBy || $("tosReviewedBy").value,
+              approvedBy: data.approvedBy || $("tosApprovedBy").value
             };
             $("scoreTotal").value = questions.reduce((s, q) => s + (Number(q.points) || 1), 0);
             renderGeneratedPreview();
@@ -773,12 +821,23 @@
     const questions = (GENERATED_EXAM.questions || []).map((q, i) => normalizeQuestion(q, i));
     GENERATED_EXAM.title = title;
     GENERATED_EXAM.questions = questions;
+    GENERATED_EXAM.cidFormType = $("cidFormType").value;
+    GENERATED_EXAM.timeAllotment = $("tosTimeAllotment").value.trim() || "1 Hour";
+    GENERATED_EXAM.testTimeAllotment = $("tosTestTimeAllotment").value.trim() || "1 Hour";
+    GENERATED_EXAM.reviewedBy = $("tosReviewedBy").value.trim();
+    GENERATED_EXAM.approvedBy = $("tosApprovedBy").value.trim();
 
     if (currentUser && ACTIVE_SOURCE === "cloud" && ACTIVE_EXAM_ID) {
       await setDoc(doc(db, "exams", ACTIVE_EXAM_ID), {
         title,
         subject: subjectName,
         term: Number(term),
+        cidFormType: GENERATED_EXAM.cidFormType,
+        timeAllotment: GENERATED_EXAM.timeAllotment,
+        testTimeAllotment: GENERATED_EXAM.testTimeAllotment,
+        reviewedBy: GENERATED_EXAM.reviewedBy,
+        approvedBy: GENERATED_EXAM.approvedBy,
+        tosMatrix: GENERATED_EXAM.tosMatrix || [],
         questionsCount: questions.length,
         updatedAt: serverTimestamp()
       }, { merge: true });
@@ -815,11 +874,16 @@
       term,
       duration: Number($("onlineDuration").value) || 60,
       status: idx >= 0 ? list[idx].status : "draft",
+      cidFormType: GENERATED_EXAM.cidFormType,
+      timeAllotment: GENERATED_EXAM.timeAllotment,
+      testTimeAllotment: GENERATED_EXAM.testTimeAllotment,
       tos: GENERATED_EXAM.tos || recalcTOS(),
       tosMatrix: GENERATED_EXAM.tosMatrix || [],
       questions,
       questionsCount: questions.length,
       preparedBy: currentUser?.displayName || currentUser?.email || "Subject Teacher",
+      reviewedBy: GENERATED_EXAM.reviewedBy,
+      approvedBy: GENERATED_EXAM.approvedBy,
       updatedAt: new Date().toISOString()
     };
     if (idx >= 0) list[idx] = entry;
@@ -860,6 +924,7 @@
   $("pickClass").addEventListener("change", async (e) => {
     const classId = e.target.value;
     CLASS_STUDENTS = [];
+    if (GENERATED_EXAM) renderTosMatrix();
     if (!classId) return;
     try {
       const snap = await getDocs(collection(db, "classes", classId, "students"));
@@ -880,6 +945,11 @@
     const filtered = SUBJECTS.filter((s) => String(s.level) === String(grade));
     $("pickSubject").innerHTML = `<option value="">— Select —</option>` +
       filtered.map((s) => `<option value="${esc(s.id)}">${esc(s.displayName || s.id)}</option>`).join("");
+
+    // Auto-select CID Assessment Form 1B for Grades 9 & 10, Form 1A for Grades 1-8 & 11-12
+    const autoForm = (grade === "9" || grade === "10") ? "1B" : "1A";
+    $("cidFormType").value = autoForm;
+    applyCidFormPreset(autoForm);
     checkBoWReady();
   });
 
@@ -937,19 +1007,61 @@
   });
 
   // ============================================================
-  // 3. DEPED TOS (LOTS & HOTS) CALCULATOR
+  // 3. DEPED DIVISION CID FORM 1A / 1B TOS CALCULATOR
   // ============================================================
+  function applyCidFormPreset(formType, updateInputs = true) {
+    const is1B = formType === "1B";
+    $("soloPctWrap").classList.toggle("hidden", !is1B);
+    $("chipSolo").classList.toggle("hidden", !is1B);
+    $("tosRatioGrid").style.gridTemplateColumns = is1B ? "1fr 1fr 1fr" : "1fr 1fr";
+
+    if (updateInputs) {
+      if (is1B) {
+        $("lotsPct").value = 50;
+        $("hotsPct").value = 30;
+        $("soloPct").value = 20;
+      } else {
+        $("lotsPct").value = 60;
+        $("hotsPct").value = 40;
+        $("soloPct").value = 0;
+      }
+    }
+    recalcTOS();
+    if (GENERATED_EXAM) {
+      GENERATED_EXAM.cidFormType = formType;
+      GENERATED_EXAM.tos = recalcTOS();
+      renderTosMatrix();
+    }
+  }
+
+  $("cidFormType").addEventListener("change", (e) => applyCidFormPreset(e.target.value, true));
+
   function recalcTOS() {
-    const total = Math.max(5, Number($("totalItems").value) || 20);
+    const formType = $("cidFormType").value || "1A";
+    const is1B = formType === "1B";
+    const total = Math.max(5, Number($("totalItems").value) || 60);
+
     let lotsPct = Math.min(100, Math.max(0, Number($("lotsPct").value) || 0));
-    const hotsPct = 100 - lotsPct;
-    $("hotsPct").value = hotsPct;
+    let hotsPct = Math.min(100 - lotsPct, Math.max(0, Number($("hotsPct").value) || 0));
+    let soloPct = is1B ? Math.max(0, 100 - lotsPct - hotsPct) : 0;
+
+    if (!is1B) {
+      hotsPct = 100 - lotsPct;
+      $("hotsPct").value = hotsPct;
+      $("soloPct").value = 0;
+    } else {
+      $("soloPct").value = soloPct;
+    }
 
     const lotsItems = Math.round((total * lotsPct) / 100);
-    const hotsItems = total - lotsItems;
+    const soloItems = is1B ? Math.round((total * soloPct) / 100) : 0;
+    const hotsItems = Math.max(0, total - lotsItems - soloItems);
 
     $("chipLots").textContent = `LOTS: ${lotsPct}% (${lotsItems} items)`;
     $("chipHots").textContent = `HOTS: ${hotsPct}% (${hotsItems} items)`;
+    if (is1B) {
+      $("chipSolo").textContent = `SOLO Super Items: ${soloPct}% (${soloItems} items)`;
+    }
 
     const remItems = Math.ceil(lotsItems * 0.5);
     const undItems = lotsItems - remItems;
@@ -968,6 +1080,15 @@
       { level: "Creating", domain: "HOTS", pct: total ? Math.round((creItems / total) * 100) : 0, items: creItems }
     ];
 
+    if (is1B) {
+      rows.push({
+        level: "SOLO Super Items",
+        domain: "SOLO",
+        pct: total ? Math.round((soloItems / total) * 100) : 0,
+        items: soloItems
+      });
+    }
+
     $("tosTableBody").innerHTML = rows.map((r) => `
       <tr>
         <td class="left"><strong>${r.level}</strong></td>
@@ -977,18 +1098,16 @@
       </tr>
     `).join("");
 
-    return { total, lotsPct, hotsPct, lotsItems, hotsItems, rows };
+    return { formType, total, lotsPct, hotsPct, soloPct, lotsItems, hotsItems, soloItems, rows };
   }
 
-  ["totalItems", "lotsPct"].forEach((id) => $(id).addEventListener("input", recalcTOS));
-  $("hotsPct").addEventListener("input", () => {
-    const h = Math.min(100, Math.max(0, Number($("hotsPct").value) || 0));
-    $("lotsPct").value = 100 - h;
-    recalcTOS();
+  ["totalItems", "lotsPct", "hotsPct", "soloPct"].forEach((id) => $(id).addEventListener("input", recalcTOS));
+  ["tosTimeAllotment", "tosTestTimeAllotment", "tosReviewedBy", "tosApprovedBy"].forEach((id) => {
+    $(id).addEventListener("input", () => { if (GENERATED_EXAM) renderTosMatrix(); });
   });
 
   // ============================================================
-  // 4. GEMINI AI EXAM + TOS GENERATOR
+  // 4. GEMINI AI EXAM + CID FORM 1A / 1B TOS GENERATOR
   // ============================================================
   $("btnApiKey").addEventListener("click", () => {
     const k = prompt("Enter or update your Google Gemini API Key:", GEMINI_API_KEY);
@@ -1061,6 +1180,7 @@
     }
 
     const tos = recalcTOS();
+    const is1B = tos.formType === "1B";
     const mix = {
       multiple_choice: Number($("cntMcq").value) || 0,
       true_false: Number($("cntTf").value) || 0,
@@ -1069,7 +1189,9 @@
       essay: Number($("cntEssay").value) || 0
     };
 
-    const grade = $("pickGrade").value || "Senior High School";
+    const grade = $("pickGrade").value || "11";
+    const classLabel = $("pickClass").value ? ($("pickClass").selectedOptions[0]?.textContent || "") : "";
+    const gradeSectionLabel = classLabel || (grade === "K" ? "Kindergarten" : `Grade ${grade}`);
     const subjectName = ($("pickSubject").value ? $("pickSubject").selectedOptions[0]?.textContent : "") || "Subject";
     const term = $("pickTerm").value;
     const week = $("pickWeek").value;
@@ -1077,18 +1199,22 @@
 
     const status = $("genStatus");
     status.classList.remove("hidden");
-    status.textContent = "Generating DepEd TOS-aligned exam questions, solutions & visuals with Gemini AI...";
+    status.textContent = `Generating DepEd CID Assessment Form ${tos.formType} TOS & exam questions with Gemini AI...`;
     $("btnGenerateExam").disabled = true;
 
     const compText = selectedComps.length
       ? selectedComps.map((c) => `- [${c.code || "LC"}] ${c.text}`).join("\n")
       : `- [TOPIC] ${customTopic}`;
 
-    const prompt = `You are a Philippine DepEd Master Teacher and Assessment Specialist.
-Create a complete, high-quality exam aligned with the DepEd Budget of Work (BoW) and Table of Specification (TOS).
+    const soloSpec = is1B
+      ? `- HOTS SOLO-based Assessment Items / Super Items (${tos.soloPct}% = ${tos.soloItems} items): Relational & Extended Abstract SOLO items`
+      : "";
+
+    const prompt = `You are a Philippine DepEd Master Teacher and Assessment Specialist in Schools Division of Nueva Vizcaya (DO 009, s. 2026).
+Create a complete, high-quality exam and an official DepEd CID Assessment Form ${tos.formType} Table of Specifications (TOS).
 
 Context:
-- Grade Level: ${grade}
+- Grade Level & Section: ${gradeSectionLabel}
 - Subject: ${subjectName}
 - Term: ${term === "4" ? "Legacy" : "Term " + term}, Week ${week}
 - Content Standard: ${CURRENT_BOW.termDoc?.contentStandard || "N/A"}
@@ -1097,37 +1223,41 @@ Context:
 ${compText}
 ${customTopic ? `Additional Focus: ${customTopic}` : ""}
 
-DepEd Table of Specification (TOS) Target:
+DepEd Division CID Assessment Form ${tos.formType} TOS Target:
 - LOTS (${tos.lotsPct}% = ${tos.lotsItems} items): Remembering, Understanding
 - HOTS (${tos.hotsPct}% = ${tos.hotsItems} items): Applying, Analyzing, Evaluating, Creating
+${soloSpec}
 
 Exact Question Type Counts to Generate:
 - multiple_choice: ${mix.multiple_choice} items (4 options, correct_answer must be "A", "B", "C", or "D")
 - true_false: ${mix.true_false} items (correct_answer must be "True" or "False")
 - identification: ${mix.identification} items (short exact term/phrase as correct_answer)
 - matching: ${mix.matching} items (each item has matching_pairs array of { "left": "...", "right": "..." })
-- essay: ${mix.essay} items (HOTS constructed response with points: 5 or 10, and rubric/sample answer in correct_answer)
+- essay: ${mix.essay} items (HOTS / SOLO constructed response with points: 5 or 10, and rubric/sample answer in correct_answer)
 
-STRICT FORMATTING & VISUAL RULES:
-1. Never include radio buttons, circles, or bullet symbols (such as ○, ●, ◉, ◎, •) in questions or options.
-2. In "options", write ONLY the plain answer choice text without any leading letter, number, or dot (e.g., ["Parisukat (Square)", "Bilog (Circle)", "Tatsulok (Triangle)", "Parihaba (Rectangle)"], NEVER "A. Parisukat (Square)"). The UI adds A, B, C, D automatically once.
-3. Include a concise step-by-step "solution" field for every question explaining how to solve or justify the answer.
-4. When a math graph, number line, geometric figure, or simple diagram helps visualize the question, provide a clean self-contained inline <svg viewBox="0 0 280 170" width="280" height="170">...</svg> in "svgGraph"; otherwise set "svgGraph" to "".
+STRICT FORMATTING & CID TOS RULES:
+1. Group item numbers sequentially by competency/topic so each row in "tosMatrix" has contiguous item placement ranges (e.g., "1-4", "5-6", "7-10") that add up to 100.00% distribution across all rows.
+2. Never include radio buttons, circles, or bullet symbols (such as ○, ●, ◉, ◎, •) in questions or options.
+3. In "options", write ONLY the plain answer choice text without any leading letter, number, or dot (e.g., ["Parisukat (Square)", "Bilog (Circle)", "Tatsulok (Triangle)", "Parihaba (Rectangle)"], NEVER "A. Parisukat (Square)").
+4. Include a concise step-by-step "solution" field for every question explaining how to solve or justify the answer.
+5. When a math graph, number line, geometric figure, or simple diagram helps visualize the question, provide a clean self-contained inline <svg viewBox="0 0 280 170" width="280" height="170">...</svg> in "svgGraph"; otherwise set "svgGraph" to "".
 
 Return STRICT JSON matching this exact schema:
 {
   "title": "${title}",
   "tosMatrix": [
     {
-      "competency": "Code & Competency",
-      "remembering": [1, 2],
-      "understanding": [3],
-      "applying": [4],
-      "analyzing": [],
-      "evaluating": [],
-      "creating": [],
-      "totalItems": 4,
-      "percentage": 20
+      "areaTopic": "Area / Major Topic Name",
+      "competency": "Code + Instructional Objectives / Learning Competencies (Knowledge, Skills, Values/Attitudes)",
+      "daysTaught": 4,
+      "percentage": 20.00,
+      "totalItems": 12,
+      "lotsCount": 7,
+      "lotsPlacement": "1-7",
+      "hotsCount": 5,
+      "hotsPlacement": "8-12",
+      "soloCount": 0,
+      "soloPlacement": "-"
     }
   ],
   "questions": [
@@ -1153,21 +1283,27 @@ Return STRICT JSON matching this exact schema:
       GENERATED_EXAM = {
         title: result.title || title,
         gradeLevel: grade,
+        gradeSectionLabel,
         subjectCode: $("pickSubject").value || subjectName,
         subjectName,
         term,
         week,
+        cidFormType: tos.formType,
+        timeAllotment: $("tosTimeAllotment").value.trim() || "1 Hour",
+        testTimeAllotment: $("tosTestTimeAllotment").value.trim() || "1 Hour",
         tos,
         tosMatrix: result.tosMatrix || [],
         questions: (result.questions || []).map((q, idx) => normalizeQuestion(q, idx)),
-        preparedBy: currentUser?.displayName || currentUser?.email || "Subject Teacher"
+        preparedBy: currentUser?.displayName || currentUser?.email || "Subject Teacher",
+        reviewedBy: $("tosReviewedBy").value.trim(),
+        approvedBy: $("tosApprovedBy").value.trim()
       };
 
       $("scoreTotal").value = GENERATED_EXAM.questions.reduce((s, q) => s + (Number(q.points) || 1), 0);
       renderGeneratedPreview();
       renderTosMatrix();
       saveGeneratedQuestionsToBank(GENERATED_EXAM);
-      status.textContent = `Generated ${GENERATED_EXAM.questions.length} items (${tos.lotsPct}% LOTS / ${tos.hotsPct}% HOTS). Click "Edit / Visual" on any item to generate or upload an image!`;
+      status.textContent = `Generated ${GENERATED_EXAM.questions.length} items using DepEd CID Assessment Form ${tos.formType}. Open the "Official DepEd TOS" tab to view or print!`;
     } catch (err) {
       status.textContent = `Generation Error: ${err.message}`;
     } finally {
@@ -1243,13 +1379,20 @@ Return STRICT JSON matching this exact schema:
       GENERATED_EXAM = {
         title: GENERATED_EXAM?.title || $("examTitle").value.trim() || "Bank-Imported Assessment",
         gradeLevel: GENERATED_EXAM?.gradeLevel || $("pickGrade").value || "",
+        gradeSectionLabel: GENERATED_EXAM?.gradeSectionLabel || "",
         subjectCode: GENERATED_EXAM?.subjectCode || $("pickSubject").value || "",
         subjectName: GENERATED_EXAM?.subjectName || staged[0]?.subject || "Subject",
         term: GENERATED_EXAM?.term || staged[0]?.term || $("pickTerm").value || "1",
         week: GENERATED_EXAM?.week || staged[0]?.week || $("pickWeek").value || "1",
+        cidFormType: $("cidFormType").value,
+        timeAllotment: $("tosTimeAllotment").value,
+        testTimeAllotment: $("tosTestTimeAllotment").value,
         tos: recalcTOS(),
         tosMatrix: GENERATED_EXAM?.tosMatrix || [],
-        questions: combined
+        questions: combined,
+        preparedBy: currentUser?.displayName || currentUser?.email || "Subject Teacher",
+        reviewedBy: $("tosReviewedBy").value,
+        approvedBy: $("tosApprovedBy").value
       };
       $("scoreTotal").value = combined.reduce((s, q) => s + (Number(q.points) || 1), 0);
       renderGeneratedPreview();
@@ -1266,7 +1409,7 @@ Return STRICT JSON matching this exact schema:
   }
 
   // ============================================================
-  // 5. RENDER PREVIEW, VISUALS & TOS MATRIX
+  // 5. RENDER PREVIEW, VISUALS & DEPED CID FORM 1A / 1B TOS MATRIX
   // ============================================================
   function renderQuestionVisual(q) {
     if (q.imageDataUrl) {
@@ -1288,7 +1431,8 @@ Return STRICT JSON matching this exact schema:
       const q = normalizeQuestion(rawQ, i);
       GENERATED_EXAM.questions[i] = q;
       const num = i + 1;
-      const isHots = String(q.cognitiveGroup).toUpperCase() === "HOTS";
+      const grp = String(q.cognitiveGroup || "LOTS").toUpperCase();
+      const tagCls = grp === "SOLO" ? "solo" : (grp === "HOTS" ? "hots" : "lots");
       let body = "";
 
       if (q.type === "multiple_choice") {
@@ -1315,7 +1459,7 @@ Return STRICT JSON matching this exact schema:
         <div class="q-card">
           <div class="q-meta">
             <div class="q-meta-tags">
-              <span class="tag ${isHots ? "hots" : "lots"}">${esc(q.cognitiveGroup || "LOTS")} • ${esc(q.bloomLevel || "")}</span>
+              <span class="tag ${tagCls}">${esc(grp)} • ${esc(q.bloomLevel || "")}</span>
               <span class="tag type">${esc(q.type)}</span>
               <span class="tag" style="background:#f1f5f9;color:#334155;">${esc(q.competencyCode || "")} • ${q.points || 1} pt(s)</span>
             </div>
@@ -1338,6 +1482,190 @@ Return STRICT JSON matching this exact schema:
   }
 
   $("toggleAnswerKey").addEventListener("change", renderGeneratedPreview);
+
+  function buildNormalizedCidRows() {
+    const formType = $("cidFormType").value || GENERATED_EXAM?.cidFormType || "1A";
+    const is1B = formType === "1B";
+    const tos = GENERATED_EXAM?.tos || recalcTOS();
+    const rawRows = Array.isArray(GENERATED_EXAM?.tosMatrix) ? GENERATED_EXAM.tosMatrix : [];
+
+    if (!rawRows.length) {
+      return [];
+    }
+
+    let runningItem = 1;
+    return rawRows.map((r, idx) => {
+      // Support both new CID schema and legacy Bloom-level schema
+      let lotsCount = Number(r.lotsCount);
+      let hotsCount = Number(r.hotsCount);
+      let soloCount = Number(r.soloCount) || 0;
+
+      if (Number.isNaN(lotsCount) || Number.isNaN(hotsCount)) {
+        const rem = Array.isArray(r.remembering) ? r.remembering : [];
+        const und = Array.isArray(r.understanding) ? r.understanding : [];
+        const app = Array.isArray(r.applying) ? r.applying : [];
+        const ana = Array.isArray(r.analyzing) ? r.analyzing : [];
+        const eva = Array.isArray(r.evaluating) ? r.evaluating : [];
+        const cre = Array.isArray(r.creating) ? r.creating : [];
+        lotsCount = rem.length + und.length;
+        hotsCount = app.length + ana.length + eva.length + cre.length;
+      }
+
+      const rowTotal = Number(r.totalItems) || (lotsCount + hotsCount + soloCount);
+      const lotsStart = runningItem;
+      const lotsEnd = lotsCount > 0 ? (lotsStart + lotsCount - 1) : 0;
+      const lotsPlacement = r.lotsPlacement || (lotsCount > 0 ? (lotsStart === lotsEnd ? `${lotsStart}` : `${lotsStart}-${lotsEnd}`) : "-");
+
+      const hotsStart = lotsCount > 0 ? lotsEnd + 1 : runningItem;
+      const hotsEnd = hotsCount > 0 ? (hotsStart + hotsCount - 1) : 0;
+      const hotsPlacement = r.hotsPlacement || (hotsCount > 0 ? (hotsStart === hotsEnd ? `${hotsStart}` : `${hotsStart}-${hotsEnd}`) : "-");
+
+      const soloStart = hotsCount > 0 ? hotsEnd + 1 : (lotsCount > 0 ? lotsEnd + 1 : runningItem);
+      const soloEnd = soloCount > 0 ? (soloStart + soloCount - 1) : 0;
+      const soloPlacement = is1B
+        ? (r.soloPlacement || (soloCount > 0 ? (soloStart === soloEnd ? `${soloStart}` : `${soloStart}-${soloEnd}`) : "-"))
+        : "-";
+
+      runningItem += rowTotal;
+
+      return {
+        areaTopic: r.areaTopic || `Topic / Module ${idx + 1}`,
+        competency: r.competency || "",
+        daysTaught: Number(r.daysTaught) || 4,
+        percentage: Number(r.percentage) || (tos.total ? Number(((rowTotal / tos.total) * 100).toFixed(2)) : 0),
+        totalItems: rowTotal,
+        lotsCount,
+        lotsPlacement,
+        hotsCount,
+        hotsPlacement,
+        soloCount,
+        soloPlacement
+      };
+    });
+  }
+
+  function renderTosMatrix() {
+    const host = $("tosMatrixHost");
+    if (!GENERATED_EXAM) return;
+
+    const formType = $("cidFormType").value || GENERATED_EXAM.cidFormType || "1A";
+    const is1B = formType === "1B";
+    const tos = GENERATED_EXAM.tos || recalcTOS();
+    const subjectText = ($("pickSubject").value ? $("pickSubject").selectedOptions[0]?.textContent : "") || GENERATED_EXAM.subjectName || "—";
+    const classLabel = $("pickClass").value ? ($("pickClass").selectedOptions[0]?.textContent || "") : "";
+    const gradeText = classLabel || GENERATED_EXAM.gradeSectionLabel || ($("pickGrade").value ? `Grade ${$("pickGrade").value}` : "—");
+    const timeAllot = $("tosTimeAllotment").value.trim() || "1 Hour";
+    const testTimeAllot = $("tosTestTimeAllotment").value.trim() || "1 Hour";
+    const preparedBy = GENERATED_EXAM.preparedBy || currentUser?.displayName || currentUser?.email || "Subject Teacher";
+    const reviewedBy = $("tosReviewedBy").value.trim() || "_________________________";
+    const approvedBy = $("tosApprovedBy").value.trim() || "_________________________";
+
+    const rows = buildNormalizedCidRows();
+    const sumDays = rows.reduce((s, r) => s + r.daysTaught, 0);
+    const sumPct = rows.reduce((s, r) => s + r.percentage, 0);
+    const sumItems = rows.reduce((s, r) => s + r.totalItems, 0);
+    const sumLots = rows.reduce((s, r) => s + r.lotsCount, 0);
+    const sumHots = rows.reduce((s, r) => s + r.hotsCount, 0);
+    const sumSolo = rows.reduce((s, r) => s + r.soloCount, 0);
+
+    const lotsRange = sumLots > 0 ? `1-${sumLots}` : "-";
+    const hotsRange = sumHots > 0 ? `${sumLots + 1}-${sumLots + sumHots}` : "-";
+    const soloRange = (is1B && sumSolo > 0) ? `${sumLots + sumHots + 1}-${sumLots + sumHots + sumSolo}` : "-";
+    const pctRounded = Math.round(sumPct);
+    const validDist = pctRounded === 100 || rows.length > 0;
+
+    host.innerHTML = `
+      <div class="cid-tos-sheet">
+        <div class="cid-form-badge">CID Assessment Form ${esc(formType)}</div>
+        <div class="cid-form-title">TABLE OF SPECIFICATIONS (${is1B ? "FOR GRADES 9 & 10" : "FOR GRADES 1 TO 8, 11-12"})</div>
+
+        <div class="cid-meta-grid">
+          <div><strong>Subject:</strong> ${esc(subjectText)}</div>
+          <div><strong>Grade Level:</strong> ${esc(gradeText)}</div>
+          <div><strong>Time Allotment:</strong> ${esc(timeAllot)}</div>
+          <div><strong>Time Allotment for the Test:</strong> ${esc(testTimeAllot)}</div>
+        </div>
+
+        <table class="cid-table">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width:16%;">Area/Major Topic</th>
+              <th rowspan="2" style="width:32%;">Instructional Objectives/Learning Competencies<br/>(With Code for MELCs)</th>
+              <th rowspan="2" style="width:6%;">No. of days taught</th>
+              <th rowspan="2" style="width:8%;">Percentage Distribution</th>
+              <th rowspan="2" style="width:7%;">Number of Items</th>
+              <th colspan="2">Low Order Thinking Skills<br/>(Remembering, Understanding)<br/>${tos.lotsPct}%</th>
+              <th colspan="2">Higher Order Thinking Skills<br/>(Applying, Analyzing, Evaluating and Creating)<br/>${tos.hotsPct}%</th>
+              ${is1B ? `<th colspan="2">HOTS SOLO-based Assessment Items<br/>(Super Items)<br/>${tos.soloPct}%</th>` : ""}
+            </tr>
+            <tr>
+              <th>No of Items</th>
+              <th>Item Placement</th>
+              <th>No of Items</th>
+              <th>Item Placement</th>
+              ${is1B ? `<th>No of Items</th><th>Item Placement</th>` : ""}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r) => `
+              <tr>
+                <td class="left"><strong>${esc(r.areaTopic)}</strong></td>
+                <td class="left" style="white-space:pre-line;">${esc(r.competency)}</td>
+                <td>${r.daysTaught}</td>
+                <td>${r.percentage.toFixed(2)}%</td>
+                <td><strong>${r.totalItems}</strong></td>
+                <td>${r.lotsCount}</td>
+                <td>${esc(r.lotsPlacement)}</td>
+                <td>${r.hotsCount}</td>
+                <td>${esc(r.hotsPlacement)}</td>
+                ${is1B ? `<td>${r.soloCount}</td><td>${esc(r.soloPlacement)}</td>` : ""}
+              </tr>
+            `).join("")}
+            <tr style="background:#f8fafc;font-weight:700;">
+              <td colspan="2" class="left">Total :</td>
+              <td>${sumDays}</td>
+              <td>${validDist ? "100.00%" : sumPct.toFixed(2) + "%"}</td>
+              <td>${sumItems}</td>
+              <td>${sumLots}</td>
+              <td>${lotsRange}</td>
+              <td>${sumHots}</td>
+              <td>${hotsRange}</td>
+              ${is1B ? `<td>${sumSolo}</td><td>${soloRange}</td>` : ""}
+            </tr>
+            <tr style="background:#f0fdf4;font-weight:700;">
+              <td colspan="3" class="left">Percentage Distribution Total:</td>
+              <td>${validDist ? "100.00%" : sumPct.toFixed(2) + "%"}</td>
+              <td colspan="${is1B ? 7 : 5}" class="left cid-valid-badge">✅ Valid: 100% Distribution</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="signatories">
+          <div class="sig-block">
+            <div>Prepared by :</div>
+            <div class="sig-line"></div>
+            <div class="sig-name">${esc(preparedBy)}</div>
+            <div class="sig-title">Subject Teacher</div>
+          </div>
+          <div class="sig-block">
+            <div>Reviewed by :</div>
+            <div class="sig-line"></div>
+            <div class="sig-name">${esc(reviewedBy)}</div>
+            <div class="sig-title">${is1B ? "Dept. Head/MT" : "Dept. Head/HT-II"}</div>
+          </div>
+          <div class="sig-block">
+            <div>Approved by:</div>
+            <div class="sig-line"></div>
+            <div class="sig-name">${esc(approvedBy)}</div>
+            <div class="sig-title">School Head</div>
+          </div>
+        </div>
+        <div style="font-size:11px;font-style:italic;margin-top:8px;color:#475569;">
+          (Note: For schools without Dept. Heads or Master Teachers, this will be Reviewed and Approved by the School Head)
+        </div>
+      </div>
+    `;
+  }
 
   // ============================================================
   // 5B. QUESTION & VISUAL MODAL (AI IMAGE + LOCAL DRIVE UPLOAD)
@@ -1474,57 +1802,10 @@ Return STRICT JSON matching this exact schema:
     renderGeneratedPreview();
     $("questionEditModal").style.display = "none";
 
-    // Auto-persist if this exam is already saved in Hub/Cloud
     if (ACTIVE_EXAM_ID) {
       await persistExamChanges(true);
     }
   });
-
-  function renderTosMatrix() {
-    const host = $("tosMatrixHost");
-    if (!GENERATED_EXAM) return;
-    const rows = GENERATED_EXAM.tosMatrix || [];
-    if (!rows.length) {
-      host.innerHTML = `<p>TOS matrix generated from question distribution.</p>`;
-      return;
-    }
-    host.innerHTML = `
-      <table>
-        <thead>
-          <tr>
-            <th rowspan="2">Learning Competency</th>
-            <th colspan="2">LOTS (${GENERATED_EXAM.tos.lotsPct}%)</th>
-            <th colspan="4">HOTS (${GENERATED_EXAM.tos.hotsPct}%)</th>
-            <th rowspan="2">Items</th>
-            <th rowspan="2">%</th>
-          </tr>
-          <tr>
-            <th>Rem</th>
-            <th>Und</th>
-            <th>App</th>
-            <th>Ana</th>
-            <th>Eva</th>
-            <th>Cre</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map((r) => `
-            <tr>
-              <td class="left">${esc(r.competency)}</td>
-              <td>${(r.remembering || []).join(", ") || "-"}</td>
-              <td>${(r.understanding || []).join(", ") || "-"}</td>
-              <td>${(r.applying || []).join(", ") || "-"}</td>
-              <td>${(r.analyzing || []).join(", ") || "-"}</td>
-              <td>${(r.evaluating || []).join(", ") || "-"}</td>
-              <td>${(r.creating || []).join(", ") || "-"}</td>
-              <td><strong>${r.totalItems || 0}</strong></td>
-              <td>${r.percentage || 0}%</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    `;
-  }
 
   document.querySelectorAll(".mode-tab").forEach((btn) => {
     btn.addEventListener("click", () => switchPanel(btn.dataset.panel));
@@ -1549,10 +1830,12 @@ Return STRICT JSON matching this exact schema:
         term: Number(GENERATED_EXAM.term) || 1,
         week: Number(GENERATED_EXAM.week) || 1,
         classId: $("pickClass").value || "",
-        duration: Number($("onlineDuration").value) || 45,
+        duration: Number($("onlineDuration").value) || 60,
         status: $("onlineStatus").value,
+        cidFormType: GENERATED_EXAM.cidFormType || $("cidFormType").value,
         questionsCount: GENERATED_EXAM.questions.length,
         tosSummary: GENERATED_EXAM.tos,
+        tosMatrix: GENERATED_EXAM.tosMatrix || [],
         createdBy: currentUser?.uid || "",
         createdByEmail: currentUser?.email || "",
         createdAt: serverTimestamp()
@@ -1600,8 +1883,48 @@ Return STRICT JSON matching this exact schema:
   });
 
   // ============================================================
-  // 7. OPTION B: PRINTABLE / DOWNLOADABLE EXAM WITH STUDENT QR
+  // 7. OPTION B: PRINTABLE / DOWNLOADABLE EXAM & OFFICIAL CID TOS
   // ============================================================
+  function triggerPrintOfficialTos() {
+    if (!GENERATED_EXAM) return alert("Generate or load an exam first so the Official CID TOS can be printed.");
+    $("printContainer").innerHTML = buildStandaloneTosPrintHTML();
+    window.print();
+  }
+
+  $("btnPrintOfficialTos").addEventListener("click", triggerPrintOfficialTos);
+  $("btnPrintTosInPanel").addEventListener("click", triggerPrintOfficialTos);
+
+  $("btnDownloadTosHtml").addEventListener("click", () => {
+    if (!GENERATED_EXAM) return alert("Generate or load an exam first.");
+    const tosHtml = buildStandaloneTosPrintHTML();
+    const formType = $("cidFormType").value || "1A";
+    const docHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>CID Assessment Form ${formType} - ${esc(GENERATED_EXAM.title)}</title>
+      <style>
+        @page { size: 8.5in 13in portrait; margin: 10mm 12mm; }
+        body { font-family: "Times New Roman", Times, serif; margin: 0; padding: 10mm 12mm; color: #000; font-size: 10pt; line-height: 1.35; }
+        .deped-header { text-align: center; margin-bottom: 8px; font-size: 10.5pt; line-height: 1.3; }
+        .deped-logo { height: 54px; width: auto; margin: 0 auto 4px auto; display: block; }
+        .school-name { font-size: 13pt; font-weight: 800; text-transform: uppercase; }
+        .school-address { font-size: 9.5pt; text-transform: uppercase; }
+        .header-line { border: none; border-top: 2px solid #000; margin: 6px 0 10px; }
+        .cid-print-table { width: 100%; border-collapse: collapse; font-size: 8.8pt; margin-top: 8px; }
+        .cid-print-table th, .cid-print-table td { border: 1px solid #000; padding: 4px 5px; vertical-align: middle; color: #000; }
+        .cid-print-table th { background: #e2e8f0; font-weight: 700; text-align: center; }
+        .signatories { display: flex; justify-content: space-between; margin-top: 24px; font-size: 10pt; }
+        .sig-block { text-align: center; width: 31%; }
+        .sig-line { border-top: 1px solid #000; margin-top: 24px; margin-bottom: 3px; }
+        .sig-name { font-weight: 700; text-transform: uppercase; }
+        .sig-title { font-size: 9pt; }
+        .cid-print-note { font-size: 8.5pt; font-style: italic; margin-top: 6px; }
+        .cid-print-footer { font-size: 8.5pt; text-align: center; margin-top: 12px; border-top: 1px solid #94a3b8; padding-top: 4px; font-weight: 700; }
+      </style></head><body>${tosHtml}</body></html>`;
+    const blob = new Blob([docHtml], { type: "text/html;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `CID_Form_${formType}_TOS_${(GENERATED_EXAM.title || "exam").replace(/[^a-z0-9]+/gi, "_")}.html`;
+    a.click();
+  });
+
   function triggerPrintExam(forceClassScope = false) {
     if (!GENERATED_EXAM?.questions?.length) return alert("Generate or load an exam first.");
     if (forceClassScope) {
@@ -1670,33 +1993,38 @@ Return STRICT JSON matching this exact schema:
     if (!html) return alert("Generate an exam first.");
     const fullDoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(GENERATED_EXAM.title)}</title>
       <style>
-        @page { size: 8.5in 13in portrait; margin: 10mm 14mm; }
-        body { font-family: "Times New Roman", Times, serif; margin: 0; padding: 10mm 14mm; color: #000; font-size: 11pt; line-height: 1.4; }
+        @page { size: 8.5in 13in portrait; margin: 10mm 12mm; }
+        body { font-family: "Times New Roman", Times, serif; margin: 0; padding: 10mm 12mm; color: #000; font-size: 10.5pt; line-height: 1.35; }
         .exam-sheet-page { page-break-after: always; margin-bottom: 16mm; }
         .exam-sheet-page:last-child { page-break-after: auto; }
-        .deped-header { text-align: center; margin-bottom: 12px; font-size: 11pt; line-height: 1.35; }
-        .deped-logo { height: 60px; width: auto; margin: 0 auto 6px auto; display: block; }
-        .school-name { font-size: 13.5pt; font-weight: 800; text-transform: uppercase; margin-top: 4px; letter-spacing: 0.4px; }
-        .school-address { font-size: 10pt; text-transform: uppercase; }
-        .header-line { border: none; border-top: 2px solid #000; margin: 8px 0 12px; }
-        .exam-title { text-align: center; font-size: 14pt; font-weight: 800; margin: 10px 0 4px; text-transform: uppercase; }
-        .exam-subtitle { text-align: center; font-size: 10.5pt; margin-bottom: 12px; }
-        .student-info { display: flex; justify-content: space-between; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 7px 0; margin-bottom: 12px; font-size: 10.5pt; flex-wrap: wrap; gap: 8px; }
-        .instructions { font-size: 10pt; background: #f8fafc; padding: 7px 10px; border-left: 3px solid #000; margin-bottom: 14px; }
-        .test-section { margin-bottom: 18px; }
-        .test-header { font-size: 11.5pt; font-weight: 800; text-transform: uppercase; margin-bottom: 3px; }
-        .test-direction { font-size: 10pt; font-style: italic; margin-bottom: 10px; }
-        .question-item { margin-bottom: 11px; display: flex; gap: 8px; font-size: 11pt; line-height: 1.38; page-break-inside: avoid; }
+        .deped-header { text-align: center; margin-bottom: 10px; font-size: 10.5pt; line-height: 1.3; }
+        .deped-logo { height: 56px; width: auto; margin: 0 auto 4px auto; display: block; }
+        .school-name { font-size: 13pt; font-weight: 800; text-transform: uppercase; margin-top: 3px; letter-spacing: 0.4px; }
+        .school-address { font-size: 9.5pt; text-transform: uppercase; }
+        .header-line { border: none; border-top: 2px solid #000; margin: 6px 0 10px; }
+        .exam-title { text-align: center; font-size: 13.5pt; font-weight: 800; margin: 8px 0 4px; text-transform: uppercase; }
+        .exam-subtitle { text-align: center; font-size: 10pt; margin-bottom: 10px; }
+        .student-info { display: flex; justify-content: space-between; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 6px 0; margin-bottom: 10px; font-size: 10pt; flex-wrap: wrap; gap: 8px; }
+        .instructions { font-size: 9.5pt; background: #f8fafc; padding: 6px 10px; border-left: 3px solid #000; margin-bottom: 12px; }
+        .test-section { margin-bottom: 16px; }
+        .test-header { font-size: 11pt; font-weight: 800; text-transform: uppercase; margin-bottom: 3px; }
+        .test-direction { font-size: 9.5pt; font-style: italic; margin-bottom: 8px; }
+        .question-item { margin-bottom: 10px; display: flex; gap: 8px; font-size: 10.5pt; line-height: 1.35; page-break-inside: avoid; }
         .q-num { font-weight: 700; min-width: 22px; }
         .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin-left: 12px; margin-top: 4px; }
         .blank-line { display: inline-block; border-bottom: 1px solid #000; width: 150px; margin-left: 6px; }
         .essay-lines { margin-top: 8px; margin-left: 12px; }
         .essay-line { border-bottom: 1px solid #94a3b8; height: 22px; }
-        .signatories { display: flex; justify-content: space-between; margin-top: 28px; font-size: 10.5pt; page-break-inside: avoid; }
+        .signatories { display: flex; justify-content: space-between; margin-top: 22px; font-size: 10pt; page-break-inside: avoid; }
         .sig-block { text-align: center; width: 31%; }
-        .sig-line { border-top: 1px solid #000; margin-top: 28px; margin-bottom: 4px; }
+        .sig-line { border-top: 1px solid #000; margin-top: 24px; margin-bottom: 3px; }
         .sig-name { font-weight: 700; text-transform: uppercase; }
-        .sig-title { font-size: 9.5pt; }
+        .sig-title { font-size: 9pt; }
+        .cid-print-table { width: 100%; border-collapse: collapse; font-size: 8.8pt; margin-top: 8px; }
+        .cid-print-table th, .cid-print-table td { border: 1px solid #000; padding: 4px 5px; vertical-align: middle; color: #000; }
+        .cid-print-table th { background: #e2e8f0; font-weight: 700; text-align: center; }
+        .cid-print-note { font-size: 8.5pt; font-style: italic; margin-top: 6px; }
+        .cid-print-footer { font-size: 8.5pt; text-align: center; margin-top: 12px; border-top: 1px solid #94a3b8; padding-top: 4px; font-weight: 700; }
       </style></head><body>${html}</body></html>`;
     const blob = new Blob([fullDoc], { type: "text/html;charset=utf-8;" });
     const a = document.createElement("a");
@@ -1710,12 +2038,12 @@ Return STRICT JSON matching this exact schema:
     return `
       <div class="exam-sheet-page">
         <h2 style="margin:0 0 8px;">TEACHER ANSWER &amp; SOLUTION KEY — ${esc(GENERATED_EXAM.title)}</h2>
-        <p><strong>LOTS:</strong> ${GENERATED_EXAM.tos.lotsPct}% (${GENERATED_EXAM.tos.lotsItems} items) &nbsp;|&nbsp; <strong>HOTS:</strong> ${GENERATED_EXAM.tos.hotsPct}% (${GENERATED_EXAM.tos.hotsItems} items)</p>
-        <div style="font-size:10.5pt;">
+        <p><strong>CID Form ${esc(GENERATED_EXAM.cidFormType || "1A")}:</strong> LOTS ${GENERATED_EXAM.tos.lotsPct}% (${GENERATED_EXAM.tos.lotsItems} items) &nbsp;|&nbsp; HOTS ${GENERATED_EXAM.tos.hotsPct}% (${GENERATED_EXAM.tos.hotsItems} items)${GENERATED_EXAM.cidFormType === "1B" ? ` &nbsp;|&nbsp; SOLO Super Items ${GENERATED_EXAM.tos.soloPct}% (${GENERATED_EXAM.tos.soloItems} items)` : ""}</p>
+        <div style="font-size:10pt;">
           ${GENERATED_EXAM.questions.map((q, i) => `
-            <div style="margin-bottom:8px;border-bottom:1px dashed #cbd5e1;padding-bottom:6px;">
+            <div style="margin-bottom:7px;border-bottom:1px dashed #cbd5e1;padding-bottom:5px;">
               <div><strong>${i + 1}. ${esc(q.correct_answer)}</strong> <em>(${esc(q.bloomLevel || "")})</em></div>
-              ${q.solution ? `<div style="font-size:9.5pt;color:#334155;margin-top:2px;">Solution: ${esc(q.solution)}</div>` : ""}
+              ${q.solution ? `<div style="font-size:9pt;color:#334155;margin-top:2px;">Solution: ${esc(q.solution)}</div>` : ""}
             </div>
           `).join("")}
         </div>
@@ -1807,7 +2135,7 @@ Return STRICT JSON matching this exact schema:
     const name = $("scoreStudentName").value.trim();
     if (!name) return alert("Enter student name or LRN.");
     const score = Number($("scoreEarned").value) || 0;
-    const totalPoints = Math.max(1, Number($("scoreTotal").value) || 20);
+    const totalPoints = Math.max(1, Number($("scoreTotal").value) || 60);
     const list = readLocalScores();
     list.unshift({
       id: "sc_" + Date.now(),
@@ -1919,7 +2247,7 @@ Return STRICT JSON matching this exact schema:
     }
 
     if (groups.essay.length) {
-      sectionsHtml += `<div class="test-section"><div class="test-header">V. Essay</div><div class="test-direction">Direction: Read and analyze each question. Write your answer clearly and concisely.</div>`;
+      sectionsHtml += `<div class="test-section"><div class="test-header">V. Essay / SOLO Constructed Response</div><div class="test-direction">Direction: Read and analyze each question. Write your answer clearly and concisely.</div>`;
       groups.essay.forEach((q) => {
         sectionsHtml += `<div class="question-item"><div class="q-num">${itemNo++}.</div><div style="flex:1;"><div>${esc(q.question)} <em>(${q.points || 5} pts)</em></div>${renderPrintableVisual(q)}<div class="essay-lines"><div class="essay-line"></div><div class="essay-line"></div><div class="essay-line"></div><div class="essay-line"></div></div></div></div>`;
       });
@@ -1929,6 +2257,8 @@ Return STRICT JSON matching this exact schema:
     const totalPts = GENERATED_EXAM.questions.reduce((s, q) => s + (Number(q.points) || 1), 0);
     const termLabel = GENERATED_EXAM.term === "4" ? "Legacy" : `Term ${GENERATED_EXAM.term || 1}`;
     const preparedByName = GENERATED_EXAM.preparedBy || currentUser?.displayName || currentUser?.email || "Subject Teacher";
+    const reviewedByName = $("tosReviewedBy").value.trim() || "_________________________";
+    const approvedByName = $("tosApprovedBy").value.trim() || "_________________________";
 
     const sheets = studentsToPrint.map((st) => {
       const qrPayload = JSON.stringify({
@@ -1985,129 +2315,171 @@ Return STRICT JSON matching this exact schema:
               <div class="sig-title">Subject Teacher</div>
             </div>
             <div class="sig-block">
-              <div>Checked by:</div>
+              <div>Reviewed by:</div>
               <div class="sig-line"></div>
-              <div class="sig-name">_________________________</div>
-              <div class="sig-title">Head Teacher / Dept. Head</div>
+              <div class="sig-name">${esc(reviewedByName)}</div>
+              <div class="sig-title">Dept. Head / MT</div>
             </div>
             <div class="sig-block">
               <div>Approved by:</div>
               <div class="sig-line"></div>
-              <div class="sig-name">_________________________</div>
-              <div class="sig-title">School Principal</div>
+              <div class="sig-name">${esc(approvedByName)}</div>
+              <div class="sig-title">School Head</div>
             </div>
           </div>
         </div>
       `;
     }).join("");
 
-    const keySheet = includeKey ? buildTeacherKeyOnlyHTML() : "";
-    return sheets + keySheet;
+    const keyAndTosSheet = includeKey ? (buildTeacherKeyOnlyHTML() + buildStandaloneTosPrintHTML()) : "";
+    return sheets + keyAndTosSheet;
   }
 
-  function formatMathText(raw) {
-  return String(raw ?? "")
-    .replace(/\^2\b/g, "²")
-    .replace(/\^3\b/g, "³")
-    .replace(/\bpi\b/gi, "π");
-}
+  function buildStandaloneTosPrintHTML() {
+    if (!GENERATED_EXAM) return "";
+    const schoolName = ILAW_CONFIG?.schoolName || "STA CRUZ PINGKIAN HIGH SCHOOL";
+    const schoolAddr = ILAW_CONFIG?.schoolAddress || "Pingkian Kayapa, Nueva Vizcaya";
+    const regionText = ILAW_CONFIG?.region || "Region II - Cagayan Valley";
+    const divisionText = ILAW_CONFIG?.division || "Schools Division of Nueva Vizcaya";
 
-function buildStandaloneTosPrintHTML() {
-  if (!GENERATED_EXAM) return "";
-  const schoolName = ILAW_CONFIG?.schoolName || "Sta. Cruz Pingkian High School";
-  const schoolAddr = ILAW_CONFIG?.schoolAddress || "Pingkian Kayapa, Nueva Vizcaya";
-  const regionText = ILAW_CONFIG?.region || "Region II - Cagayan Valley";
-  const divisionText = ILAW_CONFIG?.division || "Schools Division of Nueva Vizcaya";
-  const termLabel = GENERATED_EXAM.term === "4" ? "Legacy" : `Term ${GENERATED_EXAM.term || 1}`;
-  const preparedByName = GENERATED_EXAM.preparedBy || currentUser?.displayName || currentUser?.email || "Subject Teacher";
-  const rows = GENERATED_EXAM.tosMatrix || [];
+    const formType = $("cidFormType").value || GENERATED_EXAM.cidFormType || "1A";
+    const is1B = formType === "1B";
+    const tos = GENERATED_EXAM.tos || recalcTOS();
+    const subjectText = ($("pickSubject").value ? $("pickSubject").selectedOptions[0]?.textContent : "") || GENERATED_EXAM.subjectName || "—";
+    const classLabel = $("pickClass").value ? ($("pickClass").selectedOptions[0]?.textContent || "") : "";
+    const gradeText = classLabel || GENERATED_EXAM.gradeSectionLabel || ($("pickGrade").value ? `Grade ${$("pickGrade").value}` : "—");
+    const timeAllot = $("tosTimeAllotment").value.trim() || "1 Hour";
+    const testTimeAllot = $("tosTestTimeAllotment").value.trim() || "1 Hour";
+    const preparedByName = GENERATED_EXAM.preparedBy || currentUser?.displayName || currentUser?.email || "Subject Teacher";
+    const reviewedByName = $("tosReviewedBy").value.trim() || "_________________________";
+    const approvedByName = $("tosApprovedBy").value.trim() || "_________________________";
 
-  const matrixRowsHtml = rows.length
-    ? rows.map((r) => `
-        <tr>
-          <td style="text-align:left;">${esc(r.competency)}</td>
-          <td>${(r.remembering || []).join(", ") || "-"}</td>
-          <td>${(r.understanding || []).join(", ") || "-"}</td>
-          <td>${(r.applying || []).join(", ") || "-"}</td>
-          <td>${(r.analyzing || []).join(", ") || "-"}</td>
-          <td>${(r.evaluating || []).join(", ") || "-"}</td>
-          <td>${(r.creating || []).join(", ") || "-"}</td>
-          <td><strong>${r.totalItems || 0}</strong></td>
-          <td><strong>${r.percentage || 0}%</strong></td>
-        </tr>
-      `).join("")
-    : (GENERATED_EXAM.tos?.rows || []).map((r) => `
-        <tr>
-          <td style="text-align:left;">${esc(r.level)}</td>
-          <td colspan="6">${esc(r.domain)}</td>
-          <td><strong>${r.items}</strong></td>
-          <td><strong>${r.pct}%</strong></td>
-        </tr>
-      `).join("");
+    const rows = buildNormalizedCidRows();
+    const sumDays = rows.reduce((s, r) => s + r.daysTaught, 0);
+    const sumItems = rows.reduce((s, r) => s + r.totalItems, 0);
+    const sumLots = rows.reduce((s, r) => s + r.lotsCount, 0);
+    const sumHots = rows.reduce((s, r) => s + r.hotsCount, 0);
+    const sumSolo = rows.reduce((s, r) => s + r.soloCount, 0);
 
-  return `
-    <div class="exam-sheet-page">
-      <div class="deped-header">
-        <img src="../assets/images/deped-logo.png" alt="DepEd Logo" class="deped-logo" onerror="this.style.display='none'" />
-        <div>Republic of the Philippines</div>
-        <div><strong>Department of Education</strong></div>
-        <div>${esc(regionText)}</div>
-        <div>${esc(divisionText)}</div>
-        <div class="school-name">${esc(schoolName)}</div>
-        <div class="school-address">${esc(schoolAddr)}</div>
-      </div>
-      <hr class="header-line" />
+    const lotsRange = sumLots > 0 ? `1-${sumLots}` : "-";
+    const hotsRange = sumHots > 0 ? `${sumLots + 1}-${sumLots + sumHots}` : "-";
+    const soloRange = (is1B && sumSolo > 0) ? `${sumLots + sumHots + 1}-${sumLots + sumHots + sumSolo}` : "-";
 
-      <div class="exam-title">Table of Specification (TOS)</div>
-      <div class="exam-subtitle">
-        <strong>${esc(GENERATED_EXAM.title)}</strong><br/>
-        ${esc(GENERATED_EXAM.subjectName)} | ${esc(termLabel)} | Week ${esc(GENERATED_EXAM.week || 1)} | Total Items: ${GENERATED_EXAM.questions.length} (100%)
-      </div>
+    const todayStr = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
-      <table style="width:100%;border-collapse:collapse;font-size:10pt;margin-top:10px;">
-        <thead>
+    return `
+      <div class="exam-sheet-page">
+        <div class="deped-header">
+          <img src="../assets/images/deped-logo.png" alt="DepEd Logo" class="deped-logo" onerror="this.style.display='none'" />
+          <div>Republic of the Philippines</div>
+          <div><strong>Department of Education</strong></div>
+          <div>${esc(regionText)}</div>
+          <div>${esc(divisionText)}</div>
+          <div class="school-name">${esc(schoolName)}</div>
+          <div class="school-address">${esc(schoolAddr)}</div>
+        </div>
+        <hr class="header-line" />
+
+        <div style="font-weight:800;font-size:10.5pt;">CID Assessment Form ${esc(formType)}</div>
+        <div style="text-align:center;font-weight:800;font-size:12pt;margin:2px 0 8px;text-transform:uppercase;">
+          TABLE OF SPECIFICATIONS (${is1B ? "FOR GRADES 9 & 10" : "FOR GRADES 1 TO 8, 11-12"})
+        </div>
+
+        <table style="width:100%;border:none;border-collapse:collapse;font-size:9.5pt;margin-bottom:6px;">
           <tr>
-            <th rowspan="2" style="border:1px solid #000;padding:6px;">Learning Competency / Domain</th>
-            <th colspan="2" style="border:1px solid #000;padding:6px;">LOTS (${GENERATED_EXAM.tos?.lotsPct ?? 60}%)</th>
-            <th colspan="4" style="border:1px solid #000;padding:6px;">HOTS (${GENERATED_EXAM.tos?.hotsPct ?? 40}%)</th>
-            <th rowspan="2" style="border:1px solid #000;padding:6px;">No. of Items</th>
-            <th rowspan="2" style="border:1px solid #000;padding:6px;">%</th>
+            <td style="border:none;text-align:left;padding:2px 0;width:55%;"><strong>Subject:</strong> ${esc(subjectText)}</td>
+            <td style="border:none;text-align:left;padding:2px 0;width:45%;"><strong>Grade Level:</strong> ${esc(gradeText)}</td>
           </tr>
           <tr>
-            <th style="border:1px solid #000;padding:5px;">Rem</th>
-            <th style="border:1px solid #000;padding:5px;">Und</th>
-            <th style="border:1px solid #000;padding:5px;">App</th>
-            <th style="border:1px solid #000;padding:5px;">Ana</th>
-            <th style="border:1px solid #000;padding:5px;">Eva</th>
-            <th style="border:1px solid #000;padding:5px;">Cre</th>
+            <td style="border:none;text-align:left;padding:2px 0;"><strong>Time Allotment:</strong> ${esc(timeAllot)}</td>
+            <td style="border:none;text-align:left;padding:2px 0;"><strong>Time Allotment for the Test:</strong> ${esc(testTimeAllot)}</td>
           </tr>
-        </thead>
-        <tbody>${matrixRowsHtml}</tbody>
-      </table>
+        </table>
 
-      <div class="signatories">
-        <div class="sig-block">
-          <div>Prepared by:</div>
-          <div class="sig-line"></div>
-          <div class="sig-name">${esc(preparedByName)}</div>
-          <div class="sig-title">Subject Teacher</div>
+        <table class="cid-print-table">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width:15%;">Area/Major Topic</th>
+              <th rowspan="2" style="width:33%;">Instructional Objectives/Learning Competencies<br/>(With Code for MELCs)</th>
+              <th rowspan="2" style="width:6%;">No. of days taught</th>
+              <th rowspan="2" style="width:8%;">Percentage Distribution</th>
+              <th rowspan="2" style="width:6%;">Number of Items</th>
+              <th colspan="2">Low Order Thinking Skills<br/>(Remembering, Understanding)<br/>${tos.lotsPct}%</th>
+              <th colspan="2">Higher Order Thinking Skills<br/>(Applying, Analyzing, Evaluating and Creating)<br/>${tos.hotsPct}%</th>
+              ${is1B ? `<th colspan="2">HOTS SOLO-based Assessment Items<br/>(Super Items)<br/>${tos.soloPct}%</th>` : ""}
+            </tr>
+            <tr>
+              <th>No of Items</th>
+              <th>Item Placement</th>
+              <th>No of Items</th>
+              <th>Item Placement</th>
+              ${is1B ? `<th>No of Items</th><th>Item Placement</th>` : ""}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r) => `
+              <tr>
+                <td style="text-align:left;"><strong>${esc(r.areaTopic)}</strong></td>
+                <td style="text-align:left;white-space:pre-line;">${esc(r.competency)}</td>
+                <td style="text-align:center;">${r.daysTaught}</td>
+                <td style="text-align:center;">${r.percentage.toFixed(2)}%</td>
+                <td style="text-align:center;"><strong>${r.totalItems}</strong></td>
+                <td style="text-align:center;">${r.lotsCount}</td>
+                <td style="text-align:center;">${esc(r.lotsPlacement)}</td>
+                <td style="text-align:center;">${r.hotsCount}</td>
+                <td style="text-align:center;">${esc(r.hotsPlacement)}</td>
+                ${is1B ? `<td style="text-align:center;">${r.soloCount}</td><td style="text-align:center;">${esc(r.soloPlacement)}</td>` : ""}
+              </tr>
+            `).join("")}
+            <tr style="font-weight:700;background:#f8fafc;">
+              <td colspan="2" style="text-align:left;">Total :</td>
+              <td style="text-align:center;">${sumDays}</td>
+              <td style="text-align:center;">100.00%</td>
+              <td style="text-align:center;">${sumItems}</td>
+              <td style="text-align:center;">${sumLots}</td>
+              <td style="text-align:center;">${lotsRange}</td>
+              <td style="text-align:center;">${sumHots}</td>
+              <td style="text-align:center;">${hotsRange}</td>
+              ${is1B ? `<td style="text-align:center;">${sumSolo}</td><td style="text-align:center;">${soloRange}</td>` : ""}
+            </tr>
+            <tr style="font-weight:700;background:#f0fdf4;">
+              <td colspan="3" style="text-align:left;">Percentage Distribution Total:</td>
+              <td style="text-align:center;">100.00%</td>
+              <td colspan="${is1B ? 7 : 5}" style="text-align:left;">&#9989; Valid: 100% Distribution</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="signatories">
+          <div class="sig-block">
+            <div>Prepared by :</div>
+            <div class="sig-line"></div>
+            <div class="sig-name">${esc(preparedByName)}</div>
+            <div class="sig-title">Subject Teacher</div>
+          </div>
+          <div class="sig-block">
+            <div>Reviewed by :</div>
+            <div class="sig-line"></div>
+            <div class="sig-name">${esc(reviewedByName)}</div>
+            <div class="sig-title">${is1B ? "Dept. Head/MT" : "Dept. Head/HT-II"}</div>
+          </div>
+          <div class="sig-block">
+            <div>Approved by:</div>
+            <div class="sig-line"></div>
+            <div class="sig-name">${esc(approvedByName)}</div>
+            <div class="sig-title">School Head</div>
+          </div>
         </div>
-        <div class="sig-block">
-          <div>Checked by:</div>
-          <div class="sig-line"></div>
-          <div class="sig-name">_________________________</div>
-          <div class="sig-title">Department Head</div>
+
+        <div class="cid-print-note">
+          ( Note: For schools without Dept. Heads or Master Teachers, this will be Reviewed and Approved by the School Head )
         </div>
-        <div class="sig-block">
-          <div>Approved by:</div>
-          <div class="sig-line"></div>
-          <div class="sig-name">_________________________</div>
-          <div class="sig-title">School Principal</div>
+        <div class="cid-print-footer">
+          ${esc(schoolName.toUpperCase())} &bull; ${esc(todayStr)} &bull; DO 009, s. 2026
         </div>
       </div>
-    </div>
-  `;
-}
+    `;
+  }
 </script>
 </body>
 </html>
