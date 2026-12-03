@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Secured Online Exam — SCPHS Portal</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    :root {
+      --navy: #0f172a;
+      --primary: #1e3c72;
+      --accent: #0f766e;
+      --purple: #6d28d9;
+      --bg: #eef2f6;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #059669;
+    }
+    * { box-sizing: border-box; }
+    body.seb-protected {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body.seb-protected textarea,
+    body.seb-protected input[type="text"],
+    body.seb-protected input[type="number"] {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* Top SEB-style bar */
+    .seb-bar {
+      background: linear-gradient(135deg, #090d16, #1e3c72);
+      color: #fff;
+      padding: 12px 18px;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      box-shadow: 0 4px 14px rgba(15,23,42,0.22);
+    }
+    .seb-brand { display: flex; align-items: center; gap: 10px; }
+    .seb-pill {
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.22);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .timer-box {
+      background: #111827;
+      border: 1px solid #374151;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fde047;
+    }
+    .timer-box.danger { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
+    .vio-badge {
+      background: #78350f;
+      border: 1px solid #f59e0b;
+      color: #fef3c7;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .wrap { max-width: 920px; margin: 20px auto; padding: 0 14px 60px; }
+    .card {
+      background: var(--card);
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 18px rgba(15,23,42,0.05);
+    }
+    .school-banner {
+      text-align: center;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+    .school-banner img { height: 52px; margin: 0 auto 6px; display: block; }
+    .school-banner .s-name { font-weight: 800; font-size: 16px; color: var(--primary); text-transform: uppercase; }
+    .school-banner .s-sub { font-size: 12.5px; color: var(--muted); }
+
+    .alert-warn {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-left: 4px solid var(--warning);
+      color: #78350f;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .alert-danger {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-left: 4px solid var(--danger);
+      color: #991b1b;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+
+    label { display: block; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
+    input, textarea, select {
+      width: 100%;
+      margin-top: 5px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(30,60,114,0.14);
+    }
+
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+    .btn:hover:not(:disabled) { opacity: 0.94; transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn.teal { background: var(--accent); }
+    .btn.purple { background: var(--purple); }
+    .btn.success { background: var(--success); }
+    .btn.outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
+    .btn.sm { padding: 7px 12px; font-size: 12.5px; }
+
+    /* Progress bar */
+    .prog-wrap { background: #e2e8f0; height: 10px; border-radius: 999px; overflow: hidden; margin: 10px 0 18px; }
+    .prog-bar { background: linear-gradient(90deg, var(--primary), var(--accent)); height: 100%; width: 0%; transition: width 0.25s ease; }
+
+    /* Question blocks */
+    .q-block {
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+      background: #fff;
+    }
+    .q-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .q-badge { background: #e0e7ff; color: #1e3a8a; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+    .q-pts { background: #f1f5f9; color: #334155; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+    .q-stem { font-size: 15.5px; font-weight: 600; line-height: 1.45; margin-bottom: 12px; }
+
+    .choice-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .choice-row:hover { background: #f8fafc; border-color: #94a3b8; }
+    .choice-row input[type="radio"] { width: auto; margin: 3px 0 0; accent-color: var(--primary); }
+    .choice-row.selected { background: #eff6ff; border-color: var(--primary); font-weight: 600; }
+
+    .essay-box {
+      min-height: 140px;
+      resize: vertical;
+      line-height: 1.5;
+      background: #fafcff;
+    }
+    .word-count { font-size: 12px; color: var(--muted); text-align: right; margin-top: 4px; }
+
+    .q-visual { margin: 10px 0 12px; }
+    .q-visual img, .q-visual svg { max-width: 100%; max-height: 240px; border: 1px solid #cbd5e1; border-radius: 10px; }
+
+    .hidden { display: none !important; }
+
+    /* Lock overlay when student exits fullscreen */
+    .lock-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body class="seb-protected">
+
+<!-- TOP SEB-STYLE STATUS BAR -->
+<div class="seb-bar">
+  <div class="seb-brand">
+    <span class="seb-pill"><i class="fas fa-shield-halved"></i> SEB-Style Exam Mode</span>
+    <span id="topExamTitle" style="font-weight:700;font-size:14px;">Loading Exam...</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <span class="vio-badge" id="violationBadge"><i class="fas fa-eye"></i> Tab Switches: <span id="vioCount">0</span></span>
+    <span class="timer-box hidden" id="timerBox"><i class="fas fa-clock"></i> <span id="timerText">60:00</span></span>
+    <button type="button" class="btn sm outline hidden" id="btnFullscreenToggle" style="background:#fff;">
+      <i class="fas fa-expand"></i> Fullscreen
+    </button>
+  </div>
+</div>
+
+<!-- FULLSCREEN RETURN OVERLAY -->
+<div id="fsLockOverlay" class="lock-overlay hidden">
+  <div style="max-width:460px;background:#1e293b;border:1px solid #475569;border-radius:16px;padding:24px;">
+    <i class="fas fa-lock" style="font-size:34px;color:#fbbf24;margin-bottom:10px;"></i>
+    <h2 style="margin:0 0 8px;">Exam Screen Paused</h2>
+    <p style="font-size:13.5px;color:#cbd5e1;line-height:1.5;">
+      You exited fullscreen or switched away from the exam window. Return to fullscreen to continue answering. Repeated exits are logged for your teacher.
+    </p>
+    <button type="button" class="btn success" id="btnResumeFullscreen" style="width:100%;margin-top:8px;">
+      <i class="fas fa-expand"></i> Return to Fullscreen Exam
+    </button>
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- MESSENGER / IN-APP BROWSER WARNING -->
+  <div id="inAppBrowserNotice" class="alert-warn hidden">
+    <strong>Opened inside an in-app browser (e.g., Messenger / Facebook):</strong> For best stability, timer reliability, and fullscreen support on your phone or computer, tap the menu (<strong>⋮</strong> or <strong>•••</strong>) and choose <strong>"Open in Chrome"</strong> or <strong>"Open in Safari"</strong>.
+  </div>
+
+  <!-- STEP 1: STUDENT CHECK-IN / SEB BRIEFING -->
+  <div id="checkinCard" class="card">
+    <div class="school-banner">
+      <img src="../assets/images/deped-logo.png" alt="DepEd Logo" onerror="this.style.display='none'" />
+      <div class="s-name">Sta. Cruz Pingkian High School</div>
+      <div class="s-sub">Department of Education • Schools Division of Nueva Vizcaya • Secured Online Assessment</div>
+    </div>
+
+    <h2 id="welcomeExamTitle" style="margin:0 0 6px;color:var(--primary);">Loading Assessment...</h2>
+    <p id="welcomeExamMeta" style="margin:0 0 16px;color:var(--muted);font-size:13.5px;"></p>
+
+    <div class="alert-warn">
+      <strong>Exam Rules (SEB-Style Lockdown):</strong>
+      <ul style="margin:6px 0 0;padding-left:18px;line-height:1.5;">
+        <li>Enter your <strong>Full Name</strong>, <strong>Section / Grade</strong>, and optional <strong>LRN</strong> before starting.</li>
+        <li>Your answers auto-save locally on your device every few seconds so accidental disconnects won't lose progress.</li>
+        <li>Switching tabs, minimizing the browser, or exiting fullscreen increments your <strong>Tab Switch counter</strong> recorded on your submission.</li>
+        <li>Objective items (Multiple Choice, True/False, Identification, Matching) are graded automatically; <strong>Essay</strong> responses are saved in full for your teacher to review and score.</li>
+      </ul>
+    </div>
+
+    <div class="form-grid">
+      <label>Student Full Name (Last Name, First Name) *
+        <input type="text" id="stuName" placeholder="e.g., Dela Cruz, Juan M." required />
+      </label>
+      <label>Grade &amp; Section *
+        <input type="text" id="stuSection" placeholder="e.g., Grade 11 - Citrine" required />
+      </label>
+      <label>LRN (12-digit Learner Reference Number, Optional)
+        <input type="text" id="stuLrn" placeholder="e.g., 123456789012" maxlength="15" />
+      </label>
+      <label>Exam Passcode (Only if teacher set one)
+        <input type="text" id="stuPasscode" placeholder="Leave blank if none" />
+      </label>
+    </div>
+
+    <div id="loadErrorBox" class="alert-danger hidden"></div>
+
+    <button type="button" class="btn purple" id="btnStartExam" disabled style="width:100%;padding:13px;font-size:15px;">
+      <i class="fas fa-play-circle"></i> Enter Fullscreen &amp; Start Exam
+    </button>
+  </div>
+
+  <!-- STEP 2: ACTIVE EXAM QUESTIONS -->
+  <div id="examRunnerCard" class="hidden">
+    <div class="card" style="padding:14px 18px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div>
+          <strong id="runnerStudentLabel" style="color:var(--primary);"></strong>
+          <span id="runnerSectionLabel" style="color:var(--muted);font-size:13px;margin-left:8px;"></span>
+        </div>
+        <div style="font-size:13px;font-weight:700;color:var(--accent);">
+          Answered: <span id="answeredCount">0</span> / <span id="totalQCount">0</span>
+        </div>
+      </div>
+      <div class="prog-wrap"><div class="prog-bar" id="progressBar"></div></div>
+    </div>
+
+    <form id="examQuestionsForm"></form>
+
+    <div class="card" style="text-align:center;">
+      <p style="font-size:13px;color:var(--muted);margin-top:0;">
+        Review all your multiple-choice, identification, matching, and <strong>essay</strong> answers before submitting.
+      </p>
+      <button type="button" class="btn success" id="btnSubmitExam" style="padding:13px 26px;font-size:15px;">
+        <i class="fas fa-paper-plane"></i> Submit Completed Exam
+      </button>
+    </div>
+  </div>
+
+  <!-- STEP 3: SUBMISSION RECEIPT -->
+  <div id="receiptCard" class="card hidden" style="text-align:center;">
+    <i class="fas fa-circle-check" style="font-size:48px;color:var(--success);margin-bottom:10px;"></i>
+    <h2 style="margin:0 0 6px;color:var(--primary);">Exam Submitted Successfully!</h2>
+    <p id="receiptSub" style="color:var(--muted);font-size:14px;margin-bottom:18px;"></p>
+
+    <div id="receiptSummaryBox" style="text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:18px;font-size:13.5px;line-height:1.6;"></div>
+
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+      <button type="button" class="btn outline" id="btnDownloadReceipt"><i class="fas fa-download"></i> Download Receipt (TXT)</button>
+      <button type="button" class="btn" onclick="window.print()"><i class="fas fa-print"></i> Print Receipt</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { db } from "../assets/js/firebase-config.js";
+  import {
+    collection, doc, getDoc, getDocs, addDoc, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  const params = new URLSearchParams(location.search);
+  const EXAM_ID = params.get("examId") || "";
+  const SOURCE = params.get("source") || "reusable";
+  const DURATION_MIN = Math.max(1, Number(params.get("duration") || 60));
+  const REQUIRED_PASSCODE = (params.get("code") || "").trim();
+
+  let EXAM_DATA = null;
+  let QUESTIONS = [];
+  let ANSWERS = {}; // { [qIdOrIdx]: value }
+  let VIOLATIONS = 0;
+  let EXAM_STARTED = false;
+  let EXAM_SUBMITTED = false;
+  let REMAINING_SEC = DURATION_MIN * 60;
+  let TIMER_INTERVAL = null;
+  let DRAFT_KEY = "";
+
+  // Detect Messenger / Facebook / Instagram in-app browsers
+  const ua = navigator.userAgent || "";
+  if (/FBAN|FBAV|Instagram|Messenger/i.test(ua)) {
+    $("inAppBrowserNotice").classList.remove("hidden");
+  }
+
+  function showLoadError(msg) {
+    $("loadErrorBox").textContent = msg;
+    $("loadErrorBox").classList.remove("hidden");
+  }
+
+  async function loadExamFromSource() {
+    if (!EXAM_ID) {
+      $("welcomeExamTitle").textContent = "Missing Exam Link";
+      showLoadError("No examId was provided in the URL. Ask your teacher for the full exam link.");
+      return;
+    }
+
+    try {
+      if (SOURCE === "local" || EXAM_ID.startsWith("local_")) {
+        const list = JSON.parse(localStorage.getItem("scphs_open_exams_v1") || "[]");
+        const found = list.find((e) => e.id === EXAM_ID);
+        if (!found) throw new Error("Local exam not found on this device.");
+        EXAM_DATA = found;
+        QUESTIONS = (found.questions || []).map((q, i) => ({ ...q, _key: q.id || `q_${i + 1}` }));
+      } else {
+        const colName = SOURCE === "exams" ? "exams" : "reusable_exams";
+        const snap = await getDoc(doc(db, colName, EXAM_ID));
+        if (!snap.exists()) throw new Error("Exam not found in Firestore. Check the link from your teacher.");
+        EXAM_DATA = { id: snap.id, ...snap.data() };
+
+        const qSnap = await getDocs(collection(db, colName, EXAM_ID, "questions"));
+        QUESTIONS = qSnap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (a.order || 0) - (b.order || 0))
+          .map((q, i) => ({ ...q, _key: q.id || `q_${i + 1}` }));
+      }
+
+      if (!QUESTIONS.length) {
+        throw new Error("This exam has no questions yet.");
+      }
+
+      const title = EXAM_DATA.title || "Online Assessment";
+      $("topExamTitle").textContent = title;
+      $("welcomeExamTitle").textContent = title;
+      $("welcomeExamMeta").textContent =
+        `${EXAM_DATA.subject || "Subject"} • Grade ${EXAM_DATA.gradeLevel || "—"} • ${QUESTIONS.length} Items • Time Limit: ${DURATION_MIN} mins`;
+
+      DRAFT_KEY = `scphs_seb_draft_${EXAM_ID}`;
+      const savedDraft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      if (savedDraft) {
+        if (savedDraft.studentName) $("stuName").value = savedDraft.studentName;
+        if (savedDraft.studentSection) $("stuSection").value = savedDraft.studentSection;
+        if (savedDraft.studentLrn) $("stuLrn").value = savedDraft.studentLrn;
+        if (savedDraft.answers) ANSWERS = savedDraft.answers;
+        if (typeof savedDraft.violations === "number") VIOLATIONS = savedDraft.violations;
+        if (typeof savedDraft.remainingSec === "number" && savedDraft.remainingSec > 0) {
+          REMAINING_SEC = savedDraft.remainingSec;
+        }
+        $("vioCount").textContent = VIOLATIONS;
+      }
+
+      $("btnStartExam").disabled = false;
+    } catch (err) {
+      $("welcomeExamTitle").textContent = "Unable to Load Exam";
+      showLoadError(err.message);
+    }
+  }
+
+  function saveDraft() {
+    if (!DRAFT_KEY || EXAM_SUBMITTED) return;
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      studentName: $("stuName").value.trim(),
+      studentSection: $("stuSection").value.trim(),
+      studentLrn: $("stuLrn").value.trim(),
+      answers: ANSWERS,
+      violations: VIOLATIONS,
+      remainingSec: REMAINING_SEC,
+      updatedAt: new Date().toISOString()
+    }));
+  }
+
+  async function requestSebFullscreen() {
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (_) {
+      // Some mobile/in-app webviews restrict fullscreen; exam still runs safely
+    }
+  }
+
+  function renderQuestionsForm() {
+    const letters = ["A", "B", "C", "D", "E"];
+    $("totalQCount").textContent = QUESTIONS.length;
+
+    $("examQuestionsForm").innerHTML = QUESTIONS.map((q, idx) => {
+      const num = idx + 1;
+      const pts = Number(q.points) || 1;
+      const k = q._key;
+      const val = ANSWERS[k] ?? "";
+
+      let visualHtml = "";
+      if (q.imageDataUrl) {
+        visualHtml = `<div class="q-visual"><img src="${q.imageDataUrl}" alt="Item ${num} diagram" /></div>`;
+      } else if (q.svgGraph && q.svgGraph.includes("<svg")) {
+        visualHtml = `<div class="q-visual">${q.svgGraph}</div>`;
+      }
+
+      let inputHtml = "";
+      if (q.type === "multiple_choice") {
+        inputHtml = (q.options || []).map((opt, oi) => {
+          const letter = letters[oi] || String(oi + 1);
+          const checked = val === letter;
+          return `
+            <label class="choice-row ${checked ? "selected" : ""}" data-choice-row="${esc(k)}">
+              <input type="radio" name="q_${idx}" value="${letter}" ${checked ? "checked" : ""} />
+              <span><strong>${letter}.</strong> ${esc(opt)}</span>
+            </label>
+          `;
+        }).join("");
+      } else if (q.type === "true_false") {
+        inputHtml = ["True", "False"].map((tf) => {
+          const checked = val === tf;
+          return `
+            <label class="choice-row ${checked ? "selected" : ""}" data-choice-row="${esc(k)}">
+              <input type="radio" name="q_${idx}" value="${tf}" ${checked ? "checked" : ""} />
+              <span><strong>${tf}</strong></span>
+            </label>
+          `;
+        }).join("");
+      } else if (q.type === "matching") {
+        const pairs = Array.isArray(q.matching_pairs) ? q.matching_pairs : [];
+        const matchObj = (typeof val === "object" && val !== null) ? val : {};
+        const rights = pairs.map((p) => p.right).filter(Boolean);
+        inputHtml = pairs.map((p, pi) => `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;margin-bottom:8px;">
+            <div style="font-size:14px;"><strong>${pi + 1}.</strong> ${esc(p.left)}</div>
+            <select data-match-key="${esc(k)}" data-pair-idx="${pi}">
+              <option value="">— Select Match —</option>
+              ${rights.map((r) => `<option value="${esc(r)}" ${matchObj[pi] === r ? "selected" : ""}>${esc(r)}</option>`).join("")}
+            </select>
+          </div>
+        `).join("");
+      } else if (q.type === "essay") {
+        const words = String(val).trim() ? String(val).trim().split(/\s+/).length : 0;
+        inputHtml = `
+          <textarea class="essay-box" data-essay-key="${esc(k)}" placeholder="Type your essay answer clearly here...">${esc(val)}</textarea>
+          <div class="word-count" id="wc_${esc(k)}">Words: ${words}</div>
+        `;
+      } else {
+        // identification / short answer
+        inputHtml = `
+          <input type="text" data-text-key="${esc(k)}" value="${esc(val)}" placeholder="Type your answer..." />
+        `;
+      }
+
+      return `
+        <div class="q-block card" style="margin-bottom:14px;">
+          <div class="q-top">
+            <span class="q-badge">Item ${num} • ${esc((q.type || "question").replace("_", " ").toUpperCase())}</span>
+            <span class="q-pts">${pts} ${pts === 1 ? "pt" : "pts"}</span>
+          </div>
+          <div class="q-stem">${num}. ${esc(q.question)}</div>
+          ${visualHtml}
+          ${inputHtml}
+        </div>
+      `;
+    }).join("");
+
+    updateProgress();
+  }
+
+  function isAnswered(val) {
+    if (Array.isArray(val)) return val.length > 0;
+    if (typeof val === "object" && val !== null) return Object.values(val).some((v) => String(v || "").trim() !== "");
+    return String(val ?? "").trim() !== "";
+  }
+
+  function updateProgress() {
+    let done = 0;
+    for (const q of QUESTIONS) {
+      if (isAnswered(ANSWERS[q._key])) done++;
+    }
+    $("answeredCount").textContent = done;
+    const pct = QUESTIONS.length ? Math.round((done / QUESTIONS.length) * 100) : 0;
+    $("progressBar").style.width = `${pct}%`;
+  }
+
+  $("examQuestionsForm").addEventListener("change", (e) => {
+    const radio = e.target.closest('input[type="radio"]');
+    if (radio) {
+      const idx = Number(radio.name.replace("q_", ""));
+      const q = QUESTIONS[idx];
+      if (q) {
+        ANSWERS[q._key] = radio.value;
+        document.querySelectorAll(`[data-choice-row="${q._key}"]`).forEach((row) => {
+          const inp = row.querySelector("input");
+          row.classList.toggle("selected", !!inp?.checked);
+        });
+      }
+    }
+
+    const matchSel = e.target.closest("[data-match-key]");
+    if (matchSel) {
+      const key = matchSel.dataset.matchKey;
+      const pIdx = matchSel.dataset.pairIdx;
+      const cur = (typeof ANSWERS[key] === "object" && ANSWERS[key] !== null) ? { ...ANSWERS[key] } : {};
+      cur[pIdx] = matchSel.value;
+      ANSWERS[key] = cur;
+    }
+
+    updateProgress();
+    saveDraft();
+  });
+
+  $("examQuestionsForm").addEventListener("input", (e) => {
+    const essay = e.target.closest("[data-essay-key]");
+    if (essay) {
+      const key = essay.dataset.essayKey;
+      ANSWERS[key] = essay.value;
+      const words = essay.value.trim() ? essay.value.trim().split(/\s+/).length : 0;
+      const wcEl = $(`wc_${key}`);
+      if (wcEl) wcEl.textContent = `Words: ${words}`;
+      updateProgress();
+      saveDraft();
+      return;
+    }
+
+    const txt = e.target.closest("[data-text-key]");
+    if (txt) {
+      ANSWERS[txt.dataset.textKey] = txt.value;
+      updateProgress();
+      saveDraft();
+    }
+  });
+
+  function startTimer() {
+    $("timerBox").classList.remove("hidden");
+    const tick = () => {
+      const mins = Math.floor(REMAINING_SEC / 60);
+      const secs = REMAINING_SEC % 60;
+      $("timerText").textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      $("timerBox").classList.toggle("danger", REMAINING_SEC <= 120);
+      if (REMAINING_SEC <= 0) {
+        clearInterval(TIMER_INTERVAL);
+        submitExam(true);
+        return;
+      }
+      REMAINING_SEC--;
+      if (REMAINING_SEC % 10 === 0) saveDraft();
+    };
+    tick();
+    TIMER_INTERVAL = setInterval(tick, 1000);
+  }
+
+  $("btnStartExam").addEventListener("click", async () => {
+    const name = $("stuName").value.trim();
+    const sec = $("stuSection").value.trim();
+    if (!name || !sec) {
+      return alert("Please enter your Full Name and Grade & Section first.");
+    }
+    if (REQUIRED_PASSCODE && $("stuPasscode").value.trim() !== REQUIRED_PASSCODE) {
+      return alert("Incorrect exam passcode.");
+    }
+
+    await requestSebFullscreen();
+    EXAM_STARTED = true;
+    $("runnerStudentLabel").textContent = name;
+    $("runnerSectionLabel").textContent = `${sec}${$("stuLrn").value.trim() ? " • LRN: " + $("stuLrn").value.trim() : ""}`;
+    $("checkinCard").classList.add("hidden");
+    $("examRunnerCard").classList.remove("hidden");
+    $("btnFullscreenToggle").classList.remove("hidden");
+
+    renderQuestionsForm();
+    startTimer();
+    saveDraft();
+  });
+
+  // SEB-style proctoring guards
+  function recordViolation() {
+    if (!EXAM_STARTED || EXAM_SUBMITTED) return;
+    VIOLATIONS++;
+    $("vioCount").textContent = VIOLATIONS;
+    saveDraft();
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && EXAM_STARTED && !EXAM_SUBMITTED) {
+      recordViolation();
+    }
+  });
+
+  document.addEventListener("fullscreenchange", () => {
+    if (!EXAM_STARTED || EXAM_SUBMITTED) return;
+    if (!document.fullscreenElement) {
+      $("fsLockOverlay").classList.remove("hidden");
+    } else {
+      $("fsLockOverlay").classList.add("hidden");
+    }
+  });
+
+  $("btnResumeFullscreen").addEventListener("click", async () => {
+    await requestSebFullscreen();
+    $("fsLockOverlay").classList.add("hidden");
+  });
+
+  $("btnFullscreenToggle").addEventListener("click", requestSebFullscreen);
+
+  document.addEventListener("contextmenu", (e) => {
+    if (EXAM_STARTED && !EXAM_SUBMITTED) e.preventDefault();
+  });
+
+  function gradeExamLocally() {
+    let autoScore = 0;
+    let autoMaxPts = 0;
+    let essayMaxPts = 0;
+    let totalMaxPts = 0;
+    const detailedResponses = [];
+
+    QUESTIONS.forEach((q, idx) => {
+      const pts = Number(q.points) || 1;
+      totalMaxPts += pts;
+      const ans = ANSWERS[q._key];
+
+      if (q.type === "essay") {
+        essayMaxPts += pts;
+        detailedResponses.push({
+          number: idx + 1,
+          type: "essay",
+          question: q.question,
+          studentAnswer: String(ans || ""),
+          pointsPossible: pts,
+          needsManualGrading: true
+        });
+        return;
+      }
+
+      autoMaxPts += pts;
+      let earned = 0;
+      let isCorrect = false;
+
+      if (q.type === "multiple_choice" || q.type === "true_false") {
+        isCorrect = String(ans || "").trim().toLowerCase() === String(q.correct_answer || "").trim().toLowerCase();
+      } else if (q.type === "identification") {
+        const stuNorm = String(ans || "").trim().toLowerCase().replace(/\s+/g, " ");
+        const keyNorm = String(q.correct_answer || "").trim().toLowerCase().replace(/\s+/g, " ");
+        isCorrect = !!stuNorm && (stuNorm === keyNorm || keyNorm.split("/").map((s) => s.trim()).includes(stuNorm));
+      } else if (q.type === "matching") {
+        const pairs = Array.isArray(q.matching_pairs) ? q.matching_pairs : [];
+        const matchObj = (typeof ans === "object" && ans !== null) ? ans : {};
+        let matchedCount = 0;
+        pairs.forEach((p, pi) => {
+          if (String(matchObj[pi] || "").trim().toLowerCase() === String(p.right || "").trim().toLowerCase()) {
+            matchedCount++;
+          }
+        });
+        earned = pairs.length ? Number(((matchedCount / pairs.length) * pts).toFixed(2)) : 0;
+        isCorrect = pairs.length > 0 && matchedCount === pairs.length;
+      }
+
+      if (q.type !== "matching" && isCorrect) earned = pts;
+      autoScore += earned;
+
+      detailedResponses.push({
+        number: idx + 1,
+        type: q.type || "question",
+        question: q.question,
+        studentAnswer: typeof ans === "object" ? JSON.stringify(ans) : String(ans || ""),
+        correctAnswer: String(q.correct_answer || ""),
+        pointsEarned: earned,
+        pointsPossible: pts,
+        needsManualGrading: false
+      });
+    });
+
+    return {
+      autoScore: Number(autoScore.toFixed(2)),
+      autoMaxPts,
+      essayMaxPts,
+      totalMaxPts,
+      detailedResponses
+    };
+  }
+
+  let LAST_RECEIPT_TEXT = "";
+
+  async function submitExam(autoByTimer = false) {
+    if (EXAM_SUBMITTED) return;
+    if (!autoByTimer && !confirm("Submit your completed exam now? You cannot change answers after submitting.")) {
+      return;
+    }
+
+    EXAM_SUBMITTED = true;
+    clearInterval(TIMER_INTERVAL);
+    $("btnSubmitExam").disabled = true;
+
+    const graded = gradeExamLocally();
+    const payload = {
+      examId: EXAM_ID,
+      examSource: SOURCE,
+      examTitle: EXAM_DATA?.title || "Online Assessment",
+      subject: EXAM_DATA?.subject || "",
+      gradeLevel: EXAM_DATA?.gradeLevel || "",
+      studentName: $("stuName").value.trim(),
+      studentSection: $("stuSection").value.trim(),
+      studentLrn: $("stuLrn").value.trim(),
+      autoScore: graded.autoScore,
+      autoMaxPts: graded.autoMaxPts,
+      essayMaxPts: graded.essayMaxPts,
+      totalMaxPts: graded.totalMaxPts,
+      pendingEssayReview: graded.essayMaxPts > 0,
+      tabSwitchViolations: VIOLATIONS,
+      autoSubmittedByTimer: autoByTimer,
+      responses: graded.detailedResponses,
+      submittedAtIso: new Date().toISOString(),
+      submittedAt: serverTimestamp()
+    };
+
+    try {
+      await addDoc(collection(db, "exam_submissions"), payload);
+    } catch (err) {
+      console.warn("Firestore submission fallback to local:", err);
+      const localSubs = JSON.parse(localStorage.getItem("scphs_seb_submissions_v1") || "[]");
+      localSubs.unshift(payload);
+      localStorage.setItem("scphs_seb_submissions_v1", JSON.stringify(localSubs));
+    }
+
+    if (DRAFT_KEY) localStorage.removeItem(DRAFT_KEY);
+    if (document.fullscreenElement && document.exitFullscreen) {
+      try { await document.exitFullscreen(); } catch (_) {}
+    }
+
+    $("examRunnerCard").classList.add("hidden");
+    $("receiptCard").classList.remove("hidden");
+
+    const pct = graded.totalMaxPts > 0 ? Math.round((graded.autoScore / graded.totalMaxPts) * 100) : 0;
+    $("receiptSub").textContent = autoByTimer
+      ? "Time expired — your answers were automatically recorded."
+      : "Your responses and essay answers have been recorded.";
+
+    $("receiptSummaryBox").innerHTML = `
+      <div><strong>Student:</strong> ${esc(payload.studentName)} (${esc(payload.studentSection)})</div>
+      ${payload.studentLrn ? `<div><strong>LRN:</strong> ${esc(payload.studentLrn)}</div>` : ""}
+      <div><strong>Exam:</strong> ${esc(payload.examTitle)}</div>
+      <div><strong>Objective Auto-Score:</strong> ${graded.autoScore} / ${graded.autoMaxPts} pts</div>
+      <div><strong>Essay Points (Pending Teacher Grading):</strong> ${graded.essayMaxPts} pts</div>
+      <div><strong>Current Provisional Total:</strong> ${graded.autoScore} / ${graded.totalMaxPts} pts (${pct}% before essay score)</div>
+      <div><strong>Tab Switch / Window Exits Logged:</strong> ${VIOLATIONS}</div>
+    `;
+
+    LAST_RECEIPT_TEXT = [
+      `EXAM SUBMISSION RECEIPT`,
+      `School: Sta. Cruz Pingkian High School`,
+      `Exam: ${payload.examTitle}`,
+      `Student: ${payload.studentName} | Section: ${payload.studentSection}`,
+      payload.studentLrn ? `LRN: ${payload.studentLrn}` : ``,
+      `Objective Auto-Score: ${graded.autoScore} / ${graded.autoMaxPts}`,
+      `Essay Points Pending Teacher Review: ${graded.essayMaxPts}`,
+      `Provisional Total: ${graded.autoScore} / ${graded.totalMaxPts}`,
+      `Tab Switch Violations: ${VIOLATIONS}`,
+      `Submitted: ${payload.submittedAtIso}`
+    ].filter(Boolean).join("\n");
+  }
+
+  $("btnSubmitExam").addEventListener("click", () => submitExam(false));
+
+  $("btnDownloadReceipt").addEventListener("click", () => {
+    const blob = new Blob([LAST_RECEIPT_TEXT], { type: "text/plain;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Exam_Receipt_${($("stuName").value.trim() || "Student").replace(/[^a-z0-9]+/gi, "_")}.txt`;
+    a.click();
+  });
+
+  loadExamFromSource();
+</script>
+</body>
+</html>
