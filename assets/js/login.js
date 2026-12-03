@@ -1,6 +1,6 @@
 // login.js — SCPHS Portal authentication handlers
 // Handles: tab switching, sign-in, sign-up, password reset,
-// Protection password visibility, password strength.
+// Protection password visibility, password strength, and login activity logging.
 
 import { auth, db } from "./firebase-config.js";
 import {
@@ -10,7 +10,7 @@ import {
   updateProfile
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
-  doc, setDoc, serverTimestamp
+  doc, setDoc, addDoc, collection, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 /* ---------- DOM ---------- */
@@ -162,6 +162,28 @@ function getNextUrl() {
   return "index.html";
 }
 
+/* ---------- Login Audit Helper ---------- */
+async function recordLoginEvent(user) {
+  if (!user?.uid) return;
+  const sessionKey = `scphs_login_logged_${user.uid}`;
+  if (sessionStorage.getItem(sessionKey)) return;
+
+  try {
+    await addDoc(collection(db, "login_logs"), {
+      uid: user.uid,
+      email: (user.email || "").trim().toLowerCase(),
+      displayName: user.displayName || "",
+      nextUrl: getNextUrl(),
+      userAgent: (navigator.userAgent || "").slice(0, 300),
+      loggedInAt: serverTimestamp(),
+    });
+    sessionStorage.setItem(sessionKey, "1");
+  } catch (err) {
+    // Non-blocking: do not prevent sign-in if audit log write fails
+    console.warn("[login] Login audit log skipped:", err);
+  }
+}
+
 /* ---------- LOGIN ---------- */
 formLogin?.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -169,11 +191,12 @@ formLogin?.addEventListener("submit", async (e) => {
   setLoading(btnLogin, true, "Sign In");
 
   try {
-    await signInWithEmailAndPassword(
+    const cred = await signInWithEmailAndPassword(
       auth,
       loginEmail.value.trim(),
       loginPassword.value
     );
+    await recordLoginEvent(cred.user);
     showMsg("Signed in successfully. Redirecting…", "success");
     setTimeout(() => location.replace(getNextUrl()), 400);
   } catch (err) {
@@ -228,7 +251,7 @@ formSignup?.addEventListener("submit", async (e) => {
 
     // ⚠️ SECURITY: New accounts are ALWAYS "student".
     // Teacher/admin roles are granted manually by admins via the pending queue.
-        // Determine role assignment
+    // Determine role assignment
     const isParent = role === "parent";
     const assignedRole = isParent ? "parent" : "student";
     const needsApproval = !isParent; // Parents don't need admin approval to view grades
@@ -260,7 +283,7 @@ formSignup?.addEventListener("submit", async (e) => {
     setLoading(btnSignup, false, "Create Account");
   }
 });
-   
+
 /* ---------- FORGOT PASSWORD ---------- */
 linkForgot?.addEventListener("click", async (e) => {
   e.preventDefault();

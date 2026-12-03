@@ -351,6 +351,71 @@
     .mu-badge.pending { background: #fef3c7; color: #92400e; }
     .mu-badge.declined { background: #fee2e2; color: #b91c1c; }
 
+    /* ============ LOGIN ACTIVITY PANEL ============ */
+    .mu-logs-panel {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 28px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .mu-logs-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    .mu-logs-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #0f2b4f;
+    }
+    .mu-logs-sub {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: #6b7280;
+    }
+    .mu-logs-table-wrap {
+      overflow-x: auto;
+    }
+    .mu-logs-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    .mu-logs-table th,
+    .mu-logs-table td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid #f3f4f6;
+      vertical-align: top;
+    }
+    .mu-logs-table th {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #4b5563;
+      background: #f9fafb;
+      font-weight: 700;
+    }
+    .mu-log-email {
+      font-family: monospace;
+      font-size: 0.78rem;
+      color: #6b7280;
+    }
+    .mu-log-ua {
+      font-size: 0.75rem;
+      color: #6b7280;
+      max-width: 240px;
+      word-break: break-word;
+    }
+
     .mu-toast {
       position: fixed; bottom: 24px; left: 50%;
       transform: translateX(-50%) translateY(20px);
@@ -448,6 +513,33 @@
       </div>
 
       <div id="userList"></div>
+
+      <!-- ============ RECENT USER LOGINS (ADMIN MONITOR) ============ -->
+      <section class="mu-logs-panel" id="loginLogsPanel" aria-label="Recent User Logins">
+        <div class="mu-logs-head">
+          <div>
+            <h2 class="mu-logs-title">🕒 Recent User Logins</h2>
+            <p class="mu-logs-sub" id="loginLogsSubtitle">Showing up to the latest 100 sign-in events</p>
+          </div>
+          <input type="search" id="loginSearchInput" class="mu-search" style="max-width:260px;padding:8px 12px;font-size:13px;" placeholder="🔍 Filter logins by user or email…" />
+        </div>
+        <div class="mu-logs-table-wrap">
+          <table class="mu-logs-table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Role</th>
+                <th>Destination</th>
+                <th>Device / Browser</th>
+                <th>When</th>
+              </tr>
+            </thead>
+            <tbody id="loginLogsBody">
+              <tr><td colspan="5" style="color:#6b7280;text-align:center;padding:24px;">Loading login logs…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -456,7 +548,7 @@
   <script type="module">
     import { auth, db } from "./assets/js/firebase-config.js";
     import {
-      collection, getDocs, doc, updateDoc, deleteDoc, serverTimestamp
+      collection, getDocs, doc, updateDoc, serverTimestamp, query, orderBy, limit
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { SUPER_ADMINS, PERMISSION_TEMPLATES, getCurrentUserProfile } from "./assets/js/roles.js";
@@ -464,6 +556,7 @@
     const $ = id => document.getElementById(id);
     let CURRENT_ADMIN = null;
     let ALL_USERS = [];
+    let LOGIN_LOGS = [];
     let REFRESH_TIMER = null;
 
     // ============================================================
@@ -512,8 +605,24 @@
     });
 
     // ============================================================
-    // Load users
+    // Load users & recent login logs
     // ============================================================
+    async function loadLoginLogs() {
+      try {
+        const q = query(
+          collection(db, "login_logs"),
+          orderBy("loggedInAt", "desc"),
+          limit(100)
+        );
+        const snap = await getDocs(q);
+        LOGIN_LOGS = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      } catch (e) {
+        console.warn("[manage-users] Could not load login_logs:", e);
+        LOGIN_LOGS = [];
+      }
+      renderLoginLogs();
+    }
+
     async function loadUsers() {
       try {
         const snap = await getDocs(collection(db, "users"));
@@ -525,6 +634,7 @@
         renderPendingQueue();
         renderUsers();
         updateHeaderBadge();
+        await loadLoginLogs();
       } catch (e) {
         console.error(e);
         $("loading").innerHTML = `<div style="color:#b91c1c;">Failed to load users: ${esc(e.message)}</div>`;
@@ -543,9 +653,7 @@
     // Pending detection
     // ============================================================
     function isPending(user) {
-      // Pending if explicitly flagged
       if (user.pendingApproval === true) return true;
-      // Or if signed up as student but recent (within 30 days) AND requesting access
       const role = user.primaryRole || user.role || "student";
       if (role === "student" && user.createdAt) {
         const created = user.createdAt.toDate ? user.createdAt.toDate() : new Date(user.createdAt);
@@ -561,7 +669,7 @@
         .sort((a, b) => {
           const ta = a.createdAt?.toDate?.()?.getTime?.() || 0;
           const tb = b.createdAt?.toDate?.()?.getTime?.() || 0;
-          return ta - tb; // oldest first
+          return ta - tb;
         });
     }
 
@@ -580,6 +688,68 @@
       const days = Math.floor(hours / 24);
       if (days < 30) return `${days}d ago`;
       return date.toLocaleDateString();
+    }
+
+    function formatExactTime(ts) {
+      if (!ts) return "";
+      const date = ts.toDate ? ts.toDate() : new Date(ts);
+      if (Number.isNaN(date.getTime())) return "";
+      return date.toLocaleString();
+    }
+
+    // ============================================================
+    // Render Recent User Logins
+    // ============================================================
+    function renderLoginLogs() {
+      const tbody = $("loginLogsBody");
+      const sub = $("loginLogsSubtitle");
+      if (!tbody) return;
+
+      const term = ($("loginSearchInput")?.value || "").toLowerCase().trim();
+      const userMap = new Map(ALL_USERS.map(u => [u.uid, u]));
+
+      const rows = LOGIN_LOGS.filter(log => {
+        const profile = userMap.get(log.uid) || {};
+        const name = (profile.name || log.displayName || "").toLowerCase();
+        const email = (profile.email || log.email || "").toLowerCase();
+        return !term || name.includes(term) || email.includes(term);
+      });
+
+      if (sub) {
+        sub.textContent = `Showing ${rows.length} of ${LOGIN_LOGS.length} recent sign-in event${LOGIN_LOGS.length === 1 ? "" : "s"}`;
+      }
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:#6b7280;text-align:center;padding:24px;">No login records match your filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(log => {
+        const profile = userMap.get(log.uid) || {};
+        const name = profile.name || log.displayName || "Unknown User";
+        const email = profile.email || log.email || "";
+        const role = profile.primaryRole || profile.role || "user";
+        const nextUrl = log.nextUrl || "index.html";
+        const ua = log.userAgent || "—";
+        const rel = timeAgo(log.loggedInAt);
+        const exact = formatExactTime(log.loggedInAt);
+
+        return `
+          <tr>
+            <td>
+              <div style="font-weight:700;color:#0f2b4f;">${esc(name)}</div>
+              <div class="mu-log-email">${esc(email)}</div>
+            </td>
+            <td><span class="mu-badge">${esc(role)}</span></td>
+            <td><code>${esc(nextUrl)}</code></td>
+            <td class="mu-log-ua">${esc(ua)}</td>
+            <td>
+              <div style="font-weight:600;color:#111827;">${esc(rel)}</div>
+              ${exact ? `<div style="font-size:0.75rem;color:#6b7280;">${esc(exact)}</div>` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
     }
 
     // ============================================================
@@ -630,7 +800,6 @@
 
       list.innerHTML = pending.map(u => renderPendingCard(u)).join("");
 
-      // Wire actions
       list.querySelectorAll("[data-pending-action]").forEach(btn => {
         btn.addEventListener("click", () => handlePendingAction(btn));
       });
@@ -705,7 +874,7 @@
           approvedAt: serverTimestamp(),
           approvedBy: CURRENT_ADMIN.email || CURRENT_ADMIN.uid,
           pendingApproval: false,
-          requestingAccess: false,   // ← FIX: clear this so user leaves pending queue
+          requestingAccess: false,
         };
 
         switch (action) {
@@ -809,7 +978,6 @@
       const isPendingUser = isPending(user);
       const isDeclined = primaryRole === "declined";
 
-      // Teacher-type badge
       let teacherBadge = "";
       if (isTeacher) {
         if (teacherType === "external" || teacherType === "guest") {
@@ -825,7 +993,6 @@
         teacherBadge += '<span class="mu-badge declined">🚫 Declined</span>';
       }
 
-      // Permission checkboxes
       const permissionList = [
         ["canPostBulletin",    "Post Bulletins"],
         ["canUploadMemo",      "Upload Memos"],
@@ -875,7 +1042,6 @@
         </div>
       `;
 
-      // Signup info (if present)
       const signupInfo = (user.signupRole || user.signupSchool || user.signupMessage) ? `
         <div style="background:#fef9c3;border-left:3px solid #f59e0b;padding:8px 12px;border-radius:0 6px 6px 0;font-size:12.5px;color:#78350f;margin-bottom:14px;">
           <strong>📝 Signup info:</strong>
@@ -1022,7 +1188,7 @@
         secondaryRoles,
         permissions,
         pendingApproval: false,
-        requestingAccess: false,   // ← FIX: clear pending flag on save too
+        requestingAccess: false,
         updatedAt: serverTimestamp(),
         updatedBy: CURRENT_ADMIN.uid,
       };
@@ -1108,6 +1274,7 @@
     // ============================================================
     $("searchInput")?.addEventListener("input", renderUsers);
     $("roleFilter")?.addEventListener("change", renderUsers);
+    $("loginSearchInput")?.addEventListener("input", renderLoginLogs);
     $("pendingRefresh")?.addEventListener("click", async () => {
       const btn = $("pendingRefresh");
       btn.disabled = true;
@@ -1118,7 +1285,7 @@
       toast("✓ Refreshed", "success");
     });
 
-    // Refresh on window focus (so admins see new signups immediately)
+    // Refresh on window focus (so admins see new signups and logins immediately)
     window.addEventListener("focus", () => loadUsers());
   </script>
 </body>
