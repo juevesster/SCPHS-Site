@@ -93,6 +93,9 @@
     .sig-block { text-align: center; width: 31%; }
     .sig-line { border-top: 1px solid #000; margin-top: 24px; margin-bottom: 3px; }
     .sig-name { font-weight: 700; text-transform: uppercase; }
+
+    .essay-lines { margin-top: 6px; margin-left: 12px; }
+    .essay-line { border-bottom: 1px solid #94a3b8; height: 22px; }
   </style>
 </head>
 <body>
@@ -373,11 +376,27 @@
 
   function buildFullPrintHtml(ex, questions) {
     const letters = ["A", "B", "C", "D", "E"];
+    const totalPts = questions.reduce((s, q) => s + (Number(q.points) || 1), 0);
+
     const qHtml = questions.map((q, i) => {
+      const isEssay = q.type === "essay";
       const opts = q.type === "multiple_choice"
         ? `<div class="options-grid">${(q.options || []).map((o, oi) => `<div><strong>${letters[oi]}.</strong> ${esc(o)}</div>`).join("")}</div>`
         : "";
-      return `<div class="question-item"><div class="q-num">${i + 1}.</div><div style="flex:1;"><div>${esc(q.question)}</div>${opts}</div></div>`;
+      const essayLines = isEssay
+        ? `<div class="essay-lines"><div class="essay-line"></div><div class="essay-line"></div><div class="essay-line"></div><div class="essay-line"></div></div>`
+        : "";
+
+      return `
+        <div class="question-item">
+          <div class="q-num">${i + 1}.</div>
+          <div style="flex:1;">
+            <div>${esc(q.question)}${isEssay ? ` <em>(${Number(q.points) || 5} pts)</em>` : ""}</div>
+            ${opts}
+            ${essayLines}
+          </div>
+        </div>
+      `;
     }).join("");
 
     const keyHtml = questions.map((q, i) =>
@@ -402,6 +421,7 @@
           <div><strong>Name:</strong> ____________________________</div>
           <div><strong>Section:</strong> __________________</div>
           <div><strong>Date:</strong> ____________</div>
+          <div><strong>Score:</strong> ____ / ${totalPts}</div>
         </div>
         ${qHtml}
       </div>
