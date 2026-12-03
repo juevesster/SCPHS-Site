@@ -38,7 +38,7 @@
     /* Saved Exams Quick-Loader Bar */
     .saved-bar { background: linear-gradient(135deg, #eff6ff, #f8fafc); border: 1px solid #bfdbfe; border-radius: 14px; padding: 14px 18px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; box-shadow: 0 2px 8px rgba(30,60,114,0.05); }
     .saved-bar-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 1; min-width: 280px; justify-content: flex-end; }
-    .saved-bar select { margin-top: 0; max-width: 440px; min-width: 240px; font-weight: 600; color: #0f172a; }
+    .saved-bar select { margin-top: 0; max-width: 480px; min-width: 250px; font-weight: 600; color: #0f172a; }
     .loaded-pill { display: inline-flex; align-items: center; gap: 6px; background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; margin-top: 4px; }
 
     .grid-context { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
@@ -282,8 +282,19 @@
       <label>Week
         <select id="pickWeek"></select>
       </label>
-      <label>Target SF1 Class / Section
-        <select id="pickClass"><option value="">— Optional (Online &amp; QR) —</option></select>
+      <label style="grid-column: span 2;">Target SF1 Classes / Sections (Same Grade &amp; Subject)
+        <div id="multiClassBox" style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:#fff;margin-top:4px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <span id="selectedClassesSummary" style="font-size:12px;color:var(--muted);font-weight:600;">No section selected (All / Open)</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn outline sm" id="btnSelectMatchingClasses" style="padding:3px 8px;font-size:11px;">Select Same Grade</button>
+              <button type="button" class="btn gray sm" id="btnClearClasses" style="padding:3px 8px;font-size:11px;">Clear</button>
+            </div>
+          </div>
+          <div id="classChecklistHost" style="max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
+            <div style="font-size:12px;color:var(--muted);">Loading classes...</div>
+          </div>
+        </div>
       </label>
     </div>
 
@@ -660,6 +671,7 @@
   let currentUser = null;
   let SUBJECTS = [];
   let CLASSES = [];
+  let SELECTED_CLASS_IDS = [];
   let CLASS_STUDENTS = [];
   let SAVED_EXAMS_CATALOG = [];
   let CURRENT_BOW = { termDoc: null, competencies: [] };
@@ -676,6 +688,113 @@
   const esc = (s) => String(s ?? "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  function getClassLabelById(id) {
+    const c = CLASSES.find((item) => item.id === id);
+    return c ? (c.classLabel || c.name || c.id) : id;
+  }
+
+  function getSelectedClassesDisplay() {
+    if (!SELECTED_CLASS_IDS.length) return "";
+    return SELECTED_CLASS_IDS.map(getClassLabelById).join(", ");
+  }
+
+  function updateSelectedClassesSummary() {
+    const el = $("selectedClassesSummary");
+    if (!el) return;
+    if (!SELECTED_CLASS_IDS.length) {
+      el.textContent = "No section selected (Optional for Open / All sections)";
+      return;
+    }
+    const labels = SELECTED_CLASS_IDS.map(getClassLabelById);
+    el.textContent = `${SELECTED_CLASS_IDS.length} selected: ${labels.join(", ")}`;
+  }
+
+  function renderClassChecklist() {
+    const host = $("classChecklistHost");
+    if (!host) return;
+    if (!CLASSES.length) {
+      host.innerHTML = `<div style="font-size:12px;color:var(--muted);">No SF1 classes found.</div>`;
+      return;
+    }
+
+    host.innerHTML = CLASSES.map((c) => {
+      const label = c.classLabel || c.name || c.id;
+      const checked = SELECTED_CLASS_IDS.includes(c.id) ? "checked" : "";
+      return `
+        <label style="display:flex;align-items:center;gap:8px;margin:0;padding:4px 6px;border-radius:6px;background:#f8fafc;cursor:pointer;font-weight:600;color:#0f172a;">
+          <input type="checkbox" class="sf1-class-cb" value="${esc(c.id)}" ${checked} style="width:auto;margin:0;" />
+          <span>${esc(label)}</span>
+        </label>
+      `;
+    }).join("");
+
+    host.querySelectorAll(".sf1-class-cb").forEach((cb) => {
+      cb.addEventListener("change", async () => {
+        SELECTED_CLASS_IDS = Array.from(document.querySelectorAll(".sf1-class-cb:checked")).map((el) => el.value);
+        updateSelectedClassesSummary();
+        await loadStudentsForSelectedClasses();
+        if (GENERATED_EXAM) {
+          renderTosMatrix();
+          renderStudentPaperPreview();
+        }
+      });
+    });
+
+    updateSelectedClassesSummary();
+  }
+
+  async function loadStudentsForSelectedClasses() {
+    CLASS_STUDENTS = [];
+    if (!SELECTED_CLASS_IDS.length) return;
+
+    const allStudents = [];
+    for (const classId of SELECTED_CLASS_IDS) {
+      try {
+        const snap = await getDocs(collection(db, "classes", classId, "students"));
+        snap.forEach((d) => {
+          const st = d.data();
+          allStudents.push({
+            id: d.id,
+            classId,
+            classLabel: getClassLabelById(classId),
+            lrn: String(st.lrn || st.LRN || d.id),
+            fullName: st.fullName || `${st.lastName || ""}, ${st.firstName || ""}`.trim() || d.id
+          });
+        });
+      } catch (_) {}
+    }
+
+    CLASS_STUDENTS = allStudents.sort((a, b) => a.fullName.localeCompare(b.fullName));
+  }
+
+  $("btnSelectMatchingClasses")?.addEventListener("click", async () => {
+    const gradeVal = ($("pickGrade").value || "").trim().toLowerCase();
+    SELECTED_CLASS_IDS = CLASSES
+      .filter((c) => {
+        if (!gradeVal) return true;
+        const lbl = String(c.classLabel || c.name || c.id || "").toLowerCase();
+        const lvl = String(c.gradeLevel || c.level || "").toLowerCase();
+        return lvl === gradeVal || lbl.includes(`grade ${gradeVal}`) || lbl.startsWith(`g${gradeVal}`);
+      })
+      .map((c) => c.id);
+    renderClassChecklist();
+    await loadStudentsForSelectedClasses();
+    if (GENERATED_EXAM) {
+      renderTosMatrix();
+      renderStudentPaperPreview();
+    }
+  });
+
+  $("btnClearClasses")?.addEventListener("click", async () => {
+    SELECTED_CLASS_IDS = [];
+    renderClassChecklist();
+    await loadStudentsForSelectedClasses();
+    if (GENERATED_EXAM) {
+      renderTosMatrix();
+      renderStudentPaperPreview();
+    }
+  });
 
   function readLocalExams() {
     try { return JSON.parse(localStorage.getItem(LOCAL_EXAMS_KEY) || "[]"); } catch (_) { return []; }
@@ -787,7 +906,6 @@
     const catalog = [];
     const seen = new Set();
 
-    // 1. Local browser exams
     for (const ex of readLocalExams()) {
       const key = `local:${ex.id}`;
       if (seen.has(key)) continue;
@@ -804,7 +922,6 @@
       });
     }
 
-    // 2. Firestore reusable_exams & exams (works publicly for readable reusable_exams or when signed in)
     try {
       let rSnap;
       try {
@@ -870,12 +987,10 @@
         return `<option value="${esc(item.key)}">${esc(item.title)} (${esc(meta)})</option>`;
       }).join("");
 
-    // Keep dropdown synced with active exam
     const activeKey = ACTIVE_EXAM_ID ? `${ACTIVE_SOURCE || "reusable"}:${ACTIVE_EXAM_ID}` : "";
     if (activeKey && catalog.some((c) => c.key === activeKey)) {
       picker.value = activeKey;
     } else if (autoLoadLatestIfEmpty && !ACTIVE_EXAM_ID && !GENERATED_EXAM && !urlParams.get("imported")) {
-      // Auto-load the most recent saved exam immediately so teacher sees it on open
       const first = catalog[0];
       picker.value = first.key;
       ACTIVE_EXAM_ID = first.id;
@@ -963,6 +1078,17 @@
     }
   });
 
+  function applyLoadedClassSelection(data) {
+    const loadedIds = Array.isArray(data.classIds) && data.classIds.length
+      ? data.classIds
+      : (data.classId && data.classId !== "OPEN-CLASS" ? [data.classId] : []);
+    if (loadedIds.length) {
+      SELECTED_CLASS_IDS = [...loadedIds];
+      renderClassChecklist();
+      loadStudentsForSelectedClasses();
+    }
+  }
+
   async function loadExistingExamIfAny() {
     if (!ACTIVE_EXAM_ID) return;
 
@@ -974,6 +1100,7 @@
         if (found.term) $("pickTerm").value = String(found.term);
         if (found.week) $("pickWeek").value = String(found.week);
         if (found.duration) $("onlineDuration").value = found.duration;
+        applyLoadedClassSelection(found);
         if (found.cidFormType) {
           $("cidFormType").value = found.cidFormType;
           applyCidFormPreset(found.cidFormType, false);
@@ -983,7 +1110,7 @@
             id: found.id,
             title: found.title,
             gradeLevel: found.gradeLevel || "",
-            gradeSectionLabel: found.gradeSectionLabel || "",
+            gradeSectionLabel: found.gradeSectionLabel || (Array.isArray(found.classLabels) ? found.classLabels.join(", ") : ""),
             subjectCode: found.subjectCode || found.subject || "",
             subjectName: found.subject || "Subject",
             term: String(found.term || "1"),
@@ -1015,6 +1142,7 @@
           if (data.gradeLevel) $("pickGrade").value = String(data.gradeLevel);
           if (data.term) $("pickTerm").value = String(data.term);
           if (data.week) $("pickWeek").value = String(data.week);
+          applyLoadedClassSelection(data);
           if (data.cidFormType) {
             $("cidFormType").value = data.cidFormType;
             applyCidFormPreset(data.cidFormType, false);
@@ -1029,11 +1157,15 @@
             .sort((a, b) => (a.order || 0) - (b.order || 0))
             .map((q, i) => normalizeQuestion(q, i));
 
+          const sectionLbl = Array.isArray(data.classLabels) && data.classLabels.length
+            ? data.classLabels.join(", ")
+            : (data.gradeLevel ? `Grade ${data.gradeLevel}` : "");
+
           GENERATED_EXAM = {
             id: ACTIVE_EXAM_ID,
             title: data.title,
             gradeLevel: data.gradeLevel || "",
-            gradeSectionLabel: data.gradeLevel ? `Grade ${data.gradeLevel}` : "",
+            gradeSectionLabel: sectionLbl,
             subjectCode: data.subjectCode || data.subject || "",
             subjectName: data.subject || "Subject",
             term: String(data.term || "1"),
@@ -1068,16 +1200,20 @@
           if (data.term) $("pickTerm").value = String(data.term);
           if (data.week) $("pickWeek").value = String(data.week);
           if (data.duration) $("onlineDuration").value = data.duration;
+          applyLoadedClassSelection(data);
           const qSnap = await getDocs(collection(db, "exams", ACTIVE_EXAM_ID, "questions"));
           const questions = qSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
             .sort((a, b) => (a.order || 0) - (b.order || 0))
             .map((q, i) => normalizeQuestion(q, i));
           if (questions.length) {
+            const sectionLbl = Array.isArray(data.classLabels) && data.classLabels.length
+              ? data.classLabels.join(", ")
+              : (data.gradeLevel ? `Grade ${data.gradeLevel}` : "");
             GENERATED_EXAM = {
               id: ACTIVE_EXAM_ID,
               title: data.title,
               gradeLevel: data.gradeLevel || "",
-              gradeSectionLabel: data.gradeLevel ? `Grade ${data.gradeLevel}` : "",
+              gradeSectionLabel: sectionLbl,
               subjectCode: data.subjectCode || data.subject || "",
               subjectName: data.subject || "Subject",
               term: String(data.term || "1"),
@@ -1119,10 +1255,14 @@
     const approvedBy = $("tosApprovedBy").value.trim();
     const questions = (GENERATED_EXAM.questions || []).map((q, i) => normalizeQuestion(q, i));
 
+    const classIds = [...SELECTED_CLASS_IDS];
+    const classLabels = classIds.map(getClassLabelById);
+
     GENERATED_EXAM = {
       ...GENERATED_EXAM,
       title,
       gradeLevel,
+      gradeSectionLabel: classLabels.join(", ") || GENERATED_EXAM.gradeSectionLabel || "",
       subjectCode,
       subjectName,
       term,
@@ -1147,6 +1287,9 @@
         subject: subjectName,
         subjectCode,
         gradeLevel,
+        classId: classIds[0] || "",
+        classIds,
+        classLabels,
         term: Number(term) || 1,
         week: Number(week) || 1,
         cidFormType,
@@ -1216,7 +1359,9 @@
       subject: subjectName,
       subjectCode,
       gradeLevel,
-      classId: $("pickClass").value || "OPEN-CLASS",
+      classId: classIds[0] || "OPEN-CLASS",
+      classIds,
+      classLabels,
       type: "ww",
       term,
       week,
@@ -1272,32 +1417,12 @@
     try {
       const snap = await getDocs(collection(db, "classes"));
       CLASSES = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      $("pickClass").innerHTML = `<option value="">— Optional (Online &amp; QR) —</option>` +
-        CLASSES.map((c) => `<option value="${esc(c.id)}">${esc(c.classLabel || c.name || c.id)}</option>`).join("");
-    } catch (_) {}
-  }
-
-  $("pickClass").addEventListener("change", async (e) => {
-    const classId = e.target.value;
-    CLASS_STUDENTS = [];
-    if (GENERATED_EXAM) {
-      renderTosMatrix();
-      renderStudentPaperPreview();
+      renderClassChecklist();
+    } catch (_) {
+      CLASSES = [];
+      renderClassChecklist();
     }
-    if (!classId) return;
-    try {
-      const snap = await getDocs(collection(db, "classes", classId, "students"));
-      CLASS_STUDENTS = snap.docs.map((d) => {
-        const st = d.data();
-        return {
-          id: d.id,
-          classId,
-          lrn: String(st.lrn || st.LRN || d.id),
-          fullName: st.fullName || `${st.lastName || ""}, ${st.firstName || ""}`.trim() || d.id
-        };
-      }).sort((a, b) => a.fullName.localeCompare(b.fullName));
-    } catch (_) {}
-  });
+  }
 
   $("pickGrade").addEventListener("change", () => {
     const grade = $("pickGrade").value;
@@ -1305,7 +1430,6 @@
     $("pickSubject").innerHTML = `<option value="">— Select —</option>` +
       filtered.map((s) => `<option value="${esc(s.id)}">${esc(s.displayName || s.id)}</option>`).join("");
 
-    // Auto-select CID Assessment Form 1B for Grades 9 & 10, Form 1A for Grades 1-8 & 11-12
     const autoForm = (grade === "9" || grade === "10") ? "1B" : "1A";
     $("cidFormType").value = autoForm;
     applyCidFormPreset(autoForm);
@@ -1693,7 +1817,7 @@
     }
 
     const grade = $("pickGrade").value || "11";
-    const classLabel = $("pickClass").value ? ($("pickClass").selectedOptions[0]?.textContent || "") : "";
+    const classLabel = getSelectedClassesDisplay();
     const gradeSectionLabel = classLabel || (grade === "K" ? "Kindergarten" : `Grade ${grade}`);
     const subjectName = ($("pickSubject").value ? $("pickSubject").selectedOptions[0]?.textContent : "") || "Subject";
     const term = $("pickTerm").value;
@@ -2066,7 +2190,7 @@ Return STRICT JSON matching:
     const is1B = formType === "1B";
     const tos = GENERATED_EXAM.tos || recalcTOS();
     const subjectText = ($("pickSubject").value ? $("pickSubject").selectedOptions[0]?.textContent : "") || GENERATED_EXAM.subjectName || "—";
-    const classLabel = $("pickClass").value ? ($("pickClass").selectedOptions[0]?.textContent || "") : "";
+    const classLabel = getSelectedClassesDisplay();
     const gradeText = classLabel || GENERATED_EXAM.gradeSectionLabel || ($("pickGrade").value ? `Grade ${$("pickGrade").value}` : "—");
     const timeAllot = $("tosTimeAllotment").value.trim() || "1 Hour";
     const testTimeAllot = $("tosTestTimeAllotment").value.trim() || "1 Hour";
@@ -2095,7 +2219,7 @@ Return STRICT JSON matching:
 
         <div class="cid-meta-grid">
           <div><strong>Subject:</strong> ${esc(subjectText)}</div>
-          <div><strong>Grade Level:</strong> ${esc(gradeText)}</div>
+          <div><strong>Grade Level / Section:</strong> ${esc(gradeText)}</div>
           <div><strong>Time Allotment:</strong> ${esc(timeAllot)}</div>
           <div><strong>Time Allotment for the Test:</strong> ${esc(testTimeAllot)}</div>
         </div>
@@ -2341,6 +2465,9 @@ Return STRICT JSON matching:
     btn.textContent = "Publishing...";
 
     try {
+      const classIds = [...SELECTED_CLASS_IDS];
+      const classLabels = classIds.map(getClassLabelById);
+
       const examDoc = await addDoc(collection(db, "exams"), {
         title: GENERATED_EXAM.title,
         subject: GENERATED_EXAM.subjectName,
@@ -2348,7 +2475,9 @@ Return STRICT JSON matching:
         gradeLevel: GENERATED_EXAM.gradeLevel,
         term: Number(GENERATED_EXAM.term) || 1,
         week: Number(GENERATED_EXAM.week) || 1,
-        classId: $("pickClass").value || "",
+        classId: classIds[0] || "",
+        classIds,
+        classLabels,
         duration: Number($("onlineDuration").value) || 60,
         status: $("onlineStatus").value,
         cidFormType: GENERATED_EXAM.cidFormType || $("cidFormType").value,
@@ -2449,7 +2578,7 @@ Return STRICT JSON matching:
     if (!GENERATED_EXAM?.questions?.length) return alert("Generate or load an exam first.");
     if (forceClassScope) {
       if (!CLASS_STUDENTS.length) {
-        return alert("Select a Target SF1 Class / Section in Step 1 first so each student gets their own QR sheet.");
+        return alert("Select one or more Target SF1 Classes / Sections in Step 1 first so each student gets their own QR sheet.");
       }
       $("printScope").value = "class_roster";
     }
@@ -2711,12 +2840,12 @@ Return STRICT JSON matching:
     const schoolAddr = ILAW_CONFIG?.schoolAddress || "Pingkian Kayapa, Nueva Vizcaya";
     const regionText = ILAW_CONFIG?.region || "Region II - Cagayan Valley";
     const divisionText = ILAW_CONFIG?.division || "Schools Division of Nueva Vizcaya";
-    const classId = $("pickClass").value || "UNASSIGNED";
-    const classLabel = $("pickClass").selectedOptions[0]?.textContent || "";
+    const defaultClassId = SELECTED_CLASS_IDS[0] || "UNASSIGNED";
+    const defaultClassLabel = getSelectedClassesDisplay();
 
     const studentsToPrint = (scope === "class_roster" && CLASS_STUDENTS.length)
       ? CLASS_STUDENTS
-      : [{ id: "MASTER", classId, lrn: "", fullName: "" }];
+      : [{ id: "MASTER", classId: defaultClassId, classLabel: defaultClassLabel, lrn: "", fullName: "" }];
 
     const groups = { multiple_choice: [], true_false: [], identification: [], matching: [], essay: [] };
     GENERATED_EXAM.questions.forEach((rawQ, idx) => {
@@ -2781,6 +2910,7 @@ Return STRICT JSON matching:
     const approvedByName = $("tosApprovedBy").value.trim() || "_________________________";
 
     const sheets = studentsToPrint.map((st) => {
+      const sheetSection = st.classLabel || defaultClassLabel;
       const qrPayload = JSON.stringify({
         classId: st.classId,
         studentId: st.id === "MASTER" ? "" : st.id,
@@ -2816,7 +2946,7 @@ Return STRICT JSON matching:
 
           <div class="student-info">
             <div><strong>Name:</strong> ${st.fullName ? `<u>${esc(st.fullName)}</u>` : "____________________________"}</div>
-            <div><strong>LRN / Section:</strong> ${st.lrn ? esc(st.lrn) + " / " : ""}${classLabel ? esc(classLabel) : "__________________"}</div>
+            <div><strong>LRN / Section:</strong> ${st.lrn ? esc(st.lrn) + " / " : ""}${sheetSection ? esc(sheetSection) : "__________________"}</div>
             <div><strong>Date:</strong> ____________</div>
             <div><strong>Score:</strong> ____ / ${totalPts}</div>
           </div>
@@ -2866,7 +2996,7 @@ Return STRICT JSON matching:
     const is1B = formType === "1B";
     const tos = GENERATED_EXAM.tos || recalcTOS();
     const subjectText = ($("pickSubject").value ? $("pickSubject").selectedOptions[0]?.textContent : "") || GENERATED_EXAM.subjectName || "—";
-    const classLabel = $("pickClass").value ? ($("pickClass").selectedOptions[0]?.textContent || "") : "";
+    const classLabel = getSelectedClassesDisplay();
     const gradeText = classLabel || GENERATED_EXAM.gradeSectionLabel || ($("pickGrade").value ? `Grade ${$("pickGrade").value}` : "—");
     const timeAllot = $("tosTimeAllotment").value.trim() || "1 Hour";
     const testTimeAllot = $("tosTestTimeAllotment").value.trim() || "1 Hour";
@@ -2908,7 +3038,7 @@ Return STRICT JSON matching:
         <table style="width:100%;border:none;border-collapse:collapse;font-size:9.5pt;margin-bottom:6px;">
           <tr>
             <td style="border:none;text-align:left;padding:2px 0;width:55%;"><strong>Subject:</strong> ${esc(subjectText)}</td>
-            <td style="border:none;text-align:left;padding:2px 0;width:45%;"><strong>Grade Level:</strong> ${esc(gradeText)}</td>
+            <td style="border:none;text-align:left;padding:2px 0;width:45%;"><strong>Grade Level / Section:</strong> ${esc(gradeText)}</td>
           </tr>
           <tr>
             <td style="border:none;text-align:left;padding:2px 0;"><strong>Time Allotment:</strong> ${esc(timeAllot)}</td>
