@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reusable Exams &amp; DepEd CID TOS Library — SCPHS Portal</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    :root {
+      --primary: #1e3c72;
+      --accent: #0f766e;
+      --purple: #6d28d9;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --success: #059669;
+      --warning: #d97706;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+
+    .topbar { background: linear-gradient(135deg, #0f172a, #1e3c72); color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; position: sticky; top: 0; z-index: 100; }
+    .topbar h1 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 10px; }
+    .topbar a { color: #93c5fd; text-decoration: none; font-size: 13px; }
+    .badge { background: rgba(255,255,255,0.15); padding: 4px 10px; border-radius: 999px; font-size: 12px; }
+
+    .container { max-width: 1360px; margin: 18px auto; padding: 0 16px 40px; }
+    .card { background: var(--card); border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px; margin-bottom: 16px; box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+
+    .filter-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+    @media (max-width: 900px) { .filter-grid { grid-template-columns: 1fr 1fr; } }
+
+    label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+    input, select { width: 100%; margin-top: 4px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; font-size: 13.5px; background: #fff; }
+
+    .btn { background: var(--primary); color: #fff; border: none; padding: 9px 14px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+    .btn:hover { opacity: 0.93; }
+    .btn.teal { background: var(--accent); }
+    .btn.purple { background: var(--purple); }
+    .btn.warning { background: var(--warning); }
+    .btn.danger { background: var(--danger); }
+    .btn.outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+    .btn.sm { padding: 6px 10px; font-size: 12px; }
+
+    .exam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+    .exam-item { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; transition: box-shadow 0.15s; }
+    .exam-item:hover { box-shadow: 0 6px 18px rgba(15,23,42,0.08); }
+    .exam-item h3 { margin: 0 0 6px; font-size: 15.5px; color: var(--primary); }
+    .pill-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #e2e8f0; color: #1e293b; }
+    .pill.form1a { background: #dbeafe; color: #1e40af; }
+    .pill.form1b { background: #f3e8ff; color: #6b21a8; }
+    .meta-txt { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .card-actions { display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+
+    /* Modal */
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 2000; align-items: center; justify-content: center; padding: 16px; }
+    .modal-box { background: #fff; border-radius: 14px; max-width: 1020px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 20px; }
+    .tab-bar { display: flex; gap: 8px; margin: 12px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+    .tab-btn { background: #f8fafc; border: 1px solid #cbd5e1; padding: 7px 14px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #0f172a; padding: 5px 6px; vertical-align: middle; }
+    th { background: #e2e8f0; font-weight: 700; text-align: center; }
+
+    /* Print 8.5 x 13 Portrait */
+    .print-only { display: none; }
+    @media print {
+      @page { size: 8.5in 13in portrait; margin: 10mm 12mm; }
+      body * { visibility: hidden; }
+      #printContainer, #printContainer * { visibility: visible; }
+      #printContainer { display: block !important; position: absolute; left: 0; top: 0; width: 100%; background: #fff; }
+      .exam-sheet-page { page-break-after: always; font-family: "Times New Roman", Times, serif; color: #000; font-size: 10.5pt; line-height: 1.35; }
+      .exam-sheet-page:last-child { page-break-after: auto; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    }
+    .deped-header { text-align: center; margin-bottom: 8px; font-size: 10.5pt; line-height: 1.3; }
+    .deped-logo { height: 54px; width: auto; margin: 0 auto 4px; display: block; }
+    .school-name { font-size: 13pt; font-weight: 800; text-transform: uppercase; }
+    .school-address { font-size: 9.5pt; text-transform: uppercase; }
+    .header-line { border: none; border-top: 2px solid #000; margin: 6px 0 10px; }
+    .exam-title { text-align: center; font-size: 13pt; font-weight: 800; text-transform: uppercase; margin: 6px 0 3px; }
+    .exam-subtitle { text-align: center; font-size: 10pt; margin-bottom: 10px; }
+    .student-info { display: flex; justify-content: space-between; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 6px 0; margin-bottom: 10px; font-size: 10pt; flex-wrap: wrap; gap: 8px; }
+    .question-item { margin-bottom: 9px; display: flex; gap: 8px; page-break-inside: avoid; }
+    .q-num { font-weight: 700; min-width: 22px; }
+    .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; margin-left: 12px; margin-top: 3px; }
+    .signatories { display: flex; justify-content: space-between; margin-top: 22px; font-size: 10pt; page-break-inside: avoid; }
+    .sig-block { text-align: center; width: 31%; }
+    .sig-line { border-top: 1px solid #000; margin-top: 24px; margin-bottom: 3px; }
+    .sig-name { font-weight: 700; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px;">
+      <a href="smart-exam-creator.html">&larr; Smart Exam Creator</a>
+      <a href="open-exam-hub.html">&larr; Open Assessment Hub</a>
+      <a href="question-bank.html">Question Bank</a>
+    </div>
+    <h1><i class="fas fa-folder-open"></i> Reusable Exams &amp; DepEd CID Form 1A/1B TOS Library</h1>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span class="badge" id="authBadge">Connecting to Firestore...</span>
+    <a href="smart-exam-creator.html" class="btn teal sm"><i class="fas fa-plus"></i> Create New AI Exam</a>
+  </div>
+</div>
+
+<div class="container">
+  <div class="card">
+    <div class="filter-grid">
+      <label>Search Exam Title / Subject / Author
+        <input type="text" id="searchInput" placeholder="e.g., Automotive PDI, Grade 11, Term 2..." />
+      </label>
+      <label>Grade Level
+        <select id="filterGrade">
+          <option value="">All Grades</option>
+          <option value="K">Kindergarten</option>
+          <option value="1">Grade 1</option><option value="2">Grade 2</option>
+          <option value="3">Grade 3</option><option value="4">Grade 4</option>
+          <option value="5">Grade 5</option><option value="6">Grade 6</option>
+          <option value="7">Grade 7</option><option value="8">Grade 8</option>
+          <option value="9">Grade 9</option><option value="10">Grade 10</option>
+          <option value="11">Grade 11</option><option value="12">Grade 12</option>
+        </select>
+      </label>
+      <label>CID Form Type
+        <select id="filterForm">
+          <option value="">All Forms (1A &amp; 1B)</option>
+          <option value="1A">CID Form 1A (G1-8, 11-12)</option>
+          <option value="1B">CID Form 1B (G9 &amp; 10)</option>
+        </select>
+      </label>
+      <label>Term
+        <select id="filterTerm">
+          <option value="">All Terms</option>
+          <option value="1">Term 1</option>
+          <option value="2">Term 2</option>
+          <option value="3">Term 3</option>
+        </select>
+      </label>
+      <button type="button" class="btn" id="btnRefresh"><i class="fas fa-sync"></i> Refresh</button>
+    </div>
+  </div>
+
+  <div id="libraryStatus" style="font-size:13px;color:var(--muted);margin-bottom:10px;">Loading saved exams from Firestore...</div>
+  <div id="examGrid" class="exam-grid"></div>
+</div>
+
+<!-- Preview & Print Modal -->
+<div id="previewModal" class="modal-backdrop">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <h2 id="modalTitle" style="margin:0;color:var(--primary);font-size:18px;">Exam Preview</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn warning sm" id="btnModalPrintTos"><i class="fas fa-table"></i> Print Official TOS</button>
+        <button type="button" class="btn sm" id="btnModalPrintPaper"><i class="fas fa-print"></i> Print Test Paper + Key</button>
+        <a id="btnModalOpenCreator" href="#" class="btn purple sm"><i class="fas fa-edit"></i> Reuse / Edit in Creator</a>
+        <button type="button" class="btn outline sm" id="btnCloseModal">Close</button>
+      </div>
+    </div>
+
+    <div class="tab-bar">
+      <button type="button" class="tab-btn active" data-tab="tabTos">Official DepEd CID TOS</button>
+      <button type="button" class="tab-btn" data-tab="tabQuestions">Questions &amp; Answer Key</button>
+    </div>
+
+    <div id="tabTos"></div>
+    <div id="tabQuestions" style="display:none;"></div>
+  </div>
+</div>
+
+<div id="printContainer" class="print-only"></div>
+
+<script type="module">
+  import { auth, db } from "../assets/js/firebase-config.js";
+  import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import {
+    collection, doc, getDocs, deleteDoc, query, orderBy
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  let currentUser = null;
+  let ALL_EXAMS = [];
+  let ACTIVE_ITEM = null;
+  let ACTIVE_QUESTIONS = [];
+
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user || null;
+    $("authBadge").textContent = user ? `Signed in: ${user.email}` : "Viewing Shared Library (Sign in to delete)";
+    await loadLibrary();
+  });
+
+  async function loadLibrary() {
+    $("libraryStatus").textContent = "Loading saved reusable exams from Firestore...";
+    try {
+      const q = query(collection(db, "reusable_exams"), orderBy("updatedAt", "desc"));
+      const snap = await getDocs(q);
+      ALL_EXAMS = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } catch (_) {
+      const snap = await getDocs(collection(db, "reusable_exams"));
+      ALL_EXAMS = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    }
+    renderGrid();
+  }
+
+  function renderGrid() {
+    const kw = $("searchInput").value.trim().toLowerCase();
+    const g = $("filterGrade").value;
+    const f = $("filterForm").value;
+    const t = $("filterTerm").value;
+
+    const filtered = ALL_EXAMS.filter((ex) => {
+      if (g && String(ex.gradeLevel) !== g) return false;
+      if (f && String(ex.cidFormType) !== f) return false;
+      if (t && String(ex.term) !== t) return false;
+      if (kw) {
+        const hay = `${ex.title || ""} ${ex.subject || ""} ${ex.preparedBy || ""} ${ex.createdByEmail || ""}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+
+    $("libraryStatus").textContent = `Showing ${filtered.length} of ${ALL_EXAMS.length} saved exam(s) in Firestore.`;
+
+    if (!filtered.length) {
+      $("examGrid").innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted);">No saved exams match your filter. Generate an exam in <strong>Smart Exam Creator</strong> and click <strong>Save to Hub</strong>.</div>`;
+      return;
+    }
+
+    $("examGrid").innerHTML = filtered.map((ex) => {
+      const formBadge = ex.cidFormType === "1B"
+        ? `<span class="pill form1b">CID Form 1B</span>`
+        : `<span class="pill form1a">CID Form 1A</span>`;
+      const canDelete = currentUser && (currentUser.uid === ex.createdBy || currentUser.email === ex.createdByEmail);
+      return `
+        <div class="exam-item">
+          <div>
+            <div class="pill-row">
+              ${formBadge}
+              <span class="pill">Grade ${esc(ex.gradeLevel || "—")}</span>
+              <span class="pill">Term ${esc(ex.term || "1")} • Wk ${esc(ex.week || "1")}</span>
+              <span class="pill">${ex.questionsCount || 0} Items</span>
+            </div>
+            <h3>${esc(ex.title || "Untitled Exam")}</h3>
+            <div class="meta-txt">
+              <div><strong>Subject:</strong> ${esc(ex.subject || "—")}</div>
+              <div><strong>Prepared by:</strong> ${esc(ex.preparedBy || ex.createdByEmail || "Teacher")}</div>
+              <div><strong>Time Allotment:</strong> ${esc(ex.timeAllotment || "1 Hour")} (Test: ${esc(ex.testTimeAllotment || "1 Hour")})</div>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button type="button" class="btn sm" data-view="${esc(ex.id)}"><i class="fas fa-eye"></i> View TOS &amp; Items</button>
+            <button type="button" class="btn warning sm" data-print-tos="${esc(ex.id)}"><i class="fas fa-table"></i> Print TOS</button>
+            <a href="smart-exam-creator.html?source=reusable&examId=${encodeURIComponent(ex.id)}" class="btn purple sm"><i class="fas fa-edit"></i> Reuse / Edit</a>
+            ${canDelete ? `<button type="button" class="btn danger sm" data-del="${esc(ex.id)}"><i class="fas fa-trash"></i></button>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  ["searchInput", "filterGrade", "filterForm", "filterTerm"].forEach((id) => {
+    $(id).addEventListener("input", renderGrid);
+    $(id).addEventListener("change", renderGrid);
+  });
+  $("btnRefresh").addEventListener("click", loadLibrary);
+
+  async function fetchExamQuestions(examId) {
+    const qSnap = await getDocs(collection(db, "reusable_exams", examId, "questions"));
+    return qSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.order || 0) - (b.order || 0));
+  }
+
+  function buildTosHtml(ex, forPrint = false) {
+    const is1B = ex.cidFormType === "1B";
+    const tos = ex.tosSummary || { lotsPct: is1B ? 50 : 60, hotsPct: is1B ? 30 : 40, soloPct: is1B ? 20 : 0 };
+    const rows = Array.isArray(ex.tosMatrix) ? ex.tosMatrix : [];
+    const sumDays = rows.reduce((s, r) => s + (Number(r.daysTaught) || 0), 0);
+    const sumItems = rows.reduce((s, r) => s + (Number(r.totalItems) || 0), 0);
+    const sumLots = rows.reduce((s, r) => s + (Number(r.lotsCount) || 0), 0);
+    const sumHots = rows.reduce((s, r) => s + (Number(r.hotsCount) || 0), 0);
+    const sumSolo = rows.reduce((s, r) => s + (Number(r.soloCount) || 0), 0);
+
+    const headerBlock = forPrint ? `
+      <div class="deped-header">
+        <img src="../assets/images/deped-logo.png" alt="DepEd Logo" class="deped-logo" onerror="this.style.display='none'" />
+        <div>Republic of the Philippines</div>
+        <div><strong>Department of Education</strong></div>
+        <div>Region II - Cagayan Valley</div>
+        <div>Schools Division of Nueva Vizcaya</div>
+        <div class="school-name">STA CRUZ PINGKIAN HIGH SCHOOL</div>
+        <div class="school-address">Pingkian Kayapa, Nueva Vizcaya</div>
+      </div>
+      <hr class="header-line" />
+    ` : "";
+
+    return `
+      ${headerBlock}
+      <div style="font-weight:800;font-size:11pt;">CID Assessment Form ${esc(ex.cidFormType || "1A")}</div>
+      <div style="text-align:center;font-weight:800;font-size:12.5pt;margin:4px 0 8px;">
+        TABLE OF SPECIFICATIONS (${is1B ? "FOR GRADES 9 & 10" : "FOR GRADES 1 TO 8, 11-12"})
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:10pt;margin-bottom:8px;">
+        <div><strong>Subject:</strong> ${esc(ex.subject || "—")}</div>
+        <div><strong>Grade Level:</strong> Grade ${esc(ex.gradeLevel || "—")}</div>
+        <div><strong>Time Allotment:</strong> ${esc(ex.timeAllotment || "1 Hour")}</div>
+        <div><strong>Time Allotment for the Test:</strong> ${esc(ex.testTimeAllotment || "1 Hour")}</div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th rowspan="2">Area/Major Topic</th>
+            <th rowspan="2">Instructional Objectives/Learning Competencies<br/>(With Code for MELCs)</th>
+            <th rowspan="2">No. of days taught</th>
+            <th rowspan="2">Percentage Distribution</th>
+            <th rowspan="2">Number of Items</th>
+            <th colspan="2">LOTS (${tos.lotsPct}%)</th>
+            <th colspan="2">HOTS (${tos.hotsPct}%)</th>
+            ${is1B ? `<th colspan="2">SOLO Super Items (${tos.soloPct}%)</th>` : ""}
+          </tr>
+          <tr>
+            <th>No of Items</th><th>Item Placement</th>
+            <th>No of Items</th><th>Item Placement</th>
+            ${is1B ? `<th>No of Items</th><th>Item Placement</th>` : ""}
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map((r) => `
+            <tr>
+              <td><strong>${esc(r.areaTopic || "")}</strong></td>
+              <td style="white-space:pre-line;">${esc(r.competency || "")}</td>
+              <td style="text-align:center;">${r.daysTaught || 0}</td>
+              <td style="text-align:center;">${Number(r.percentage || 0).toFixed(2)}%</td>
+              <td style="text-align:center;"><strong>${r.totalItems || 0}</strong></td>
+              <td style="text-align:center;">${r.lotsCount || 0}</td>
+              <td style="text-align:center;">${esc(r.lotsPlacement || "-")}</td>
+              <td style="text-align:center;">${r.hotsCount || 0}</td>
+              <td style="text-align:center;">${esc(r.hotsPlacement || "-")}</td>
+              ${is1B ? `<td style="text-align:center;">${r.soloCount || 0}</td><td style="text-align:center;">${esc(r.soloPlacement || "-")}</td>` : ""}
+            </tr>
+          `).join("")}
+          <tr style="font-weight:700;background:#f8fafc;">
+            <td colspan="2">Total :</td>
+            <td style="text-align:center;">${sumDays}</td>
+            <td style="text-align:center;">100.00%</td>
+            <td style="text-align:center;">${sumItems}</td>
+            <td style="text-align:center;">${sumLots}</td>
+            <td style="text-align:center;">${sumLots > 0 ? `1-${sumLots}` : "-"}</td>
+            <td style="text-align:center;">${sumHots}</td>
+            <td style="text-align:center;">${sumHots > 0 ? `${sumLots + 1}-${sumLots + sumHots}` : "-"}</td>
+            ${is1B ? `<td style="text-align:center;">${sumSolo}</td><td style="text-align:center;">${sumSolo > 0 ? `${sumLots + sumHots + 1}-${sumLots + sumHots + sumSolo}` : "-"}</td>` : ""}
+          </tr>
+        </tbody>
+      </table>
+      <div class="signatories">
+        <div class="sig-block"><div>Prepared by :</div><div class="sig-line"></div><div class="sig-name">${esc(ex.preparedBy || "Subject Teacher")}</div><div>Subject Teacher</div></div>
+        <div class="sig-block"><div>Reviewed by :</div><div class="sig-line"></div><div class="sig-name">${esc(ex.reviewedBy || "_____________________")}</div><div>${is1B ? "Dept. Head/MT" : "Dept. Head/HT-II"}</div></div>
+        <div class="sig-block"><div>Approved by:</div><div class="sig-line"></div><div class="sig-name">${esc(ex.approvedBy || "_____________________")}</div><div>School Head</div></div>
+      </div>
+    `;
+  }
+
+  function buildFullPrintHtml(ex, questions) {
+    const letters = ["A", "B", "C", "D", "E"];
+    const qHtml = questions.map((q, i) => {
+      const opts = q.type === "multiple_choice"
+        ? `<div class="options-grid">${(q.options || []).map((o, oi) => `<div><strong>${letters[oi]}.</strong> ${esc(o)}</div>`).join("")}</div>`
+        : "";
+      return `<div class="question-item"><div class="q-num">${i + 1}.</div><div style="flex:1;"><div>${esc(q.question)}</div>${opts}</div></div>`;
+    }).join("");
+
+    const keyHtml = questions.map((q, i) =>
+      `<div style="margin-bottom:4px;"><strong>${i + 1}. ${esc(q.correct_answer)}</strong> ${q.solution ? `— <em>${esc(q.solution)}</em>` : ""}</div>`
+    ).join("");
+
+    return `
+      <div class="exam-sheet-page">
+        <div class="deped-header">
+          <img src="../assets/images/deped-logo.png" alt="DepEd Logo" class="deped-logo" onerror="this.style.display='none'" />
+          <div>Republic of the Philippines</div>
+          <div><strong>Department of Education</strong></div>
+          <div>Region II - Cagayan Valley</div>
+          <div>Schools Division of Nueva Vizcaya</div>
+          <div class="school-name">STA CRUZ PINGKIAN HIGH SCHOOL</div>
+          <div class="school-address">Pingkian Kayapa, Nueva Vizcaya</div>
+        </div>
+        <hr class="header-line" />
+        <div class="exam-title">${esc(ex.title)}</div>
+        <div class="exam-subtitle">${esc(ex.subject)} | Grade ${esc(ex.gradeLevel)} | Term ${esc(ex.term)} Week ${esc(ex.week)}</div>
+        <div class="student-info">
+          <div><strong>Name:</strong> ____________________________</div>
+          <div><strong>Section:</strong> __________________</div>
+          <div><strong>Date:</strong> ____________</div>
+        </div>
+        ${qHtml}
+      </div>
+      <div class="exam-sheet-page">
+        <h3 style="margin-top:0;">TEACHER ANSWER &amp; SOLUTION KEY — ${esc(ex.title)}</h3>
+        ${keyHtml}
+      </div>
+      <div class="exam-sheet-page">${buildTosHtml(ex, true)}</div>
+    `;
+  }
+
+  $("examGrid").addEventListener("click", async (e) => {
+    const viewBtn = e.target.closest("[data-view]");
+    const printTosBtn = e.target.closest("[data-print-tos]");
+    const delBtn = e.target.closest("[data-del]");
+
+    if (viewBtn) {
+      const ex = ALL_EXAMS.find((x) => x.id === viewBtn.dataset.view);
+      if (!ex) return;
+      ACTIVE_ITEM = ex;
+      $("modalTitle").textContent = ex.title || "Exam Preview";
+      $("btnModalOpenCreator").href = `smart-exam-creator.html?source=reusable&examId=${encodeURIComponent(ex.id)}`;
+      $("tabTos").innerHTML = buildTosHtml(ex, false);
+      $("tabQuestions").innerHTML = `<p style="color:var(--muted);">Loading questions...</p>`;
+      $("previewModal").style.display = "flex";
+
+      ACTIVE_QUESTIONS = await fetchExamQuestions(ex.id);
+      const letters = ["A", "B", "C", "D", "E"];
+      $("tabQuestions").innerHTML = ACTIVE_QUESTIONS.map((q, i) => `
+        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:8px;">
+          <div style="font-weight:700;">${i + 1}. ${esc(q.question)} <span style="font-size:11px;color:#475569;">(${esc(q.cognitiveGroup || "")} • ${esc(q.bloomLevel || "")})</span></div>
+          ${q.type === "multiple_choice" ? `<div style="margin:6px 0 6px 14px;">${(q.options || []).map((o, oi) => `<div><strong>${letters[oi]}.</strong> ${esc(o)}</div>`).join("")}</div>` : ""}
+          <div style="color:#15803d;font-size:12.5px;margin-top:4px;"><strong>Answer:</strong> ${esc(q.correct_answer)}</div>
+          ${q.solution ? `<div style="font-size:12px;color:#334155;"><strong>Solution:</strong> ${esc(q.solution)}</div>` : ""}
+        </div>
+      `).join("");
+    }
+
+    if (printTosBtn) {
+      const ex = ALL_EXAMS.find((x) => x.id === printTosBtn.dataset.printTos);
+      if (!ex) return;
+      $("printContainer").innerHTML = `<div class="exam-sheet-page">${buildTosHtml(ex, true)}</div>`;
+      window.print();
+    }
+
+    if (delBtn) {
+      if (!confirm("Delete this saved exam from the Firestore library?")) return;
+      await deleteDoc(doc(db, "reusable_exams", delBtn.dataset.del));
+      await loadLibrary();
+    }
+  });
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      $("tabTos").style.display = btn.dataset.tab === "tabTos" ? "block" : "none";
+      $("tabQuestions").style.display = btn.dataset.tab === "tabQuestions" ? "block" : "none";
+    });
+  });
+
+  $("btnCloseModal").addEventListener("click", () => { $("previewModal").style.display = "none"; });
+
+  $("btnModalPrintTos").addEventListener("click", () => {
+    if (!ACTIVE_ITEM) return;
+    $("printContainer").innerHTML = `<div class="exam-sheet-page">${buildTosHtml(ACTIVE_ITEM, true)}</div>`;
+    window.print();
+  });
+
+  $("btnModalPrintPaper").addEventListener("click", async () => {
+    if (!ACTIVE_ITEM) return;
+    const qs = ACTIVE_QUESTIONS.length ? ACTIVE_QUESTIONS : await fetchExamQuestions(ACTIVE_ITEM.id);
+    $("printContainer").innerHTML = buildFullPrintHtml(ACTIVE_ITEM, qs);
+    window.print();
+  });
+</script>
+</body>
+</html>

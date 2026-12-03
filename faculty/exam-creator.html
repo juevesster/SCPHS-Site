@@ -169,6 +169,7 @@
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px;">
       <a href="open-exam-hub.html">&larr; Open Assessment Hub</a>
       <a href="question-bank.html" class="btn outline sm" style="background:#fff;"><i class="fas fa-database"></i> Question Bank</a>
+      <a href="reusable-exams.html" class="btn outline sm" style="background:#fff;"><i class="fas fa-folder-open"></i> Reusable Exams &amp; TOS Library</a>
       <a href="assessment-tools.html">&larr; Assessment Tools</a>
     </div>
     <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 8px;">
@@ -813,54 +814,195 @@
     }
   }
 
+  if (ACTIVE_SOURCE === "reusable" && ACTIVE_EXAM_ID) {
+   try {
+     const snap = await getDoc(doc(db, "reusable_exams", ACTIVE_EXAM_ID));
+     if (snap.exists()) {
+       const data = snap.data();
+       $("examTitle").value = data.title || "";
+       if (data.gradeLevel) $("pickGrade").value = String(data.gradeLevel);
+       if (data.term) $("pickTerm").value = String(data.term);
+       if (data.week) $("pickWeek").value = String(data.week);
+       if (data.cidFormType) {
+         $("cidFormType").value = data.cidFormType;
+         applyCidFormPreset(data.cidFormType, false);
+       }
+       if (data.timeAllotment) $("tosTimeAllotment").value = data.timeAllotment;
+       if (data.testTimeAllotment) $("tosTestTimeAllotment").value = data.testTimeAllotment;
+       if (data.reviewedBy) $("tosReviewedBy").value = data.reviewedBy;
+       if (data.approvedBy) $("tosApprovedBy").value = data.approvedBy;
+
+       const qSnap = await getDocs(collection(db, "reusable_exams", ACTIVE_EXAM_ID, "questions"));
+       const questions = qSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+         .sort((a, b) => (a.order || 0) - (b.order || 0))
+         .map((q, i) => normalizeQuestion(q, i));
+
+       GENERATED_EXAM = {
+         id: ACTIVE_EXAM_ID,
+         title: data.title,
+         gradeLevel: data.gradeLevel || "",
+         gradeSectionLabel: data.gradeLevel ? `Grade ${data.gradeLevel}` : "",
+         subjectCode: data.subjectCode || data.subject || "",
+         subjectName: data.subject || "Subject",
+         term: String(data.term || "1"),
+         week: String(data.week || "1"),
+         cidFormType: data.cidFormType || "1A",
+         timeAllotment: data.timeAllotment || "1 Hour",
+         testTimeAllotment: data.testTimeAllotment || "1 Hour",
+         tos: data.tosSummary || recalcTOS(),
+         tosMatrix: data.tosMatrix || [],
+         questions,
+         preparedBy: data.preparedBy || data.createdByEmail || "",
+         reviewedBy: data.reviewedBy || "",
+         approvedBy: data.approvedBy || ""
+       };
+       $("scoreTotal").value = questions.reduce((s, q) => s + (Number(q.points) || 1), 0);
+       renderGeneratedPreview();
+       renderTosMatrix();
+     }
+   } catch (err) {
+     console.warn("Reusable exam load note:", err);
+   }
+   return;
+ }
+
   async function persistExamChanges(silent = false) {
     if (!GENERATED_EXAM) return;
+
     const title = $("examTitle").value.trim() || GENERATED_EXAM.title || "Untitled Assessment";
     const subjectName = ($("pickSubject").value ? $("pickSubject").selectedOptions[0]?.textContent : "") || GENERATED_EXAM.subjectName || "General Subject";
-    const term = $("pickTerm").value || GENERATED_EXAM.term || "1";
+    const subjectCode = $("pickSubject").value || GENERATED_EXAM.subjectCode || subjectName;
+    const gradeLevel = $("pickGrade").value || GENERATED_EXAM.gradeLevel || "";
+    const term = String($("pickTerm").value || GENERATED_EXAM.term || "1");
+    const week = String($("pickWeek").value || GENERATED_EXAM.week || "1");
+    const cidFormType = $("cidFormType").value || GENERATED_EXAM.cidFormType || "1A";
+    const timeAllotment = $("tosTimeAllotment").value.trim() || GENERATED_EXAM.timeAllotment || "1 Hour";
+    const testTimeAllotment = $("tosTestTimeAllotment").value.trim() || GENERATED_EXAM.testTimeAllotment || "1 Hour";
+    const reviewedBy = $("tosReviewedBy").value.trim();
+    const approvedBy = $("tosApprovedBy").value.trim();
     const questions = (GENERATED_EXAM.questions || []).map((q, i) => normalizeQuestion(q, i));
-    GENERATED_EXAM.title = title;
-    GENERATED_EXAM.questions = questions;
-    GENERATED_EXAM.cidFormType = $("cidFormType").value;
-    GENERATED_EXAM.timeAllotment = $("tosTimeAllotment").value.trim() || "1 Hour";
-    GENERATED_EXAM.testTimeAllotment = $("tosTestTimeAllotment").value.trim() || "1 Hour";
-    GENERATED_EXAM.reviewedBy = $("tosReviewedBy").value.trim();
-    GENERATED_EXAM.approvedBy = $("tosApprovedBy").value.trim();
 
-    if (currentUser && ACTIVE_SOURCE === "cloud" && ACTIVE_EXAM_ID) {
-      await setDoc(doc(db, "exams", ACTIVE_EXAM_ID), {
+    GENERATED_EXAM = {
+      ...GENERATED_EXAM,
+      title,
+      gradeLevel,
+      subjectCode,
+      subjectName,
+      term,
+      week,
+      cidFormType,
+      timeAllotment,
+      testTimeAllotment,
+      reviewedBy,
+      approvedBy,
+      questions
+    };
+
+    if (currentUser) {
+      const collectionName = "reusable_exams";
+      const isExistingReusable = ACTIVE_SOURCE === "reusable" && ACTIVE_EXAM_ID && !ACTIVE_EXAM_ID.startsWith("local_");
+      const examRef = isExistingReusable
+        ? doc(db, collectionName, ACTIVE_EXAM_ID)
+        : doc(collection(db, collectionName));
+
+      const examPayload = {
         title,
         subject: subjectName,
-        term: Number(term),
-        cidFormType: GENERATED_EXAM.cidFormType,
-        timeAllotment: GENERATED_EXAM.timeAllotment,
-        testTimeAllotment: GENERATED_EXAM.testTimeAllotment,
-        reviewedBy: GENERATED_EXAM.reviewedBy,
-        approvedBy: GENERATED_EXAM.approvedBy,
+        subjectCode,
+        gradeLevel,
+        term: Number(term) || 1,
+        week: Number(week) || 1,
+        cidFormType,
+        timeAllotment,
+        testTimeAllotment,
+        tosSummary: GENERATED_EXAM.tos || recalcTOS(),
         tosMatrix: GENERATED_EXAM.tosMatrix || [],
         questionsCount: questions.length,
+        reusable: true,
+        sharedWithTeachers: true,
+        preparedBy: GENERATED_EXAM.preparedBy || currentUser.displayName || currentUser.email || "Subject Teacher",
+        reviewedBy,
+        approvedBy,
+        updatedBy: currentUser.email || "",
+        updatedByUid: currentUser.uid || "",
         updatedAt: serverTimestamp()
-      }, { merge: true });
+      };
 
-      for (const q of questions) {
-        if (q.id) {
-          await setDoc(doc(db, "exams", ACTIVE_EXAM_ID, "questions", q.id), {
-            order: q.order,
-            type: q.type,
-            question: q.question,
-            options: q.options || [],
-            correct_answer: q.correct_answer || "",
-            matching_pairs: q.matching_pairs || [],
-            points: Number(q.points) || 1,
-            solution: q.solution || "",
-            svgGraph: q.svgGraph || "",
-            imageDataUrl: q.imageDataUrl || ""
-          }, { merge: true });
-        }
+      if (!isExistingReusable) {
+        examPayload.createdBy = currentUser.uid || "";
+        examPayload.createdByEmail = currentUser.email || "";
+        examPayload.createdAt = serverTimestamp();
       }
-      if (!silent) alert("Saved exam & question updates to Cloud Assessment Hub!");
+
+      await setDoc(examRef, examPayload, { merge: true });
+
+      for (let i = 0; i < questions.length; i++) {
+        const q = questions[i];
+        const qDocId = `q_${String(i + 1).padStart(3, "0")}`;
+        q.id = qDocId;
+        await setDoc(doc(db, collectionName, examRef.id, "questions", qDocId), {
+          order: i + 1,
+          type: q.type || "multiple_choice",
+          bloomLevel: q.bloomLevel || "",
+          cognitiveGroup: q.cognitiveGroup || "LOTS",
+          competencyCode: q.competencyCode || "",
+          points: Number(q.points) || 1,
+          question: q.question || "",
+          options: q.options || [],
+          correct_answer: q.correct_answer || "",
+          matching_pairs: q.matching_pairs || [],
+          solution: q.solution || "",
+          svgGraph: q.svgGraph || "",
+          imageDataUrl: q.imageDataUrl || ""
+        }, { merge: true });
+      }
+
+      ACTIVE_EXAM_ID = examRef.id;
+      ACTIVE_SOURCE = "reusable";
+      GENERATED_EXAM.id = examRef.id;
+
+      if (!silent) {
+        alert(`Saved "${title}" (${questions.length} items + CID Form ${cidFormType} TOS) to Firestore Reusable Exams Library!`);
+      }
       return;
     }
+
+    // Guest/Offline fallback
+    const list = readLocalExams();
+    const id = ACTIVE_EXAM_ID && ACTIVE_EXAM_ID.startsWith("local_") ? ACTIVE_EXAM_ID : ("local_" + Date.now());
+    const idx = list.findIndex((e) => e.id === id);
+    const entry = {
+      id,
+      title,
+      subject: subjectName,
+      subjectCode,
+      gradeLevel,
+      classId: $("pickClass").value || "OPEN-CLASS",
+      type: "ww",
+      term,
+      week,
+      duration: Number($("onlineDuration").value) || 60,
+      status: idx >= 0 ? list[idx].status : "draft",
+      cidFormType,
+      timeAllotment,
+      testTimeAllotment,
+      tos: GENERATED_EXAM.tos || recalcTOS(),
+      tosMatrix: GENERATED_EXAM.tosMatrix || [],
+      questions,
+      questionsCount: questions.length,
+      preparedBy: "Guest Teacher",
+      reviewedBy,
+      approvedBy,
+      updatedAt: new Date().toISOString()
+    };
+    if (idx >= 0) list[idx] = entry;
+    else list.unshift(entry);
+    writeLocalExams(list);
+    ACTIVE_EXAM_ID = id;
+    ACTIVE_SOURCE = "local";
+    GENERATED_EXAM.id = id;
+    if (!silent) alert("Saved to Local Browser Storage (Sign in to save directly to Firestore for all teachers)!");
+  }
 
     const list = readLocalExams();
     const id = ACTIVE_EXAM_ID && ACTIVE_EXAM_ID.startsWith("local_") ? ACTIVE_EXAM_ID : ("local_" + Date.now());
