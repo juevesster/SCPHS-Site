@@ -1,18 +1,23 @@
 // ============================================================
 // bulk-tools.js
-// Three bulk operations for SCPHS admin:
-//   1. Word (.docx) → Excel (.xlsx) converter (many files → 1 workbook)
-//   2. Multi-class Excel import (1 workbook, many sheets → many classes)
-//   3. Bulk Copy Terms (Term 1 → Term 2 & 3 for many classes at once)
+// Full refactor of SCPHS Bulk Tools:
+//   1. Word (.docx) → Excel (.xlsx) converter
+//   2. Multi-class Excel import
+//   3. Bulk Copy Terms
+//   4. Term 3 Builder & DepEd DO 005, s. 2024 Auto-Assign
 // ============================================================
 
 (function () {
   "use strict";
 
   const $ = id => document.getElementById(id);
-  const esc = s => String(s == null ? "" : s)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const esc = s =>
+    String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
 
   // ============================================================
   // LIBRARY LOADERS
@@ -21,10 +26,12 @@
     if (window.XLSX) return;
     await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
   }
+
   async function ensureMammoth() {
     if (window.mammoth) return;
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js");
   }
+
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const s = document.createElement("script");
@@ -39,7 +46,7 @@
   // MAIN ENTRY
   // ============================================================
   function init() {
-    const main = document.getElementById("bkMain");
+    const main = $("bkMain");
     if (!main) return;
 
     main.innerHTML = `
@@ -52,6 +59,9 @@
         </button>
         <button class="bk-tab" data-tab="bulk-copy">
           <span class="ico">📋</span> Bulk Copy Terms
+        </button>
+        <button class="bk-tab" data-tab="term3-builder">
+          <span class="ico">✨</span> Term 3 Builder
         </button>
       </div>
 
@@ -70,12 +80,13 @@
   }
 
   function renderTab(tab) {
-    const host = document.getElementById("tabContent");
+    const host = $("tabContent");
     if (!host) return;
 
     if (tab === "word-to-excel") renderWordToExcel(host);
     else if (tab === "bulk-import") renderBulkImport(host);
     else if (tab === "bulk-copy") renderBulkCopy(host);
+    else if (tab === "term3-builder") renderTerm3Builder(host);
   }
 
   // ============================================================
@@ -86,18 +97,16 @@
       <div class="bk-card">
         <h2>📄 Word → Excel Converter</h2>
         <p class="sub">
-          Drop all your Word (.docx) class program files here. The system will read each one and
-          bundle them into a single Excel workbook — one sheet per class. Then you can use
-          <strong>Multi-Class Import</strong> to load everything at once.
+          Drop Word (.docx) class program files to bundle them into a single Excel workbook
+          with one sheet per class for <strong>Multi-Class Import</strong>.
         </p>
 
         <div class="bk-info">
           <strong>💡 How it works:</strong>
           <ol>
-            <li>Drop multiple <code>.docx</code> files below</li>
-            <li>System extracts the schedule table from each file</li>
-            <li>Combines them into one <code>.xlsx</code> — one sheet per class</li>
-            <li>Download the combined file</li>
+            <li>Drop one or more <code>.docx</code> files below</li>
+            <li>System extracts the primary schedule table from each document</li>
+            <li>Combines valid sheets into one downloadable <code>.xlsx</code> workbook</li>
           </ol>
         </div>
 
@@ -137,7 +146,7 @@
       listHost.style.display = "block";
       listHost.innerHTML = `
         <div class="bk-file-list">
-          ${files.map((f, i) => `
+          ${files.map(f => `
             <div class="bk-file-item">
               <span class="bk-file-name">📄 ${esc(f.name)}</span>
               <span style="color:#6b7280;font-size:11px;">${(f.size / 1024).toFixed(1)} KB</span>
@@ -179,7 +188,6 @@
       if (!files.length) return;
       convertBtn.disabled = true;
       convertBtn.textContent = "Converting…";
-
       status.innerHTML = `<div class="bk-info">📄 Reading ${files.length} Word file${files.length > 1 ? "s" : ""}…</div>`;
 
       try {
@@ -187,46 +195,39 @@
         await ensureMammoth();
 
         const wb = window.XLSX.utils.book_new();
-        let successful = 0, failed = 0;
+        let successful = 0;
+        let failed = 0;
 
         for (const file of files) {
           try {
-            const sheetName = guessClassFromFilename(file.name);
             const rows = await extractWordTable(file);
-            if (!rows || !rows.length) throw new Error("No table found");
-
+            if (!rows?.length) throw new Error("No table found");
             const sheet = window.XLSX.utils.aoa_to_sheet(rows);
-            // Ensure sheet name is unique and valid (Excel limit 31 chars)
-            const safeName = makeUniqueSheetName(wb.SheetNames, sheetName);
+            const safeName = makeUniqueSheetName(wb.SheetNames, guessClassFromFilename(file.name));
             window.XLSX.utils.book_append_sheet(wb, sheet, safeName);
             successful++;
-          } catch (e) {
-            console.error("Failed to convert:", file.name, e);
+          } catch (err) {
+            console.error("Failed to convert:", file.name, err);
             failed++;
           }
         }
 
-        if (!successful) {
-          throw new Error("No files could be converted");
-        }
+        if (!successful) throw new Error("No files could be converted");
 
-        // Download
-        const filename = `SCPHS-Programs-${new Date().toISOString().slice(0,10)}.xlsx`;
+        const filename = `SCPHS-Programs-${new Date().toISOString().slice(0, 10)}.xlsx`;
         window.XLSX.writeFile(wb, filename);
 
         status.innerHTML = `
           <div class="bk-success">
             ✅ Converted <strong>${successful}</strong> file${successful > 1 ? "s" : ""}!
-            ${failed ? `<br>⚠️ ${failed} file${failed > 1 ? "s" : ""} failed (check file format)` : ""}
+            ${failed ? `<br>⚠️ ${failed} file${failed > 1 ? "s" : ""} skipped` : ""}
             <br><br>
-            📥 Downloaded: <strong>${filename}</strong>
-            <br><br>
-            Next step: go to <strong>📤 Multi-Class Import</strong> tab and upload this file.
+            📥 Downloaded: <strong>${esc(filename)}</strong>
           </div>
         `;
-      } catch (e) {
-        console.error(e);
-        status.innerHTML = `<div class="bk-error">⚠️ ${esc(e.message || "Conversion failed")}</div>`;
+      } catch (err) {
+        console.error(err);
+        status.innerHTML = `<div class="bk-error">⚠️ ${esc(err.message || "Conversion failed")}</div>`;
       } finally {
         convertBtn.disabled = false;
         convertBtn.textContent = "🔄 Convert to Excel";
@@ -236,17 +237,18 @@
 
   async function extractWordTable(file) {
     const buf = await file.arrayBuffer();
-    const result = await window.mammoth.convertToHtml({ arrayBuffer: buf });
-    const html = result.value || "";
-
+    const { value: html = "" } = await window.mammoth.convertToHtml({ arrayBuffer: buf });
     const tables = html.match(/<table[\s\S]*?<\/table>/gi) || [];
     if (!tables.length) return null;
 
-    // Pick biggest table
-    let biggest = "", maxCells = 0;
+    let biggest = "";
+    let maxCells = 0;
     for (const t of tables) {
       const cellCount = (t.match(/<td|<th/gi) || []).length;
-      if (cellCount > maxCells) { maxCells = cellCount; biggest = t; }
+      if (cellCount > maxCells) {
+        maxCells = cellCount;
+        biggest = t;
+      }
     }
 
     const rows = [];
@@ -255,7 +257,7 @@
       const cells = [];
       const cellMatches = tr.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) || [];
       for (const cell of cellMatches) {
-        let content = cell
+        const content = cell
           .replace(/<\/t[dh]>/i, "")
           .replace(/<t[dh][^>]*>/i, "")
           .replace(/<br\s*\/?>/gi, "\n")
@@ -275,21 +277,19 @@
   }
 
   function guessClassFromFilename(name) {
-    // Strip extension
     let base = name.replace(/\.docx?$/i, "").trim();
-    // Strip common prefixes/suffixes
     base = base.replace(/^(SCPHS[-_ ]?)/i, "");
     base = base.replace(/[-_ ](class[-_ ]?program|program|bow|sy\d{4}[-_ ]?\d{4})$/i, "").trim();
-    return base.slice(0, 31) || "Sheet";
+    return (base || "Sheet").slice(0, 31);
   }
 
   function makeUniqueSheetName(existing, wanted) {
     if (!existing.includes(wanted)) return wanted;
     let i = 2;
-    let candidate = `${wanted} (${i})`;
+    let candidate = `${wanted.slice(0, 26)} (${i})`;
     while (existing.includes(candidate)) {
       i++;
-      candidate = `${wanted} (${i})`;
+      candidate = `${wanted.slice(0, 26)} (${i})`;
     }
     return candidate;
   }
@@ -304,21 +304,12 @@
       <div class="bk-card">
         <h2>📤 Multi-Class Import</h2>
         <p class="sub">
-          Upload one Excel file with <strong>multiple sheets</strong>. Each sheet should be one class's program.
-          The system matches sheet names to class labels and imports everything at once.
+          Upload a multi-sheet <code>.xlsx</code> workbook to import schedules into multiple classes at once.
+          Subject codes and teacher profiles are resolved automatically against Firestore catalogs.
         </p>
 
-        <div class="bk-info">
-          <strong>💡 Sheet name → Class name matching:</strong>
-          <ul>
-            <li>Sheet <code>Grade 7 Diamond</code> → class "Grade 7 Diamond" ✅</li>
-            <li>Sheet <code>G7-Diamond</code> → normalizes and matches "Grade 7 Diamond" ✅</li>
-            <li>Sheet <code>Random Name</code> → you'll be asked to map it manually</li>
-          </ul>
-        </div>
-
         <div class="bk-field">
-          <label>Term</label>
+          <label>Target Term</label>
           <select id="biTerm">
             <option value="1" selected>Term 1</option>
             <option value="2">Term 2</option>
@@ -354,21 +345,6 @@
     let pendingFile = null;
     let parsedSheets = null;
 
-    dropZone.addEventListener("click", () => fileInput.click());
-    dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
-    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
-    dropZone.addEventListener("drop", e => {
-      e.preventDefault();
-      dropZone.classList.remove("dragover");
-      const f = Array.from(e.dataTransfer.files).find(f => /\.(xlsx|xls)$/i.test(f.name));
-      if (f) setPendingFile(f);
-    });
-
-    fileInput.addEventListener("change", e => {
-      const f = e.target.files[0];
-      if (f) setPendingFile(f);
-    });
-
     function setPendingFile(file) {
       pendingFile = file;
       parseBtn.disabled = false;
@@ -377,6 +353,20 @@
       preview.innerHTML = "";
       importBtn.style.display = "none";
     }
+
+    dropZone.addEventListener("click", () => fileInput.click());
+    dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+    dropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      const f = Array.from(e.dataTransfer.files).find(file => /\.(xlsx|xls)$/i.test(file.name));
+      if (f) setPendingFile(f);
+    });
+    fileInput.addEventListener("change", e => {
+      const f = e.target.files[0];
+      if (f) setPendingFile(f);
+    });
 
     parseBtn.addEventListener("click", async () => {
       if (!pendingFile) return;
@@ -389,88 +379,70 @@
         const buf = await pendingFile.arrayBuffer();
         const wb = window.XLSX.read(buf, { type: "array" });
 
-        const sheets = wb.SheetNames.map(name => {
+        parsedSheets = wb.SheetNames.map(name => {
           const sheet = wb.Sheets[name];
-          const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false });
-          const cleaned = rows.map(row => row.map(c => c == null ? "" : String(c).trim()));
-          return { name, rows: cleaned };
-        });
-
-        parsedSheets = sheets.map(s => {
-          const matched = matchSheetToClass(s.name, classes);
-          const { entries, warnings } = extractEntriesFromRows(s.rows);
+          const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false })
+            .map(row => row.map(c => (c == null ? "" : String(c).trim())));
+          const matched = matchSheetToClass(name, classes);
+          const { entries, warnings } = extractEntriesFromRows(rows);
           return {
-            sheetName: s.name,
+            sheetName: name,
             classId: matched?.classId || null,
             className: matched?.className || null,
-            matchScore: matched?.score || 0,
             entries,
             warnings,
           };
         });
 
-        renderPreview();
-        importBtn.style.display = parsedSheets.some(s => s.entries.length) ? "inline-flex" : "none";
-      } catch (e) {
-        console.error(e);
-        status.innerHTML = `<div class="bk-error">⚠️ ${esc(e.message || "Parse failed")}</div>`;
+        const totalEntries = parsedSheets.reduce((sum, s) => sum + s.entries.length, 0);
+        const matchedCount = parsedSheets.filter(s => s.classId).length;
+
+        preview.innerHTML = `
+          <div class="bk-success" style="margin-top:16px;">
+            ✅ Parsed <strong>${parsedSheets.length}</strong> sheet${parsedSheets.length > 1 ? "s" : ""},
+            <strong>${totalEntries}</strong> total entries · <strong>${matchedCount}</strong> matched to classes.
+          </div>
+
+          <div style="overflow-x:auto;margin-top:14px;">
+            <table class="bk-preview-table">
+              <thead>
+                <tr>
+                  <th>Sheet Name</th>
+                  <th>Matched Class</th>
+                  <th>Entries</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${parsedSheets.map(s => `
+                  <tr>
+                    <td><strong>${esc(s.sheetName)}</strong></td>
+                    <td>${s.className ? `✅ ${esc(s.className)}` : `<span style="color:#dc2626;">❌ no match</span>`}</td>
+                    <td>${s.entries.length}</td>
+                    <td>
+                      ${!s.entries.length ? `<span style="color:#dc2626;">⚠️ no entries</span>`
+                        : !s.classId ? `<span style="color:#dc2626;">⚠️ unmapped</span>`
+                        : `<span style="color:#059669;">✅ ready</span>`}
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+
+        importBtn.style.display = parsedSheets.some(s => s.classId && s.entries.length) ? "inline-flex" : "none";
+      } catch (err) {
+        console.error(err);
+        status.innerHTML = `<div class="bk-error">⚠️ ${esc(err.message || "Parse failed")}</div>`;
       } finally {
         parseBtn.disabled = false;
         parseBtn.textContent = "🔍 Parse Workbook";
       }
     });
 
-    function renderPreview() {
-      if (!parsedSheets) return;
-      const totalEntries = parsedSheets.reduce((sum, s) => sum + s.entries.length, 0);
-      const matchedCount = parsedSheets.filter(s => s.classId).length;
-
-      preview.innerHTML = `
-        <div class="bk-success" style="margin-top:16px;">
-          ✅ Parsed <strong>${parsedSheets.length}</strong> sheet${parsedSheets.length > 1 ? "s" : ""},
-          <strong>${totalEntries}</strong> total entries.
-          <strong>${matchedCount}</strong> matched to classes.
-        </div>
-
-        <div style="overflow-x:auto;margin-top:14px;">
-          <table class="bk-preview-table">
-            <thead>
-              <tr>
-                <th>Sheet Name</th>
-                <th>Matched Class</th>
-                <th>Entries</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${parsedSheets.map(s => `
-                <tr>
-                  <td><strong>${esc(s.sheetName)}</strong></td>
-                  <td>${s.className ? `✅ ${esc(s.className)}` : `<span style="color:#dc2626;">❌ no match</span>`}</td>
-                  <td>${s.entries.length}</td>
-                  <td>
-                    ${s.entries.length === 0 ? `<span style="color:#dc2626;">⚠️ no entries</span>` : ""}
-                    ${!s.classId ? `<span style="color:#dc2626;">⚠️ unmapped</span>` : ""}
-                    ${s.classId && s.entries.length ? `<span style="color:#059669;">✅ ready</span>` : ""}
-                  </td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-
-        ${matchedCount < parsedSheets.length ? `
-          <div class="bk-warn" style="margin-top:14px;">
-            ⚠️ <strong>${parsedSheets.length - matchedCount}</strong> sheet(s) couldn't be matched to a class.
-            Rename the sheets to match class labels (e.g., "Grade 7 Diamond") and re-parse.
-          </div>
-        ` : ""}
-      `;
-    }
-
     importBtn.addEventListener("click", async () => {
       if (!parsedSheets) return;
-
       const ready = parsedSheets.filter(s => s.classId && s.entries.length);
       if (!ready.length) {
         window.bkToast("⚠️ No sheets ready to import", "error");
@@ -479,31 +451,28 @@
 
       const term = parseInt($("biTerm").value, 10);
       const totalEntries = ready.reduce((sum, s) => sum + s.entries.length, 0);
-
-      if (!confirm(`Import ${totalEntries} entries across ${ready.length} classes into Term ${term}?\n\nDuplicates will be skipped.`)) return;
+      if (!confirm(`Import ${totalEntries} entries across ${ready.length} classes into Term ${term}?`)) return;
 
       importBtn.disabled = true;
       importBtn.textContent = "Importing…";
 
       try {
-        const result = await window.BulkImport.importSheets(ready, term, (current, total, label) => {
-          status.innerHTML = `<div class="bk-info">⏳ Importing class ${current} of ${total}: <strong>${esc(label)}</strong></div>`;
+        const result = await window.BulkImport.importSheets(ready, term, (cur, tot, label) => {
+          status.innerHTML = `<div class="bk-info">⏳ Importing ${cur} of ${tot}: <strong>${esc(label)}</strong></div>`;
         });
 
         status.innerHTML = `
           <div class="bk-success">
-            ✅ <strong>Import complete!</strong><br><br>
+            ✅ <strong>Import complete!</strong><br>
             📚 Classes imported: <strong>${result.classesImported}</strong><br>
-            ✅ Entries inserted: <strong>${result.inserted}</strong><br>
-            ⏭️ Skipped (duplicates): <strong>${result.skipped}</strong>
+            ✅ Inserted: <strong>${result.inserted}</strong> · ⏭️ Skipped: <strong>${result.skipped}</strong>
             ${result.errors ? `<br>❌ Errors: <strong>${result.errors}</strong>` : ""}
           </div>
         `;
-
-        window.bkToast(`✓ Imported ${result.inserted} entries across ${result.classesImported} classes`, "success");
-      } catch (e) {
-        console.error(e);
-        status.innerHTML = `<div class="bk-error">⚠️ ${esc(e.message || "Import failed")}</div>`;
+        window.bkToast(`✓ Imported ${result.inserted} entries`, "success");
+      } catch (err) {
+        console.error(err);
+        status.innerHTML = `<div class="bk-error">⚠️ ${esc(err.message || "Import failed")}</div>`;
       } finally {
         importBtn.disabled = false;
         importBtn.textContent = "✅ Import All";
@@ -513,56 +482,39 @@
 
   function matchSheetToClass(sheetName, classes) {
     if (!classes?.length) return null;
+    const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const target = norm(sheetName);
 
-    const normalize = s => String(s || "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "");
-
-    const target = normalize(sheetName);
-
-    // 1. Exact normalize match
     for (const cls of classes) {
-      const label = normalize(cls.classLabel);
-      if (label === target) {
-        return { classId: cls.id, className: cls.classLabel, score: 100 };
+      if (norm(cls.classLabel) === target) return { classId: cls.id, className: cls.classLabel };
+    }
+
+    const compactTarget = target.replace(/grade(\d+)/g, "g$1");
+    for (const cls of classes) {
+      const compactLabel = norm(cls.classLabel).replace(/grade(\d+)/g, "g$1");
+      if (
+        compactLabel === compactTarget ||
+        compactTarget.includes(compactLabel) ||
+        compactLabel.includes(compactTarget)
+      ) {
+        return { classId: cls.id, className: cls.classLabel };
       }
     }
 
-    // 2. Contains match — "grade7diamond" contains "g7diamond"
-    const targetCompact = target
-      .replace(/grade(\d+)/g, "g$1")
-      .replace(/(\d+)/g, "$1");
-
-    for (const cls of classes) {
-      const label = normalize(cls.classLabel)
-        .replace(/grade(\d+)/g, "g$1");
-
-      if (label === targetCompact || targetCompact.includes(label) || label.includes(targetCompact)) {
-        return { classId: cls.id, className: cls.classLabel, score: 80 };
-      }
-    }
-
-    // 3. Word-by-word: all words in sheet name appear in class label
     const sheetWords = String(sheetName).toLowerCase().split(/[\s\-_]+/).filter(Boolean);
     let best = null;
     for (const cls of classes) {
       const labelWords = String(cls.classLabel || "").toLowerCase().split(/[\s\-_]+/).filter(Boolean);
       const matches = sheetWords.filter(w => labelWords.some(lw => lw.includes(w) || w.includes(lw)));
       const score = matches.length / Math.max(sheetWords.length, labelWords.length);
-      if (!best || score > best.score) {
-        best = { classId: cls.id, className: cls.classLabel, score: Math.round(score * 100) };
-      }
+      if (!best || score > best.score) best = { classId: cls.id, className: cls.classLabel, score };
     }
-
-    if (best && best.score >= 50) return best;
-    return null;
+    return best && best.score >= 0.5 ? best : null;
   }
 
   function extractEntriesFromRows(rows) {
     const entries = [];
     const warnings = [];
-
-    // Find header row with day names
     const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
     const DAY_RE = [
       /\bMONDAY\b|\bMON\b/i,
@@ -576,12 +528,14 @@
     let dayColMap = {};
 
     for (let r = 0; r < rows.length; r++) {
-      const row = rows[r];
-      let found = 0;
       const map = {};
-      for (let c = 0; c < row.length; c++) {
+      let found = 0;
+      for (let c = 0; c < rows[r].length; c++) {
         for (let d = 0; d < DAY_RE.length; d++) {
-          if (DAY_RE[d].test(row[c])) { found++; map[DAY_NAMES[d]] = c; }
+          if (DAY_RE[d].test(rows[r][c])) {
+            found++;
+            map[DAY_NAMES[d]] = c;
+          }
         }
       }
       if (found >= 3) {
@@ -596,29 +550,26 @@
       return { entries, warnings };
     }
 
-    // Find time column
     const timeRx = /(\d{1,2}):(\d{2})\s*(?:AM|PM)?\s*[-–—]\s*(\d{1,2}):(\d{2})/i;
     let timeCol = -1;
     for (let r = headerRowIdx + 1; r < Math.min(rows.length, headerRowIdx + 5); r++) {
       for (let c = 0; c < rows[r].length; c++) {
-        if (timeRx.test(rows[r][c])) { timeCol = c; break; }
+        if (timeRx.test(rows[r][c])) {
+          timeCol = c;
+          break;
+        }
       }
       if (timeCol >= 0) break;
     }
     if (timeCol === -1) {
-      const firstDayCol = Math.min(...Object.values(dayColMap));
-      timeCol = Math.max(0, firstDayCol - 1);
+      timeCol = Math.max(0, Math.min(...Object.values(dayColMap)) - 1);
     }
 
-    // Detect "No. of Min." column to skip
-    const minColIdx = (rows[headerRowIdx] || []).findIndex(c =>
-      /no\.?\s*of\s*min|minutes/i.test(c || "")
-    );
+    const minColIdx = (rows[headerRowIdx] || []).findIndex(c => /no\.?\s*of\s*min|minutes/i.test(c || ""));
 
-    // Parse data rows
     for (let r = headerRowIdx + 1; r < rows.length; r++) {
       const row = rows[r];
-      if (!row || !row.length) continue;
+      if (!row?.length) continue;
 
       const timeCell = row[timeCol] || row[0] || "";
       const tMatch = timeCell.match(timeRx);
@@ -628,25 +579,23 @@
       const end = to24h(parseInt(tMatch[3], 10), parseInt(tMatch[4], 10), timeCell);
 
       for (const [day, col] of Object.entries(dayColMap)) {
-        let cell = row[col] || "";
-        if (!cell || !cell.trim()) continue;
         if (col === minColIdx) continue;
+        const cell = row[col] || "";
+        if (!cell.trim()) continue;
         if (/^\d+\s*(min|minutes?|mins?)\b/i.test(cell.trim())) continue;
-
-        const upper = cell.toUpperCase().trim();
-        if (/^(FLAG|HEALTH BREAK|LUNCH BREAK|RECESS|CLASSROOM|ZONE|CLEANING)/i.test(upper)) continue;
+        if (/^(FLAG|HEALTH BREAK|LUNCH BREAK|RECESS|CLASSROOM|ZONE|CLEANING)/i.test(cell.trim())) continue;
 
         const parsed = parseCell(cell);
-        if (!parsed) continue;
-
-        entries.push({
-          day,
-          slotStart: start,
-          slotEnd: end,
-          subject: parsed.subject,
-          teacher: parsed.teacher,
-          specialization: parsed.spec,
-        });
+        if (parsed) {
+          entries.push({
+            day,
+            slotStart: start,
+            slotEnd: end,
+            subject: parsed.subject,
+            teacher: parsed.teacher,
+            specialization: parsed.spec,
+          });
+        }
       }
     }
 
@@ -654,14 +603,14 @@
   }
 
   function parseCell(cell) {
-    if (!cell || !cell.trim()) return null;
-    let s = String(cell).replace(/\s+/g, " ").trim();
-    if (/^(FLAG|HEALTH BREAK|LUNCH|RECESS|CLASSROOM|ZONE|CLEANING)/i.test(s)) return null;
+    const s = String(cell || "").replace(/\s+/g, " ").trim();
+    if (!s || /^(FLAG|HEALTH BREAK|LUNCH|RECESS|CLASSROOM|ZONE|CLEANING)/i.test(s)) return null;
 
-    let subject = "", teacher = "";
+    let subject = "";
+    let teacher = "";
 
-    if (s.includes("\n")) {
-      const parts = s.split("\n").map(x => x.trim()).filter(Boolean);
+    if (String(cell).includes("\n")) {
+      const parts = String(cell).split("\n").map(x => x.trim()).filter(Boolean);
       subject = parts[0] || "";
       teacher = parts.slice(1).join(" ");
     } else {
@@ -677,15 +626,14 @@
     subject = subject.replace(/^[●○•\-\*]\s*/, "").trim();
     teacher = teacher.replace(/^(Teacher|Tchr)[:\s]+/i, "").trim();
 
-    let spec = "";
-    const specMatch = subject.match(/(Cookery|Dressmaking|Electronics|Carpentry|ICT|Automotive|Welding|Plumbing|Masonry|AFA|FCS|IA)/i);
-    if (specMatch) spec = specMatch[1];
-
-    return { subject, teacher, spec };
+    const specMatch = subject.match(
+      /(Cookery|Dressmaking|Electronics|Carpentry|ICT|Automotive|Welding|Plumbing|Masonry|AFA|FCS|IA)/i
+    );
+    return { subject, teacher, spec: specMatch ? specMatch[1] : "" };
   }
 
   function to24h(h, m, context) {
-    const lower = String(context).toLowerCase();
+    const lower = String(context || "").toLowerCase();
     const isPm = /\bpm\b/.test(lower);
     const isAm = /\bam\b/.test(lower);
     let hours = h;
@@ -699,27 +647,19 @@
   // ============================================================
   function renderBulkCopy(host) {
     const classes = window.bkClasses || [];
-
-    // Group classes by grade for easy pickers
     const byGrade = {};
     classes.forEach(c => {
-      const grade = c.gradeLevel || "Other";
-      if (!byGrade[grade]) byGrade[grade] = [];
-      byGrade[grade].push(c);
+      const g = c.gradeLevel || "Other";
+      if (!byGrade[g]) byGrade[g] = [];
+      byGrade[g].push(c);
     });
 
     host.innerHTML = `
       <div class="bk-card">
         <h2>📋 Bulk Copy Terms</h2>
         <p class="sub">
-          Copy all entries from one term to another, for multiple classes at once.
-          Duplicates are skipped automatically. Term 1 stays as history.
+          Copy schedule entries from one term to another across multiple classes while skipping duplicates.
         </p>
-
-        <div class="bk-info">
-          <strong>💡 Common use:</strong> After importing Term 1 for all classes,
-          copy Term 1 → Term 2 & Term 3 in one click. Then Admin edits the differences.
-        </div>
 
         <div class="bk-field">
           <label>Copy FROM</label>
@@ -736,15 +676,14 @@
             <label><input type="checkbox" id="bcTo2" /> Term 2</label>
             <label><input type="checkbox" id="bcTo3" /> Term 3</label>
           </div>
-          <div class="hint">Existing entries with the same day + slot + subject + teacher will be skipped.</div>
         </div>
 
         <div class="bk-field">
           <label>Scope</label>
           <select id="bcScope">
             <option value="all" selected>All classes (${classes.length})</option>
-            ${Object.entries(byGrade).sort().map(([grade, list]) =>
-              `<option value="grade:${esc(grade)}">${esc(grade)} only (${list.length} classes)</option>`
+            ${Object.entries(byGrade).sort().map(([g, list]) =>
+              `<option value="grade:${esc(g)}">${esc(g)} only (${list.length} classes)</option>`
             ).join("")}
             <option value="custom">Custom selection</option>
           </select>
@@ -789,18 +728,14 @@
         return;
       }
 
-      // Resolve scope
       const scope = $("bcScope").value;
-      let targetClasses = [];
-
-      if (scope === "all") {
-        targetClasses = classes;
-      } else if (scope.startsWith("grade:")) {
-        const grade = scope.slice(6);
-        targetClasses = classes.filter(c => (c.gradeLevel || "Other") === grade);
+      let targetClasses = classes;
+      if (scope.startsWith("grade:")) {
+        const g = scope.slice(6);
+        targetClasses = classes.filter(c => (c.gradeLevel || "Other") === g);
       } else if (scope === "custom") {
-        const pickedIds = Array.from(document.querySelectorAll(".bcClassPick:checked")).map(cb => cb.value);
-        targetClasses = classes.filter(c => pickedIds.includes(c.id));
+        const pickedIds = new Set(Array.from(document.querySelectorAll(".bcClassPick:checked")).map(cb => cb.value));
+        targetClasses = classes.filter(c => pickedIds.has(c.id));
       }
 
       if (!targetClasses.length) {
@@ -808,53 +743,239 @@
         return;
       }
 
-      const termList = toTerms.map(t => `Term ${t}`).join(" & ");
-      if (!confirm(`Copy Term ${fromTerm} → ${termList} for ${targetClasses.length} classes?\n\nDuplicates will be skipped.`)) return;
+      if (!confirm(`Copy Term ${fromTerm} → ${toTerms.map(t => `Term ${t}`).join(" & ")} for ${targetClasses.length} classes?`)) return;
 
       const btn = $("bcRunBtn");
+      const status = $("bcStatus");
       btn.disabled = true;
       btn.textContent = "Copying…";
 
-      const status = $("bcStatus");
-      status.innerHTML = `<div class="bk-info">⏳ Starting…</div>`;
+      try {
+        const result = await window.BulkImport.bulkCopyTerms(targetClasses, fromTerm, toTerms, (cur, tot, label, stats) => {
+          status.innerHTML = `
+            <div class="bk-info">
+              ⏳ Class <strong>${cur}</strong> of <strong>${tot}</strong>: ${esc(label)}<br>
+              <span style="font-size:12px;">✅ Copied: <strong>${stats.copied}</strong> · ⏭️ Skipped: <strong>${stats.skipped}</strong></span>
+            </div>
+          `;
+        });
+
+        status.innerHTML = `
+          <div class="bk-success">
+            ✅ <strong>Bulk Copy Complete!</strong><br>
+            📚 Classes processed: <strong>${result.classesProcessed}</strong><br>
+            ✅ Copied: <strong>${result.totalCopied}</strong> · ⏭️ Skipped: <strong>${result.totalSkipped}</strong>
+          </div>
+        `;
+        window.bkToast(`✓ Copied ${result.totalCopied} entries`, "success");
+      } catch (err) {
+        console.error(err);
+        status.innerHTML = `<div class="bk-error">⚠️ ${esc(err.message || "Copy failed")}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "📋 Run Bulk Copy";
+      }
+    });
+  }
+
+  // ============================================================
+  // TAB 4 — TERM 3 BUILDER & DE-CONFLICTED AUTO-ASSIGN
+  // ============================================================
+  function renderTerm3Builder(host) {
+    const classes = window.bkClasses || [];
+    const grades = Array.from(new Set(classes.map(c => c.gradeLevel || "Other"))).sort();
+
+    host.innerHTML = `
+      <div class="bk-card">
+        <h2>✨ Term 3 Builder &amp; Load-Balanced Auto-Assign</h2>
+        <p class="sub">
+          Generates <strong>Term 3</strong> from <strong>Term 2</strong> while honoring existing JHS/SHS
+          Term 3 commitments, cross-level teacher availability, and <strong>DepEd DO 005, s. 2024</strong>
+          workload rules (30.00 hrs/week ordinary cap; 5.00 hrs/week adviser credit).
+        </p>
+
+        <div class="bk-info">
+          <strong>💡 How cross-level balancing works:</strong>
+          <ol>
+            <li>Reads existing Term 3 schedules first so finalized JHS/SHS slots stay locked.</li>
+            <li>Carries Term 2 entries forward unless listed in <em>Subject Replacements</em> or the teacher is already busy in that slot.</li>
+            <li>Assigns qualified teachers (<code>subjectCodes</code> / <code>specializations</code> &amp; level) with the lowest current combined load (teaching + adviser credit).</li>
+          </ol>
+        </div>
+
+        <div class="bk-field">
+          <label>Target Grade Scope to Generate</label>
+          <select id="t3GradeScope">
+            <option value="all" selected>All classes without Term 3 (${classes.length} total)</option>
+            ${grades.map(g => `<option value="grade:${esc(g)}">${esc(g)} only</option>`).join("")}
+          </select>
+        </div>
+
+        <div class="bk-field">
+          <label>Subject Code Replacements (Optional — One Per Line)</label>
+          <textarea id="t3Replacements" rows="4"
+            style="width:100%;max-width:480px;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-family:ui-monospace,monospace;font-size:13px;"
+            placeholder="OLD_CODE:NEW_CODE&#10;e.g. SHS_T2_SUBJ:SHS_T3_SUBJ"></textarea>
+          <div class="hint">Format: <code>OldSubjectCode:NewSubjectCode</code>. Changed subjects pick a fresh qualified, free teacher.</div>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+          <button class="bk-btn primary" id="t3PreviewBtn">🔍 Preview Plan &amp; Teacher Loads</button>
+          <button class="bk-btn success" id="t3CommitBtn" style="display:none;">💾 Save Previewed Term 3</button>
+        </div>
+
+        <div id="t3Status" style="margin-top:16px;"></div>
+        <div id="t3PreviewArea" style="margin-top:16px;"></div>
+      </div>
+    `;
+
+    let latestPlan = null;
+
+    function parseReplacements() {
+      const raw = ($("t3Replacements")?.value || "").split("\n");
+      const flat = {};
+      for (const line of raw) {
+        const [fromCode, toCode] = line.split(":").map(s => (s || "").trim());
+        if (fromCode && toCode) flat[fromCode] = toCode;
+      }
+      const byClass = {};
+      if (Object.keys(flat).length) {
+        classes.forEach(c => { byClass[c.id] = { ...flat }; });
+      }
+      return byClass;
+    }
+
+    function getTargetClassIds() {
+      const val = $("t3GradeScope")?.value || "all";
+      if (!val.startsWith("grade:")) return null;
+      const g = val.slice(6);
+      return classes.filter(c => (c.gradeLevel || "Other") === g).map(c => c.id);
+    }
+
+    $("t3PreviewBtn").addEventListener("click", async () => {
+      const btn = $("t3PreviewBtn");
+      const status = $("t3Status");
+      const previewArea = $("t3PreviewArea");
+      btn.disabled = true;
+      btn.textContent = "Simulating…";
+      previewArea.innerHTML = "";
+      $("t3CommitBtn").style.display = "none";
+      latestPlan = null;
 
       try {
-        const result = await window.BulkImport.bulkCopyTerms(
-          targetClasses,
-          fromTerm,
-          toTerms,
-          (current, total, label, stats) => {
-            status.innerHTML = `
-              <div class="bk-info">
-                ⏳ Processing class <strong>${current}</strong> of <strong>${total}</strong>:
-                ${esc(label)}
-                <br>
-                <span style="font-size:12px;color:#6b7280;">
-                  ✅ Copied: <strong>${stats.copied}</strong> ·
-                  ⏭️ Skipped: <strong>${stats.skipped}</strong>
-                </span>
-              </div>
-            `;
+        const res = await window.BulkImport.generateTerm3Balanced(
+          classes,
+          getTargetClassIds(),
+          parseReplacements(),
+          {
+            dryRun: true,
+            onProgress: (cur, tot, msg) => {
+              status.innerHTML = `<div class="bk-info">⏳ ${cur}/${tot}: ${esc(msg)}</div>`;
+            },
+          }
+        );
+
+        latestPlan = res.plan;
+        const assigned = res.plan.filter(p => p.source !== "unassigned").length;
+        const unassigned = res.plan.filter(p => p.source === "unassigned").length;
+
+        status.innerHTML = `
+          <div class="bk-success">
+            ✅ <strong>Preview Ready:</strong> <strong>${res.plan.length}</strong> Term 3 entries
+            (<strong>${assigned}</strong> assigned · <strong style="color:#b45309;">${unassigned}</strong> unassigned for manual edit).
+          </div>
+        `;
+
+        const sorted = [...res.teacherSummary].sort((a, b) => b.totalHrs - a.totalHrs);
+        previewArea.innerHTML = `
+          <h3>📊 Cross-Level Teacher Load Summary (DepEd DO 005, s. 2024)</h3>
+          <div style="overflow-x:auto;">
+            <table class="bk-preview-table">
+              <thead>
+                <tr>
+                  <th>Teacher</th>
+                  <th>Role</th>
+                  <th>Teaching Hrs</th>
+                  <th>Advisory Credit</th>
+                  <th>Total Load</th>
+                  <th>Cap Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${sorted.map(t => {
+                  const over = t.totalHrs > 30;
+                  const near = !over && t.totalHrs >= 28;
+                  const capBadge = over
+                    ? `<span style="color:#dc2626;font-weight:700;">⚠️ Over 30.00h</span>`
+                    : near
+                    ? `<span style="color:#d97706;font-weight:700;">Near 30.00h</span>`
+                    : `<span style="color:#059669;font-weight:700;">✅ Within 30.00h</span>`;
+                  return `
+                    <tr>
+                      <td><strong>${esc(t.name)}</strong></td>
+                      <td>${t.isAdviser ? "📋 Class Adviser" : "👤 Non-Adviser"}</td>
+                      <td>${t.teachingHrs.toFixed(2)}h</td>
+                      <td>${t.advisoryHrs.toFixed(2)}h</td>
+                      <td><strong>${t.totalHrs.toFixed(2)}h</strong></td>
+                      <td>${capBadge}</td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+
+        if (res.plan.length > 0) {
+          $("t3CommitBtn").style.display = "inline-flex";
+        }
+      } catch (err) {
+        console.error(err);
+        status.innerHTML = `<div class="bk-error">⚠️ ${esc(err.message || "Preview failed")}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔍 Preview Plan & Teacher Loads";
+      }
+    });
+
+    $("t3CommitBtn").addEventListener("click", async () => {
+      if (!latestPlan?.length) return;
+      if (!confirm(`Save ${latestPlan.length} previewed Term 3 entries to Firestore?`)) return;
+
+      const btn = $("t3CommitBtn");
+      const status = $("t3Status");
+      btn.disabled = true;
+      btn.textContent = "Saving…";
+
+      try {
+        const res = await window.BulkImport.generateTerm3Balanced(
+          classes,
+          null,
+          {},
+          {
+            dryRun: false,
+            prebuiltPlan: latestPlan,
+            onProgress: (cur, tot, msg) => {
+              status.innerHTML = `<div class="bk-info">⏳ ${cur}/${tot}: ${esc(msg)}</div>`;
+            },
           }
         );
 
         status.innerHTML = `
           <div class="bk-success">
-            ✅ <strong>Bulk Copy Complete!</strong><br><br>
-            📚 Classes processed: <strong>${result.classesProcessed}</strong><br>
-            ✅ Total entries copied: <strong>${result.totalCopied}</strong><br>
-            ⏭️ Total skipped (duplicates): <strong>${result.totalSkipped}</strong>
-            ${result.errors ? `<br>❌ Errors: <strong>${result.errors}</strong>` : ""}
+            ✅ <strong>Term 3 Saved!</strong> Wrote <strong>${res.saved}</strong> entries${res.errors ? ` (${res.errors} errors)` : ""}.
+            Fine-tune any remaining slots in <code>program.html</code> and run <strong>Conflicts</strong> in Admin Center.
           </div>
         `;
-
-        window.bkToast(`✓ Copied ${result.totalCopied} entries across ${result.classesProcessed} classes`, "success");
-      } catch (e) {
-        console.error(e);
-        status.innerHTML = `<div class="bk-error">⚠️ ${esc(e.message || "Copy failed")}</div>`;
+        window.bkToast(`✓ Saved ${res.saved} Term 3 entries`, "success");
+        btn.style.display = "none";
+        latestPlan = null;
+      } catch (err) {
+        console.error(err);
+        status.innerHTML = `<div class="bk-error">⚠️ ${esc(err.message || "Save failed")}</div>`;
       } finally {
         btn.disabled = false;
-        btn.textContent = "📋 Run Bulk Copy";
+        btn.textContent = "💾 Save Previewed Term 3";
       }
     });
   }

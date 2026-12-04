@@ -291,7 +291,7 @@
     .mu-field-row select,
     .mu-field-row input[type="text"] {
       padding: 9px 12px; border: 1px solid #d1d5db; border-radius: 6px;
-      font-size: 0.9rem; font-family: inherit; width: 100%; max-width: 400px;
+      font-size: 0.9rem; font-family: inherit; width: 100%; max-width: 480px;
     }
     .mu-field-row select:focus,
     .mu-field-row input[type="text"]:focus {
@@ -299,6 +299,68 @@
     }
 
     .mu-hint { font-size: 0.72rem; color: #6b7280; margin-top: 4px; }
+
+    .mu-teaching-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .mu-teaching-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #1e3c72;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 10px;
+    }
+    .mu-inline-checks {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .mu-inline-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    .mu-inline-check.checked {
+      background: #eff6ff;
+      border-color: #1e6bb8;
+      color: #1e40af;
+    }
+    .mu-chip-picks {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .mu-mini-chip {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .mu-mini-chip:hover {
+      border-color: #1e6bb8;
+      background: #eff6ff;
+      color: #1e40af;
+    }
 
     .mu-teacher-type { display: flex; flex-direction: column; gap: 8px; max-width: 500px; }
     .mu-teacher-type label {
@@ -350,8 +412,9 @@
     .mu-badge.scphs-teacher { background: #dbeafe; color: #1e40af; }
     .mu-badge.pending { background: #fef3c7; color: #92400e; }
     .mu-badge.declined { background: #fee2e2; color: #b91c1c; }
+    .mu-badge.assign-tag { background: #ecfdf5; color: #047857; }
 
-    /* ============ LOGIN ACTIVITY PANEL ============ */
+    /* ============ LOGIN & ACTIVITY PANELS ============ */
     .mu-logs-panel {
       background: #fff;
       border: 1px solid #e5e7eb;
@@ -465,7 +528,7 @@
     <div class="mu-header-inner">
       <a href="index.html">← Back to Portal</a>
       <h1 id="muTitle">👥 Manage Users</h1>
-      <p id="muSubtitle">Assign roles and permissions to staff, students, and guest teachers</p>
+      <p id="muSubtitle">Assign roles, permissions, and teaching profiles for auto-assignment &amp; load balancing</p>
     </div>
   </header>
 
@@ -498,7 +561,7 @@
 
       <!-- ============ TOOLBAR ============ -->
       <div class="mu-toolbar">
-        <input type="search" id="searchInput" class="mu-search" placeholder="🔍 Search by name or email…" />
+        <input type="search" id="searchInput" class="mu-search" placeholder="🔍 Search by name, email, subject code, or specialization…" />
         <select id="roleFilter" class="mu-select">
           <option value="">All roles</option>
           <option value="pending">⏳ Pending approval</option>
@@ -540,6 +603,33 @@
           </table>
         </div>
       </section>
+
+      <!-- ============ RECENT APP & MODULE ACTIVITY ============ -->
+      <section class="mu-logs-panel" id="activityLogsPanel" aria-label="Portal Module Activity">
+        <div class="mu-logs-head">
+          <div>
+            <h2 class="mu-logs-title">🧭 Portal App &amp; Module Activity</h2>
+            <p class="mu-logs-sub" id="activityLogsSubtitle">Showing up to the latest 100 module opens and actions</p>
+          </div>
+          <input type="search" id="activitySearchInput" class="mu-search" style="max-width:260px;padding:8px 12px;font-size:13px;" placeholder="🔍 Filter by user, app, or action…" />
+        </div>
+        <div class="mu-logs-table-wrap">
+          <table class="mu-logs-table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Application / Module</th>
+                <th>Action</th>
+                <th>Details</th>
+                <th>When</th>
+              </tr>
+            </thead>
+            <tbody id="activityLogsBody">
+              <tr><td colspan="5" style="color:#6b7280;text-align:center;padding:24px;">Loading activity logs…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -556,12 +646,27 @@
     const $ = id => document.getElementById(id);
     let CURRENT_ADMIN = null;
     let ALL_USERS = [];
+    let CATALOG_SUBJECT_CODES = [];
     let LOGIN_LOGS = [];
+    let ACTIVITY_LOGS = [];
     let REFRESH_TIMER = null;
 
-    // ============================================================
-    // Toast
-    // ============================================================
+    const COMMON_SPECIALIZATIONS = [
+      "Cookery",
+      "Bread and Pastry Production",
+      "Food and Beverage Services",
+      "Housekeeping",
+      "Computer Systems Servicing",
+      "Web Development",
+      "Automotive Servicing",
+      "Carpentry",
+      "Electrical Installation and Maintenance",
+      "Electronics",
+      "Welding",
+      "Dressmaking",
+      "Agricultural Crops Production",
+    ];
+
     let toastTimer;
     function toast(msg, type = "") {
       const t = $("toast");
@@ -577,9 +682,6 @@
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
-    // ============================================================
-    // Auth gate
-    // ============================================================
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         location.replace("login.html?next=" + encodeURIComponent(location.pathname));
@@ -600,13 +702,27 @@
         return;
       }
 
+      await loadSubjectCatalogCodes();
       await loadUsers();
       startAutoRefresh();
     });
 
-    // ============================================================
-    // Load users & recent login logs
-    // ============================================================
+    async function loadSubjectCatalogCodes() {
+      try {
+        const snap = await getDocs(collection(db, "subjects"));
+        CATALOG_SUBJECT_CODES = Array.from(new Set(
+          snap.docs
+            .map(d => d.data())
+            .filter(s => s.active !== false)
+            .map(s => String(s.code || "").trim())
+            .filter(Boolean)
+        )).sort();
+      } catch (e) {
+        console.warn("[manage-users] Could not load subject catalog codes:", e);
+        CATALOG_SUBJECT_CODES = [];
+      }
+    }
+
     async function loadLoginLogs() {
       try {
         const q = query(
@@ -623,6 +739,22 @@
       renderLoginLogs();
     }
 
+    async function loadActivityLogs() {
+      try {
+        const q = query(
+          collection(db, "activity_logs"),
+          orderBy("createdAt", "desc"),
+          limit(100)
+        );
+        const snap = await getDocs(q);
+        ACTIVITY_LOGS = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      } catch (e) {
+        console.warn("[manage-users] Could not load activity_logs:", e);
+        ACTIVITY_LOGS = [];
+      }
+      renderActivityLogs();
+    }
+
     async function loadUsers() {
       try {
         const snap = await getDocs(collection(db, "users"));
@@ -634,24 +766,18 @@
         renderPendingQueue();
         renderUsers();
         updateHeaderBadge();
-        await loadLoginLogs();
+        await Promise.all([loadLoginLogs(), loadActivityLogs()]);
       } catch (e) {
         console.error(e);
         $("loading").innerHTML = `<div style="color:#b91c1c;">Failed to load users: ${esc(e.message)}</div>`;
       }
     }
 
-    // ============================================================
-    // Auto-refresh every 45 seconds
-    // ============================================================
     function startAutoRefresh() {
       if (REFRESH_TIMER) clearInterval(REFRESH_TIMER);
       REFRESH_TIMER = setInterval(() => loadUsers(), 45000);
     }
 
-    // ============================================================
-    // Pending detection
-    // ============================================================
     function isPending(user) {
       if (user.pendingApproval === true) return true;
       const role = user.primaryRole || user.role || "student";
@@ -673,9 +799,6 @@
         });
     }
 
-    // ============================================================
-    // Relative time ("2h ago", "3d ago")
-    // ============================================================
     function timeAgo(ts) {
       if (!ts) return "just now";
       const date = ts.toDate ? ts.toDate() : new Date(ts);
@@ -697,9 +820,6 @@
       return date.toLocaleString();
     }
 
-    // ============================================================
-    // Render Recent User Logins
-    // ============================================================
     function renderLoginLogs() {
       const tbody = $("loginLogsBody");
       const sub = $("loginLogsSubtitle");
@@ -752,9 +872,58 @@
       }).join("");
     }
 
-    // ============================================================
-    // Header badge
-    // ============================================================
+    function renderActivityLogs() {
+      const tbody = $("activityLogsBody");
+      const sub = $("activityLogsSubtitle");
+      if (!tbody) return;
+
+      const term = ($("activitySearchInput")?.value || "").toLowerCase().trim();
+      const userMap = new Map(ALL_USERS.map(u => [u.uid, u]));
+
+      const rows = ACTIVITY_LOGS.filter(item => {
+        const profile = userMap.get(item.uid) || {};
+        const name = (profile.name || item.displayName || "").toLowerCase();
+        const email = (profile.email || item.email || "").toLowerCase();
+        const mod = (item.module || "").toLowerCase();
+        const act = (item.action || "").toLowerCase();
+        const det = (item.detail || "").toLowerCase();
+        return !term || name.includes(term) || email.includes(term) || mod.includes(term) || act.includes(term) || det.includes(term);
+      });
+
+      if (sub) {
+        sub.textContent = `Showing ${rows.length} of ${ACTIVITY_LOGS.length} recent portal activit${ACTIVITY_LOGS.length === 1 ? "y" : "ies"}`;
+      }
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:#6b7280;text-align:center;padding:24px;">No module activity records match your filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(item => {
+        const profile = userMap.get(item.uid) || {};
+        const name = profile.name || item.displayName || "Unknown User";
+        const email = profile.email || item.email || "";
+        const rel = timeAgo(item.createdAt);
+        const exact = formatExactTime(item.createdAt);
+
+        return `
+          <tr>
+            <td>
+              <div style="font-weight:700;color:#0f2b4f;">${esc(name)}</div>
+              <div class="mu-log-email">${esc(email)}</div>
+            </td>
+            <td><span class="mu-badge scphs-teacher">${esc(item.module || "Portal")}</span></td>
+            <td><code>${esc(item.action || "open_module")}</code></td>
+            <td class="mu-log-ua">${esc(item.detail || item.path || "—")}</td>
+            <td>
+              <div style="font-weight:600;color:#111827;">${esc(rel)}</div>
+              ${exact ? `<div style="font-size:0.75rem;color:#6b7280;">${esc(exact)}</div>` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
     function updateHeaderBadge() {
       const count = getPendingUsers().length;
       const titleEl = $("muTitle");
@@ -773,9 +942,6 @@
       }
     }
 
-    // ============================================================
-    // Render pending queue
-    // ============================================================
     function renderPendingQueue() {
       const panel = $("pendingPanel");
       const list = $("pendingList");
@@ -843,9 +1009,6 @@
       `;
     }
 
-    // ============================================================
-    // Handle pending actions
-    // ============================================================
     async function handlePendingAction(btn) {
       const action = btn.dataset.pendingAction;
       const uid = btn.dataset.uid;
@@ -915,9 +1078,6 @@
       }
     }
 
-    // ============================================================
-    // Render all users (with role filter including "pending")
-    // ============================================================
     function renderUsers() {
       const term = ($("searchInput")?.value || "").toLowerCase().trim();
       const filter = $("roleFilter")?.value || "";
@@ -925,10 +1085,14 @@
       const filtered = ALL_USERS.filter(u => {
         const primary = u.primaryRole || u.role || "student";
         const tType = String(u.teacherType || "").toLowerCase();
+        const subjStr = Array.isArray(u.subjectCodes) ? u.subjectCodes.join(" ") : "";
+        const specStr = Array.isArray(u.specializations) ? u.specializations.join(" ") : "";
 
         const matchTerm = !term
           || (u.name || "").toLowerCase().includes(term)
-          || (u.email || "").toLowerCase().includes(term);
+          || (u.email || "").toLowerCase().includes(term)
+          || subjStr.toLowerCase().includes(term)
+          || specStr.toLowerCase().includes(term);
 
         let matchRole = true;
         if (filter === "pending") {
@@ -956,9 +1120,6 @@
       attachHandlers();
     }
 
-    // ============================================================
-    // Render user card (adds Accept button for declined users)
-    // ============================================================
     function renderUserCard(user) {
       const isSuper = SUPER_ADMINS.includes(user.email);
       const primaryRole = user.primaryRole || user.role || "student";
@@ -968,6 +1129,12 @@
         : (typeof user.secondaryRoles === "string" && user.secondaryRoles
             ? [user.secondaryRoles]
             : []);
+
+      const subjectCodes = Array.isArray(user.subjectCodes) ? user.subjectCodes : [];
+      const specializations = Array.isArray(user.specializations) ? user.specializations : [];
+      const teachingLevels = Array.isArray(user.teachingLevels) && user.teachingLevels.length
+        ? user.teachingLevels
+        : ["JHS", "SHS"];
 
       let teacherType = String(user.teacherType || "").toLowerCase();
       if (primaryRole === "teacher" && !teacherType) {
@@ -991,6 +1158,9 @@
       }
       if (isDeclined) {
         teacherBadge += '<span class="mu-badge declined">🚫 Declined</span>';
+      }
+      if (subjectCodes.length) {
+        teacherBadge += `<span class="mu-badge assign-tag">📚 ${esc(subjectCodes.slice(0, 3).join(", "))}${subjectCodes.length > 3 ? ` +${subjectCodes.length - 3}` : ""}</span>`;
       }
 
       const permissionList = [
@@ -1042,6 +1212,61 @@
         </div>
       `;
 
+      const catalogQuickPicks = CATALOG_SUBJECT_CODES.slice(0, 12)
+        .map(code => `<button type="button" class="mu-mini-chip" data-add-code="${esc(code)}">+ ${esc(code)}</button>`)
+        .join("");
+
+      const specQuickPicks = COMMON_SPECIALIZATIONS.slice(0, 8)
+        .map(spec => `<button type="button" class="mu-mini-chip" data-add-spec="${esc(spec)}">+ ${esc(spec)}</button>`)
+        .join("");
+
+      const teachingProfileHTML = `
+        <div class="mu-teaching-box" data-teaching-profile-box style="${(isTeacher || primaryRole === "admin") ? "" : "display:none;"}">
+          <div class="mu-teaching-title">🎯 Auto-Assign &amp; Load-Balancing Profile (Term 3 &amp; Cross-Level)</div>
+
+          <div class="mu-field-row" style="margin-bottom:10px;">
+            <label style="padding-top:4px;">Teaching Levels</label>
+            <div class="mu-inline-checks">
+              ${["JHS", "SHS"].map(lvl => {
+                const active = teachingLevels.includes(lvl);
+                return `
+                  <label class="mu-inline-check${active ? " checked" : ""}">
+                    <input type="checkbox" data-level="${lvl}" ${active ? "checked" : ""} ${isSuper ? "disabled" : ""}>
+                    <span>${lvl}</span>
+                  </label>
+                `;
+              }).join("")}
+            </div>
+          </div>
+
+          <div class="mu-field-row" style="margin-bottom:10px;">
+            <label>Subject Codes</label>
+            <div>
+              <input type="text"
+                     data-field="subjectCodes"
+                     value="${esc(subjectCodes.join(", "))}"
+                     placeholder="e.g., ENG7, ENG8, GENMATH11"
+                     ${isSuper ? "disabled" : ""}>
+              <div class="mu-hint">Comma-separated catalog subject codes this teacher is qualified to teach.</div>
+              ${catalogQuickPicks ? `<div class="mu-chip-picks">${catalogQuickPicks}</div>` : ""}
+            </div>
+          </div>
+
+          <div class="mu-field-row" style="margin-bottom:0;">
+            <label>Specializations</label>
+            <div>
+              <input type="text"
+                     data-field="specializations"
+                     value="${esc(specializations.join(", "))}"
+                     placeholder="e.g., Cookery, Computer Systems Servicing"
+                     ${isSuper ? "disabled" : ""}>
+              <div class="mu-hint">Comma-separated TLE / TechPro specializations for rotation and cluster slots.</div>
+              <div class="mu-chip-picks">${specQuickPicks}</div>
+            </div>
+          </div>
+        </div>
+      `;
+
       const signupInfo = (user.signupRole || user.signupSchool || user.signupMessage) ? `
         <div style="background:#fef9c3;border-left:3px solid #f59e0b;padding:8px 12px;border-radius:0 6px 6px 0;font-size:12.5px;color:#78350f;margin-bottom:14px;">
           <strong>📝 Signup info:</strong>
@@ -1079,6 +1304,7 @@
           </div>
 
           ${teacherTypeHTML}
+          ${teachingProfileHTML}
 
           <div class="mu-field-row">
             <label>Additional Roles</label>
@@ -1130,13 +1356,28 @@
       `;
     }
 
-    // ============================================================
-    // Handlers for regular user cards
-    // ============================================================
+    function appendCommaToken(inputEl, token) {
+      if (!inputEl || !token) return;
+      const existing = inputEl.value
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (!existing.some(x => x.toLowerCase() === token.toLowerCase())) {
+        existing.push(token);
+        inputEl.value = existing.join(", ");
+      }
+    }
+
     function attachHandlers() {
       document.querySelectorAll(".mu-checkbox input[type='checkbox']").forEach(cb => {
         cb.addEventListener("change", () => {
           cb.closest(".mu-checkbox").classList.toggle("checked", cb.checked);
+        });
+      });
+
+      document.querySelectorAll(".mu-inline-check input[type='checkbox']").forEach(cb => {
+        cb.addEventListener("change", () => {
+          cb.closest(".mu-inline-check").classList.toggle("checked", cb.checked);
         });
       });
 
@@ -1146,8 +1387,12 @@
         const roleSel = card.querySelector("[data-field='primaryRole']");
         roleSel?.addEventListener("change", () => {
           const row = card.querySelector("[data-teacher-type-row]");
-          if (!row) return;
-          row.style.display = roleSel.value === "teacher" ? "" : "none";
+          if (row) row.style.display = roleSel.value === "teacher" ? "" : "none";
+
+          const profBox = card.querySelector("[data-teaching-profile-box]");
+          if (profBox) {
+            profBox.style.display = (roleSel.value === "teacher" || roleSel.value === "admin") ? "" : "none";
+          }
         });
 
         card.querySelectorAll("input[name^='teacherType_']").forEach(radio => {
@@ -1157,11 +1402,21 @@
           });
         });
 
+        card.querySelectorAll("[data-add-code]").forEach(chip => {
+          chip.addEventListener("click", () => {
+            appendCommaToken(card.querySelector("[data-field='subjectCodes']"), chip.dataset.addCode);
+          });
+        });
+
+        card.querySelectorAll("[data-add-spec]").forEach(chip => {
+          chip.addEventListener("click", () => {
+            appendCommaToken(card.querySelector("[data-field='specializations']"), chip.dataset.addSpec);
+          });
+        });
+
         card.querySelector("[data-action='save']")?.addEventListener("click", () => saveUser(card, uid));
         card.querySelector("[data-action='reset']")?.addEventListener("click", () => loadUsers());
-
         card.querySelector("[data-action='accept']")?.addEventListener("click", () => acceptUser(card, uid));
-
         card.querySelector("[data-action='apply-admin']")?.addEventListener("click", () => applyTemplate(card, "admin"));
         card.querySelector("[data-action='apply-teacher']")?.addEventListener("click", () => applyTemplate(card, "teacher", "scphs"));
         card.querySelector("[data-action='apply-guest-teacher']")?.addEventListener("click", () => applyTemplate(card, "teacher", "external"));
@@ -1175,6 +1430,19 @@
       const secondaryRaw = card.querySelector("[data-field='secondaryRoles']").value;
       const secondaryRoles = secondaryRaw.split(",").map(s => s.trim()).filter(Boolean);
 
+      const subjectCodesRaw = card.querySelector("[data-field='subjectCodes']")?.value || "";
+      const subjectCodes = Array.from(new Set(
+        subjectCodesRaw.split(",").map(s => s.trim()).filter(Boolean)
+      ));
+
+      const specializationsRaw = card.querySelector("[data-field='specializations']")?.value || "";
+      const specializations = Array.from(new Set(
+        specializationsRaw.split(",").map(s => s.trim()).filter(Boolean)
+      ));
+
+      const teachingLevels = Array.from(card.querySelectorAll("input[data-level]:checked"))
+        .map(cb => cb.dataset.level);
+
       const permissions = {};
       card.querySelectorAll("input[data-perm]").forEach(cb => {
         permissions[cb.dataset.perm] = cb.checked;
@@ -1186,6 +1454,9 @@
       const updatePayload = {
         primaryRole,
         secondaryRoles,
+        subjectCodes,
+        specializations,
+        teachingLevels,
         permissions,
         pendingApproval: false,
         requestingAccess: false,
@@ -1207,9 +1478,6 @@
       }
     }
 
-    // ============================================================
-    // Accept a previously declined user
-    // ============================================================
     async function acceptUser(card, uid) {
       const email = card.dataset.email || "this user";
       if (!confirm(`Accept ${email}?\n\nThey will be granted Student access and removed from the declined list.`)) return;
@@ -1248,10 +1516,17 @@
         }
       });
 
-      if (template.primaryRole === "teacher") {
-        const row = card.querySelector("[data-teacher-type-row]");
-        if (row) row.style.display = "";
+      const profBox = card.querySelector("[data-teaching-profile-box]");
+      if (profBox) {
+        profBox.style.display = (template.primaryRole === "teacher" || template.primaryRole === "admin") ? "" : "none";
+      }
 
+      const row = card.querySelector("[data-teacher-type-row]");
+      if (row) {
+        row.style.display = template.primaryRole === "teacher" ? "" : "none";
+      }
+
+      if (template.primaryRole === "teacher") {
         const target = forcedTeacherType || "scphs";
         const radio = card.querySelector(`input[name^='teacherType_'][value='${target}']`);
         if (radio) {
@@ -1269,23 +1544,20 @@
       toast(`Applied: ${label}`, "success");
     }
 
-    // ============================================================
-    // Filters + refresh button
-    // ============================================================
     $("searchInput")?.addEventListener("input", renderUsers);
     $("roleFilter")?.addEventListener("change", renderUsers);
     $("loginSearchInput")?.addEventListener("input", renderLoginLogs);
+    $("activitySearchInput")?.addEventListener("input", renderActivityLogs);
     $("pendingRefresh")?.addEventListener("click", async () => {
       const btn = $("pendingRefresh");
       btn.disabled = true;
       btn.textContent = "⏳ Refreshing…";
-      await loadUsers();
+      await Promise.all([loadSubjectCatalogCodes(), loadUsers()]);
       btn.disabled = false;
       btn.textContent = "🔄 Refresh";
       toast("✓ Refreshed", "success");
     });
 
-    // Refresh on window focus (so admins see new signups and logins immediately)
     window.addEventListener("focus", () => loadUsers());
   </script>
 </body>

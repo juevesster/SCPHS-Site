@@ -22,7 +22,7 @@
     .term-tab:hover { border-color: #1e6bb8; color: #1e6bb8; }
     .term-tab.active { background: #1e3c72; color: #fff; border-color: #1e3c72; }
 
-    .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
     .btn { padding: 10px 18px; border: none; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
     .btn:hover:not(:disabled) { transform: translateY(-1px); }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -32,6 +32,18 @@
     .btn.outline { background: #fff; color: #1e3c72; border: 1px solid #1e3c72; }
     .btn.warning { background: #d97706; color: #fff; }
     .btn.small { padding: 6px 12px; font-size: 12px; }
+
+    .load-banner {
+      background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+      padding: 12px 16px; margin-bottom: 16px; font-size: 12.5px; color: #374151;
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    }
+    .load-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #f3f4f6; padding: 4px 10px; border-radius: 999px; font-weight: 600;
+    }
+    .load-pill.warn { background: #fef3c7; color: #92400e; }
+    .load-pill.over { background: #fee2e2; color: #991b1b; }
 
     .grid-wrap { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.06); overflow-x: auto; }
 
@@ -74,6 +86,7 @@
     }
     .entry:last-child { margin-bottom: 0; }
     .entry:hover { box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+    .entry.unassigned { border-style: dashed; background: #fffbeb; }
 
     .entry .subject {
       font-weight: 700; color: #0f2b4f; font-size: 12px;
@@ -88,6 +101,8 @@
 
     .entry .teacher { color: #4b5563; font-size: 10px; margin-top: 3px; }
     .entry .teacher::before { content: "👩‍🏫 "; }
+    .entry .teacher.missing { color: #b45309; font-weight: 600; }
+    .entry .teacher.missing::before { content: "⏳ "; }
 
     .entry .room {
       display: inline-block; background: #d4edda; color: #155724;
@@ -137,11 +152,10 @@
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .hint { font-size: 11px; color: #6b7280; margin-top: 4px; }
 
-    /* Add near the modal CSS */
-#printModal .form-group label[for="p-showSignatories"],
-#printModal .form-group label[for="p-showPageNumbers"] {
-  white-space: nowrap;
-}
+    #printModal .form-group label[for="p-showSignatories"],
+    #printModal .form-group label[for="p-showPageNumbers"] {
+      white-space: nowrap;
+    }
 
     /* Quick-add chips */
     .quick-chips-wrap { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 14px; margin-bottom: 18px; }
@@ -155,20 +169,15 @@
       display: inline-flex; align-items: center; gap: 4px;
     }
     .chip:hover { border-color: #1e6bb8; color: #1e6bb8; background: #f8fafc; }
-    .chip.chip-cookery       { border-color: #f59e0b; color: #92400e; }
-    .chip.chip-electronics   { border-color: #8b5cf6; color: #5b21b6; }
-    .chip.chip-dressmaking   { border-color: #ec4899; color: #9d174d; }
-    .chip.chip-carpentry     { border-color: #10b981; color: #065f46; }
-    .chip.chip-ict           { border-color: #3b82f6; color: #1e40af; }
-    .chip.chip-automotive    { border-color: #f97316; color: #9a3412; }
-    .chip.chip-welding       { border-color: #ef4444; color: #991b1b; }
-    .chip.chip-agriculture   { border-color: #84cc16; color: #3f6212; }
 
     /* Toast */
     .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: #111827; color: #fff; padding: 12px 22px; border-radius: 8px; font-size: 14px; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,.2); opacity: 0; transition: all .25s; z-index: 10000; pointer-events: none; }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     .toast.success { background: #059669; }
     .toast.error { background: #b91c1c; }
+
+    .editor-only { display: none !important; }
+    body.can-edit .editor-only { display: inline-flex !important; }
 
     .admin-only { display: none !important; }
     body.is-admin .admin-only { display: inline-flex !important; }
@@ -178,237 +187,228 @@
     }
 
     @media print {
-  @page {
-    size: A4 landscape;
-    margin: 8mm 10mm 12mm 10mm;
-  }
-  body { background: #fff; margin: 0; }
+      @page {
+        size: A4 landscape;
+        margin: 8mm 10mm 12mm 10mm;
+      }
+      body { background: #fff; margin: 0; }
+      .pg-header, .term-tabs, .toolbar, .load-banner, .modal, .toast,
+      .add-btn, .entry .actions, #loading, #toast { display: none !important; }
+      #content { display: none !important; }
+      #printRoot {
+        display: block !important;
+        position: static;
+        padding: 0;
+        margin: 0;
+        background: #fff;
+      }
+    }
 
-  /* Hide everything except the print output */
-  .pg-header, .term-tabs, .toolbar, .modal, .toast,
-  .add-btn, .entry .actions, #loading, #toast { display: none !important; }
-  #content { display: none !important; }
+    #printRoot { display: none; }
 
-  /* Print output takes over */
-  #printRoot {
-    display: block !important;
-    position: static;
-    padding: 0;
-    margin: 0;
-    background: #fff;
-  }
-}
+    @page { size: A4 landscape; margin: 10mm 8mm; }
 
-/* Hidden on screen, only visible when printing */
-#printRoot { display: none; }
+    #printRoot {
+      font-family: "Times New Roman", Times, serif;
+      color: #000;
+      font-size: 11px;
+      line-height: 1.3;
+    }
 
-/* ============================================================
-   OFFICIAL DepEd CLASS PROGRAM — A4 LANDSCAPE
-   ============================================================ */
-@page { size: A4 landscape; margin: 10mm 8mm; }
+    #printRoot .doc-header {
+      text-align: center;
+      margin-bottom: 6px;
+      line-height: 1.25;
+    }
+    #printRoot .doc-header .deped-logo {
+      display: block;
+      margin: 0 auto 1.5mm;
+      max-height: 15mm;
+      width: auto;
+    }
+    #printRoot .doc-header .region {
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.02em;
+    }
+    #printRoot .doc-header .division {
+      font-size: 10.5px;
+    }
 
-#printRoot {
-  font-family: "Times New Roman", Times, serif;
-  color: #000;
-  font-size: 11px;
-  line-height: 1.3;
-}
+    #printRoot .school-banner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin: 4px 0 4px;
+    }
+    #printRoot .school-banner img {
+      width: 58px; height: 58px; object-fit: contain;
+    }
+    #printRoot .school-banner .school-name {
+      text-align: center;
+    }
+    #printRoot .school-banner .school-name .name {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #0f2b4f;
+    }
+    #printRoot .school-banner .school-name .address {
+      font-size: 10.5px;
+      color: #333;
+    }
 
-/* DepEd header — stacked + centered (mirrors ILAW) */
-#printRoot .doc-header {
-  text-align: center;
-  margin-bottom: 6px;
-  line-height: 1.25;
-}
-#printRoot .doc-header .deped-logo {
-  display: block;
-  margin: 0 auto 1.5mm;
-  max-height: 15mm;
-  width: auto;
-}
-#printRoot .doc-header .region {
-  font-weight: 700;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-}
-#printRoot .doc-header .division {
-  font-size: 10.5px;
-}
+    #printRoot .doc-title {
+      text-align: center;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin: 6px 0 2px;
+      border-bottom: 2px solid #000;
+      padding-bottom: 2px;
+    }
+    #printRoot .doc-subtitle {
+      text-align: center;
+      font-size: 11px;
+      color: #333;
+      margin-bottom: 8px;
+    }
 
-#printRoot .school-banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin: 4px 0 4px;
-}
-#printRoot .school-banner img {
-  width: 58px; height: 58px; object-fit: contain;
-}
-#printRoot .school-banner .school-name {
-  text-align: center;
-}
-#printRoot .school-banner .school-name .name {
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: #0f2b4f;
-}
-#printRoot .school-banner .school-name .address {
-  font-size: 10.5px;
-  color: #333;
-}
+    #printRoot .info-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 8px;
+      font-size: 11px;
+    }
+    #printRoot .info-table td {
+      padding: 3px 6px;
+      border: 1px solid #000;
+      vertical-align: top;
+    }
+    #printRoot .info-table td.lbl {
+      font-weight: 700;
+      background: #f3f4f6;
+      width: 14%;
+      white-space: nowrap;
+    }
 
-#printRoot .doc-title {
-  text-align: center;
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  margin: 6px 0 2px;
-  border-bottom: 2px solid #000;
-  padding-bottom: 2px;
-}
-#printRoot .doc-subtitle {
-  text-align: center;
-  font-size: 11px;
-  color: #333;
-  margin-bottom: 8px;
-}
+    #printRoot table.schedule-print {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9.5px;
+      table-layout: fixed;
+    }
+    #printRoot table.schedule-print th,
+    #printRoot table.schedule-print td {
+      border: 1px solid #000;
+      padding: 3px 4px;
+      vertical-align: top;
+      word-wrap: break-word;
+    }
+    #printRoot table.schedule-print thead th {
+      background: #dbeafe;
+      color: #0f2b4f;
+      font-size: 10px;
+      font-weight: 800;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 5px 4px;
+    }
+    #printRoot table.schedule-print th.time-col {
+      width: 90px;
+      text-align: left;
+      padding-left: 6px;
+    }
+    #printRoot table.schedule-print td.time-cell {
+      background: #f9fafb;
+      font-weight: 700;
+      font-size: 9px;
+      text-align: left;
+      color: #0f2b4f;
+      line-height: 1.25;
+    }
+    #printRoot table.schedule-print td.time-cell .slot-lbl {
+      font-weight: 500;
+      color: #555;
+      font-size: 8px;
+      text-transform: uppercase;
+    }
+    #printRoot table.schedule-print td.center-cell {
+      text-align: center;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 8px 4px;
+    }
+    #printRoot table.schedule-print td.center-cell.ceremony { background: #e0e7ff; color: #1e40af; }
+    #printRoot table.schedule-print td.center-cell.break    { background: #fff3cd; color: #856404; }
 
-#printRoot .info-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-bottom: 8px;
-  font-size: 11px;
-}
-#printRoot .info-table td {
-  padding: 3px 6px;
-  border: 1px solid #000;
-  vertical-align: top;
-}
-#printRoot .info-table td.lbl {
-  font-weight: 700;
-  background: #f3f4f6;
-  width: 14%;
-  white-space: nowrap;
-}
+    #printRoot .print-entry {
+      margin-bottom: 3px;
+      font-size: 9.5px;
+      line-height: 1.25;
+    }
+    #printRoot .print-entry:last-child { margin-bottom: 0; }
+    #printRoot .print-entry .subj {
+      font-weight: 700;
+      color: #000;
+    }
+    #printRoot .print-entry .spec {
+      font-size: 8px;
+      font-weight: 700;
+      color: #5b21b6;
+      text-transform: uppercase;
+    }
+    #printRoot .print-entry .tchr {
+      color: #333;
+      font-size: 9px;
+    }
+    #printRoot .print-entry .rm {
+      color: #166534;
+      font-size: 8.5px;
+    }
 
-#printRoot table.schedule-print {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 9.5px;
-  table-layout: fixed;
-}
-#printRoot table.schedule-print th,
-#printRoot table.schedule-print td {
-  border: 1px solid #000;
-  padding: 3px 4px;
-  vertical-align: top;
-  word-wrap: break-word;
-}
-#printRoot table.schedule-print thead th {
-  background: #dbeafe;
-  color: #0f2b4f;
-  font-size: 10px;
-  font-weight: 800;
-  text-align: center;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  padding: 5px 4px;
-}
-#printRoot table.schedule-print th.time-col {
-  width: 90px;
-  text-align: left;
-  padding-left: 6px;
-}
-#printRoot table.schedule-print td.time-cell {
-  background: #f9fafb;
-  font-weight: 700;
-  font-size: 9px;
-  text-align: left;
-  color: #0f2b4f;
-  line-height: 1.25;
-}
-#printRoot table.schedule-print td.time-cell .slot-lbl {
-  font-weight: 500;
-  color: #555;
-  font-size: 8px;
-  text-transform: uppercase;
-}
-#printRoot table.schedule-print td.center-cell {
-  text-align: center;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  padding: 8px 4px;
-}
-#printRoot table.schedule-print td.center-cell.ceremony { background: #e0e7ff; color: #1e40af; }
-#printRoot table.schedule-print td.center-cell.break    { background: #fff3cd; color: #856404; }
+    #printRoot .signatories {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 20px;
+      margin-top: 22px;
+      page-break-inside: avoid;
+    }
+    #printRoot .sig-block { text-align: center; font-size: 10.5px; }
+    #printRoot .sig-block .sig-label {
+      font-size: 9.5px;
+      color: #333;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 34px;
+    }
+    #printRoot .sig-block .sig-name {
+      font-weight: 800;
+      text-transform: uppercase;
+      border-top: 1px solid #000;
+      padding-top: 3px;
+      margin-top: 3px;
+      font-size: 11px;
+    }
+    #printRoot .sig-block .sig-pos {
+      font-size: 9.5px;
+      color: #333;
+      font-style: italic;
+    }
 
-#printRoot .print-entry {
-  margin-bottom: 3px;
-  font-size: 9.5px;
-  line-height: 1.25;
-}
-#printRoot .print-entry:last-child { margin-bottom: 0; }
-#printRoot .print-entry .subj {
-  font-weight: 700;
-  color: #000;
-}
-#printRoot .print-entry .spec {
-  font-size: 8px;
-  font-weight: 700;
-  color: #5b21b6;
-  text-transform: uppercase;
-}
-#printRoot .print-entry .tchr {
-  color: #333;
-  font-size: 9px;
-}
-#printRoot .print-entry .rm {
-  color: #166534;
-  font-size: 8.5px;
-}
-
-#printRoot .signatories {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 20px;
-  margin-top: 22px;
-  page-break-inside: avoid;
-}
-#printRoot .sig-block { text-align: center; font-size: 10.5px; }
-#printRoot .sig-block .sig-label {
-  font-size: 9.5px;
-  color: #333;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 34px;
-}
-#printRoot .sig-block .sig-name {
-  font-weight: 800;
-  text-transform: uppercase;
-  border-top: 1px solid #000;
-  padding-top: 3px;
-  margin-top: 3px;
-  font-size: 11px;
-}
-#printRoot .sig-block .sig-pos {
-  font-size: 9.5px;
-  color: #333;
-  font-style: italic;
-}
-
-#printRoot .doc-footer {
-  margin-top: 14px;
-  border-top: 1px solid #999;
-  padding-top: 5px;
-  display: flex;
-  justify-content: space-between;
-  font-size: 8.5px;
-  color: #666;
-}
+    #printRoot .doc-footer {
+      margin-top: 14px;
+      border-top: 1px solid #999;
+      padding-top: 5px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 8.5px;
+      color: #666;
+    }
   </style>
 </head>
 <body>
@@ -419,8 +419,8 @@
         <h1 id="pageTitle">📅 Class Program</h1>
         <div class="meta" id="pageMeta"></div>
       </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a href="admin-bulk.html" style="color:#fff;text-decoration:none;padding:8px 16px;border:1px solid rgba(255,255,255,0.3);border-radius:8px;font-size:13px;">🚀 Bulk Tools</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="admin-bulk.html">🚀 Bulk Tools</a>
         <a href="sf1.html">← Back to SF1</a>
       </div>
     </div>
@@ -442,13 +442,19 @@
       </div>
 
       <div class="toolbar">
-  <button class="btn primary" id="btnPrint">🖨 Print / Save as PDF</button>
-  <button class="btn outline" id="btnExport">📥 Export to Excel</button>
-  <button class="btn outline" id="btnRefresh">🔄 Refresh</button>
-  <button class="btn warning admin-only" id="btnCopyTerm">📋 Copy from Term</button>
-  <button class="btn danger admin-only" id="btnClearTerm">🗑 Clear Term</button>
-  <span id="entryCount" style="margin-left:auto;font-size:13px;color:#6b7280;align-self:center;"></span>
-</div>
+        <button class="btn primary" id="btnPrint">🖨 Print / Save as PDF</button>
+        <button class="btn outline" id="btnExport">📥 Export to Excel</button>
+        <button class="btn outline" id="btnRefresh">🔄 Refresh</button>
+        <button class="btn success editor-only" id="btnAutoAssign">✨ Auto-Assign Teachers</button>
+        <button class="btn warning admin-only" id="btnCopyTerm">📋 Copy from Term</button>
+        <button class="btn danger admin-only" id="btnClearTerm">🗑 Clear Term</button>
+        <span id="entryCount" style="margin-left:auto;font-size:13px;color:#6b7280;align-self:center;"></span>
+      </div>
+
+      <div class="load-banner" id="loadBanner">
+        <div id="loadSummaryText">DepEd DO 005, s. 2024 Cross-Level Load Check: 30.00h/wk ordinary ceiling · 5.00h/wk adviser credit</div>
+        <div id="loadPills" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      </div>
 
       <div class="grid-wrap">
         <table class="schedule" id="scheduleTable">
@@ -498,7 +504,6 @@
             </div>
           </div>
 
-          <!-- Quick-Add chips (dynamic — shows specializations already in this class) -->
           <div class="quick-chips-wrap" id="quickChipsWrap" style="display:none;">
             <div class="quick-chips-label">⚡ Quick Add — click to auto-fill</div>
             <div class="quick-chips" id="quickChips"></div>
@@ -510,7 +515,6 @@
             <div class="hint">Pick from the list. Use "Custom" if you need something not listed.</div>
           </div>
 
-          <!-- Custom subject input (only shown if "Custom" selected) -->
           <div class="form-group" id="customSubjectGroup" style="display:none;">
             <label>Custom Subject Code</label>
             <input type="text" id="f-customSubject" placeholder="e.g., TLE-ELECTRONICS" />
@@ -521,6 +525,7 @@
             <select id="f-teacherUid">
               <option value="">— Assign later —</option>
             </select>
+            <div class="hint" id="teacherSlotHint">Shows cross-level availability and DepEd DO 005, s. 2024 weekly hours.</div>
           </div>
 
           <div class="form-group" id="specGroup">
@@ -531,7 +536,7 @@
             <div class="hint">Required for TLE rotation slots. Leave empty for regular subjects.</div>
           </div>
 
-            <div class="form-group">
+          <div class="form-group">
             <label>Room (optional)</label>
             <input type="text" id="f-room" list="f-room-list" placeholder="e.g., RM-101" />
             <datalist id="f-room-list"></datalist>
@@ -555,143 +560,143 @@
     </div>
   </div>
 
-<!-- Copy Term Modal -->
-<div class="modal" id="copyTermModal">
-  <div class="modal-panel" style="max-width:520px;">
-    <div class="modal-head">
-      <h3>📋 Copy Term</h3>
-      <button class="close" data-close-copy>✕</button>
-    </div>
-    <div class="modal-body">
-      <p style="margin:0 0 16px;color:#4b5563;font-size:14px;">
-        Duplicate all entries from a source term into the current term.
-        Existing entries with the same day, slot, subject, and teacher will be skipped.
-      </p>
-
-      <div class="form-group">
-        <label>Copy FROM</label>
-        <select id="copyFromTerm">
-          <option value="1">Term 1</option>
-          <option value="2">Term 2</option>
-          <option value="3">Term 3</option>
-        </select>
+  <!-- Copy Term Modal -->
+  <div class="modal" id="copyTermModal">
+    <div class="modal-panel" style="max-width:520px;">
+      <div class="modal-head">
+        <h3>📋 Copy Term</h3>
+        <button class="close" data-close-copy>✕</button>
       </div>
+      <div class="modal-body">
+        <p style="margin:0 0 16px;color:#4b5563;font-size:14px;">
+          Duplicate all entries from a source term into the current term.
+          Existing entries with the same day, slot, subject, and teacher will be skipped.
+        </p>
 
-      <div class="form-group">
-  <label>Copy TO</label>
-  <select id="copyToTerm">
-    <option value="1">Term 1</option>
-    <option value="2">Term 2</option>
-    <option value="3">Term 3</option>
-  </select>
-  <div class="hint">Pick any term — duplicates are skipped automatically.</div>
-</div>
-
-      <div class="form-group">
-        <label>Options</label>
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#374151;text-transform:none;letter-spacing:0;font-weight:500;margin-bottom:6px;">
-          <input type="checkbox" id="copyToOtherTerms" />
-          Also copy to <strong>all other empty terms</strong> (skips non-empty terms)
-        </label>
-      </div>
-
-      <div id="copyPreviewInfo" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;font-size:13px;color:#1e40af;">
-        Ready to copy.
-      </div>
-    </div>
-    <div class="modal-foot">
-      <button class="btn outline" data-close-copy>Cancel</button>
-      <button class="btn success" id="btnConfirmCopy">📋 Copy Entries</button>
-    </div>
-  </div>
-</div>
-
-<!-- Print Options Modal -->
-<div class="modal" id="printModal">
-  <div class="modal-panel" style="max-width:680px;">
-    <div class="modal-head">
-      <h3>🖨 Print Options</h3>
-      <button class="close" data-close-print>✕</button>
-    </div>
-    <div class="modal-body">
-      <p style="margin:0 0 16px;color:#4b5563;font-size:13px;">
-        Fine-tune the signatories for <strong>this print only</strong>. Your Admin → ILAW Settings defaults are untouched.
-      </p>
-
-      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
-        <div style="font-size:11px;font-weight:800;color:#1e40af;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">✍️ Prepared by</div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>Label</label>
-            <input type="text" id="p-preparedLabel" placeholder="Prepared by:" />
-          </div>
-          <div class="form-group">
-            <label>Name</label>
-            <input type="text" id="p-preparedName" placeholder="Adviser name" />
-          </div>
+        <div class="form-group">
+          <label>Copy FROM</label>
+          <select id="copyFromTerm">
+            <option value="1">Term 1</option>
+            <option value="2">Term 2</option>
+            <option value="3">Term 3</option>
+          </select>
         </div>
-        <div class="form-group" style="margin-bottom:0;">
-          <label>Position</label>
-          <input type="text" id="p-preparedPosition" placeholder="Class Adviser" />
+
+        <div class="form-group">
+          <label>Copy TO</label>
+          <select id="copyToTerm">
+            <option value="1">Term 1</option>
+            <option value="2">Term 2</option>
+            <option value="3">Term 3</option>
+          </select>
+          <div class="hint">Pick any term — duplicates are skipped automatically.</div>
+        </div>
+
+        <div class="form-group">
+          <label>Options</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#374151;text-transform:none;letter-spacing:0;font-weight:500;margin-bottom:6px;">
+            <input type="checkbox" id="copyToOtherTerms" />
+            Also copy to <strong>all other empty terms</strong> (skips non-empty terms)
+          </label>
+        </div>
+
+        <div id="copyPreviewInfo" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;font-size:13px;color:#1e40af;">
+          Ready to copy.
         </div>
       </div>
-
-      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
-        <div style="font-size:11px;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">✅ Reviewed by</div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>Label</label>
-            <input type="text" id="p-reviewedLabel" placeholder="Reviewed by:" />
-          </div>
-          <div class="form-group">
-            <label>Name</label>
-            <input type="text" id="p-reviewedName" placeholder="Principal / DIC name" />
-          </div>
-        </div>
-        <div class="form-group" style="margin-bottom:0;">
-          <label>Position</label>
-          <input type="text" id="p-reviewedPosition" placeholder="School Principal" />
-        </div>
+      <div class="modal-foot">
+        <button class="btn outline" data-close-copy>Cancel</button>
+        <button class="btn success" id="btnConfirmCopy">📋 Copy Entries</button>
       </div>
-
-      <div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
-        <div style="font-size:11px;font-weight:800;color:#92400e;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">🏛️ Approved by</div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>Label</label>
-            <input type="text" id="p-approvedLabel" placeholder="Approved:" />
-          </div>
-          <div class="form-group">
-            <label>Name</label>
-            <input type="text" id="p-approvedName" placeholder="Approver name" />
-          </div>
-        </div>
-        <div class="form-group" style="margin-bottom:0;">
-          <label>Position</label>
-          <input type="text" id="p-approvedPosition" placeholder="Approving Authority" />
-        </div>
-      </div>
-
-      <div class="form-group" style="margin-bottom:0;">
-        <label>Display Options</label>
-        <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#374151;text-transform:none;letter-spacing:0;font-weight:500;margin-right:16px;cursor:pointer;">
-          <input type="checkbox" id="p-showSignatories" checked />
-          Show signatories
-        </label>
-        <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#374151;text-transform:none;letter-spacing:0;font-weight:500;cursor:pointer;">
-          <input type="checkbox" id="p-showPageNumbers" checked />
-          Show page numbers
-        </label>
-      </div>
-    </div>
-    <div class="modal-foot">
-      <button class="btn outline" data-close-print>Cancel</button>
-      <button class="btn primary" id="btnPrintNow">🖨 Print Now</button>
     </div>
   </div>
-</div>
 
-<div id="printRoot"></div>
+  <!-- Print Options Modal -->
+  <div class="modal" id="printModal">
+    <div class="modal-panel" style="max-width:680px;">
+      <div class="modal-head">
+        <h3>🖨 Print Options</h3>
+        <button class="close" data-close-print>✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0 0 16px;color:#4b5563;font-size:13px;">
+          Fine-tune the signatories for <strong>this print only</strong>. Your Admin → ILAW Settings defaults are untouched.
+        </p>
+
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
+          <div style="font-size:11px;font-weight:800;color:#1e40af;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">✍️ Prepared by</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Label</label>
+              <input type="text" id="p-preparedLabel" placeholder="Prepared by:" />
+            </div>
+            <div class="form-group">
+              <label>Name</label>
+              <input type="text" id="p-preparedName" placeholder="Adviser name" />
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Position</label>
+            <input type="text" id="p-preparedPosition" placeholder="Class Adviser" />
+          </div>
+        </div>
+
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
+          <div style="font-size:11px;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">✅ Reviewed by</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Label</label>
+              <input type="text" id="p-reviewedLabel" placeholder="Reviewed by:" />
+            </div>
+            <div class="form-group">
+              <label>Name</label>
+              <input type="text" id="p-reviewedName" placeholder="Principal / DIC name" />
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Position</label>
+            <input type="text" id="p-reviewedPosition" placeholder="School Principal" />
+          </div>
+        </div>
+
+        <div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
+          <div style="font-size:11px;font-weight:800;color:#92400e;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">🏛️ Approved by</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Label</label>
+              <input type="text" id="p-approvedLabel" placeholder="Approved:" />
+            </div>
+            <div class="form-group">
+              <label>Name</label>
+              <input type="text" id="p-approvedName" placeholder="Approver name" />
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Position</label>
+            <input type="text" id="p-approvedPosition" placeholder="Approving Authority" />
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label>Display Options</label>
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#374151;text-transform:none;letter-spacing:0;font-weight:500;margin-right:16px;cursor:pointer;">
+            <input type="checkbox" id="p-showSignatories" checked />
+            Show signatories
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#374151;text-transform:none;letter-spacing:0;font-weight:500;cursor:pointer;">
+            <input type="checkbox" id="p-showPageNumbers" checked />
+            Show page numbers
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn outline" data-close-print>Cancel</button>
+        <button class="btn primary" id="btnPrintNow">🖨 Print Now</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="printRoot"></div>
   <div id="toast" class="toast"></div>
 
   <script type="module">
@@ -700,11 +705,7 @@
     import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getCurrentUserProfile } from "./assets/js/roles.js";
     import { loadTimeSlots, ensureTimeSlotsExist, formatTime, slotTypeClass } from "./assets/js/schedule-config.js";
-    import {
-      SPECIALIZATION_GROUPS,
-      SUBJECT_GROUPS,
-      getSpecializationColor,
-    } from "./assets/js/specializations.js";
+    import { getSpecializationColor } from "./assets/js/specializations.js";
     import "./assets/js/program-store.js";
     import "./assets/js/sf1-store.js";
     import "./assets/js/ilaw-config.js";
@@ -713,12 +714,19 @@
     const params = new URLSearchParams(location.search);
     const CLASS_ID = params.get("id");
 
+    const ORDINARY_WEEKLY_CAP_MINS = 1800; // 30.00 hrs/week (DO 005, s. 2024)
+    const ADVISORY_WEEKLY_CREDIT_MINS = 300; // 5.00 hrs/week equivalent (includes HGP)
+
     let CURRENT_USER = null;
     let CURRENT_PROFILE = null;
     let CLASS_INFO = null;
+    let ALL_CLASSES = [];
     let TIME_SLOTS = [];
     let ALL_USERS = [];
     let PROGRAM = [];
+    let CROSS_LEVEL_ENTRIES = [];
+    let TEACHER_LOAD_MAP = new Map();
+    let CACHED_ILAW_CFG = {};
     let SELECTED_TERM = 1;
     let CAN_EDIT = false;
 
@@ -739,7 +747,6 @@
       toastTimer = setTimeout(() => t.className = "toast", 3000);
     }
 
-            // AUTH
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         location.replace("login.html?next=" + encodeURIComponent(location.pathname + location.search));
@@ -748,14 +755,12 @@
       CURRENT_USER = user;
       CURRENT_PROFILE = await getCurrentUserProfile();
 
-      // ============================================================
-      // Preload logos (NON-BLOCKING — fire and forget)
-      // ============================================================
       (function preloadLogos() {
         try {
           if (!window.ILAWConfig || !window.ILAWConfig.load) return;
           window.ILAWConfig.load().then(cfg => {
             if (!cfg) return;
+            CACHED_ILAW_CFG = cfg;
             [cfg.depedLogo, cfg.schoolLogo, cfg.rightLogo]
               .filter(Boolean)
               .forEach(url => { new Image().src = url; });
@@ -771,7 +776,8 @@
       }
 
       try {
-        CLASS_INFO = await window.SF1.getClass(CLASS_ID);
+        ALL_CLASSES = await window.SF1.listClasses();
+        CLASS_INFO = ALL_CLASSES.find(c => c.id === CLASS_ID) || await window.SF1.getClass(CLASS_ID);
       } catch (e) {
         $("loading").innerHTML = '<div style="color:#b91c1c;">Failed to load class.</div>';
         return;
@@ -785,8 +791,9 @@
       const isAdmin = CURRENT_PROFILE?.primaryRole === "admin" || CURRENT_PROFILE?.isSuperAdmin;
       const isAdviser = CLASS_INFO.adviserUid === CURRENT_USER.uid;
       const canManageRoster = CURRENT_PROFILE?.permissions?.canManageRoster === true;
-      CAN_EDIT = isAdmin || isAdviser || (canManageRoster && CLASS_INFO.teacherUids.includes(CURRENT_USER.uid));
+      CAN_EDIT = isAdmin || isAdviser || (canManageRoster && (CLASS_INFO.teacherUids || []).includes(CURRENT_USER.uid));
 
+      if (CAN_EDIT) document.body.classList.add("can-edit");
       if (isAdmin) document.body.classList.add("is-admin");
 
       try { TIME_SLOTS = await ensureTimeSlotsExist(); }
@@ -795,10 +802,10 @@
       await loadUsers();
 
       populateTimeSlotDropdown();
-      populateSubjectDropdown();
+      await populateSubjectDropdown();
       populateSpecializationDropdown();
       populateUserDropdown();
-      loadRoomOptions();
+      await loadRoomOptions();
 
       renderHeader();
       attachHandlers();
@@ -821,7 +828,7 @@
       const parts = [];
       if (CLASS_INFO.schoolYear) parts.push("📅 " + CLASS_INFO.schoolYear);
       if (CLASS_INFO.curriculum) parts.push("🎓 " + CLASS_INFO.curriculum);
-      if (CLASS_INFO.adviserName) parts.push("👤 " + CLASS_INFO.adviserName);
+      if (CLASS_INFO.adviserName) parts.push("👤 Adviser: " + CLASS_INFO.adviserName);
 
       $("pageMeta").innerHTML = parts.map(p => `<span>${esc(p)}</span>`).join("");
     }
@@ -842,19 +849,17 @@
       });
     }
 
-        async function populateSubjectDropdown() {
+    async function populateSubjectDropdown() {
       const sel = $("f-subject");
       sel.innerHTML = '<option value="">-- Loading subjects... --</option>';
 
       try {
-        // Fetch from Firestore instead of hardcoded list
         const snap = await getDocs(collection(db, "subjects"));
         const subjects = snap.docs
           .map(d => ({ id: d.id, ...d.data() }))
           .filter(s => s.active !== false)
           .sort((a, b) => (a.family || "").localeCompare(b.family || ""));
 
-        // Group by family (matches admin.html grouping)
         const grouped = {};
         subjects.forEach(s => {
           const fam = s.family || "Other Subjects";
@@ -864,7 +869,6 @@
 
         sel.innerHTML = '<option value="">-- Select Subject --</option>';
 
-        // Sort families alphabetically (matches DepEd order)
         Object.keys(grouped).sort().forEach(family => {
           const optgroup = document.createElement("optgroup");
           optgroup.label = family;
@@ -880,18 +884,15 @@
           sel.appendChild(optgroup);
         });
 
-        // Add Custom option as a fallback
         const customOpt = document.createElement("option");
         customOpt.value = "__CUSTOM__";
         customOpt.textContent = "+ Add Custom Subject (not in catalog)";
         sel.appendChild(customOpt);
-
       } catch (e) {
         console.error("Failed to load subjects:", e);
         sel.innerHTML = '<option value="">Error loading subjects — check console</option>';
       }
 
-      // Handle Custom selection
       sel.addEventListener("change", () => {
         if (sel.value === "__CUSTOM__") {
           $("customSubjectGroup").style.display = "block";
@@ -902,13 +903,10 @@
       });
     }
 
-          function populateSpecializationDropdown() {
+    function populateSpecializationDropdown() {
       const sel = $("f-specialization");
       sel.innerHTML = '<option value="">— None / Not applicable —</option>';
-      
-      // ============================================================
-      // DO 009, s. 2026 — Strengthened SHS TechPro Industry Clusters
-      // ============================================================
+
       const TECHPRO_CLUSTERS = {
         "Agriculture & Agri-Fishery": [
           "Agricultural Crops Production",
@@ -979,41 +977,40 @@
         sel.appendChild(optgroup);
       });
     }
-    
-    // Helper: Extract specialization keyword from a subject name
-    function extractSpecializationFromName(name) {
-      const n = String(name || "").toUpperCase();
-      const keywords = [
-        "Automotive", "Cookery", "Dressmaking", "Tailoring", "Carpentry",
-        "Welding", "Electronics", "Electrical", "ICT", "Computer",
-        "Animation", "Programming", "Web", "Food", "Beverage",
-        "Hospitality", "Tourism", "Agriculture", "Agri",
-        "Construction", "Drafting", "Beauty", "Wellness",
-        "Refrigeration", "Plumbing", "Masonry"
-      ];
-      for (const kw of keywords) {
-        if (n.includes(kw.toUpperCase())) return kw;
-      }
-      return null;
-    }
 
-    function populateUserDropdown() {
+    function populateUserDropdown(day = "", timeSlotId = "", currentEntryId = "") {
       const sel = $("f-teacherUid");
+      const prevVal = sel.value;
       sel.innerHTML = '<option value="">— Assign later —</option>';
+      const slotKey = day && timeSlotId ? `${day}|${timeSlotId}` : "";
+
       ALL_USERS
         .filter(u => {
           const role = u.primaryRole || u.role || "student";
           return role === "teacher" || role === "admin";
         })
         .forEach(u => {
+          const load = TEACHER_LOAD_MAP.get(u.uid);
+          const hrs = load ? (load.totalMins / 60).toFixed(1) : "0.0";
+          const roleTag = load?.isAdviser ? "Adviser" : "Non-Adviser";
+
+          const busyInOtherClass = slotKey && CROSS_LEVEL_ENTRIES.some(e => {
+            if (e.classId === CLASS_ID && e.id === currentEntryId) return false;
+            const matchUid = e.teacherUid && e.teacherUid === u.uid;
+            const matchName = !e.teacherUid && e.teacherName && u.name &&
+              e.teacherName.trim().toLowerCase() === u.name.trim().toLowerCase();
+            return (matchUid || matchName) && `${e.day}|${e.timeSlotId}` === slotKey;
+          });
+
           const opt = document.createElement("option");
           opt.value = u.uid;
-          opt.textContent = `${u.name || u.email} (${u.email})`;
+          opt.textContent = `${u.name || u.email} · ${hrs}h (${roleTag})${busyInOtherClass ? " · ⛔ BUSY" : " · ✅ Free"}`;
           sel.appendChild(opt);
         });
+
+      if (prevVal) sel.value = prevVal;
     }
 
-    // ⬇️ PASTE HERE ⬇️
     async function loadRoomOptions() {
       try {
         const snap = await getDocs(collection(db, "rooms"));
@@ -1033,12 +1030,98 @@
       }
     }
 
+    async function computeCrossLevelLoads() {
+      const slotMap = new Map(TIME_SLOTS.map(s => [s.id, s]));
+      const loads = new Map();
+
+      ALL_USERS
+        .filter(u => ["teacher", "admin"].includes(u.primaryRole || u.role))
+        .forEach(u => {
+          const isAdviser = ALL_CLASSES.some(c => c.adviserUid === u.uid);
+          loads.set(u.uid, {
+            uid: u.uid,
+            name: u.name || u.email,
+            isAdviser,
+            advisoryMins: isAdviser ? ADVISORY_WEEKLY_CREDIT_MINS : 0,
+            teachingMins: 0,
+            totalMins: isAdviser ? ADVISORY_WEEKLY_CREDIT_MINS : 0,
+            busySlots: new Set(),
+            subjectCodes: Array.isArray(u.subjectCodes) ? u.subjectCodes : [],
+            specializations: Array.isArray(u.specializations) ? u.specializations : [],
+            teachingLevels: Array.isArray(u.teachingLevels) && u.teachingLevels.length
+              ? u.teachingLevels
+              : ["JHS", "SHS"],
+          });
+        });
+
+      const combined = [];
+      for (const cls of ALL_CLASSES) {
+        const entries = cls.id === CLASS_ID
+          ? PROGRAM
+          : await window.ProgramStore.listProgram(cls.id, SELECTED_TERM);
+        entries.forEach(e => combined.push({ ...e, classId: cls.id, classLabel: cls.classLabel }));
+      }
+      CROSS_LEVEL_ENTRIES = combined;
+
+      for (const e of combined) {
+        let uid = e.teacherUid;
+        if (!uid && e.teacherName) {
+          const match = ALL_USERS.find(u => (u.name || "").trim().toLowerCase() === e.teacherName.trim().toLowerCase());
+          if (match) uid = match.uid;
+        }
+        if (!uid || !loads.has(uid)) continue;
+
+        const t = loads.get(uid);
+        const slot = slotMap.get(e.timeSlotId);
+        if (!slot || slot.type === "break" || slot.type === "ceremony") continue;
+
+        t.busySlots.add(`${e.day}|${e.timeSlotId}`);
+        const isHGP = /homeroom/i.test(e.subject || "") || /homeroom/i.test(e.subjectName || "");
+        if (!(isHGP && t.isAdviser)) {
+          t.teachingMins += Number(slot.minutes) || 60;
+        }
+      }
+
+      for (const t of loads.values()) {
+        t.totalMins = t.teachingMins + t.advisoryMins;
+      }
+
+      TEACHER_LOAD_MAP = loads;
+      renderLoadBanner();
+    }
+
+    function renderLoadBanner() {
+      const pillsHost = $("loadPills");
+      if (!pillsHost) return;
+
+      const activeTeachers = Array.from(TEACHER_LOAD_MAP.values())
+        .filter(t => t.teachingMins > 0 || t.isAdviser)
+        .sort((a, b) => b.totalMins - a.totalMins);
+
+      const overCount = activeTeachers.filter(t => t.totalMins > ORDINARY_WEEKLY_CAP_MINS).length;
+      const nearCount = activeTeachers.filter(t => t.totalMins >= 1680 && t.totalMins <= ORDINARY_WEEKLY_CAP_MINS).length;
+      const unassignedCount = PROGRAM.filter(e => !e.teacherUid).length;
+
+      $("loadSummaryText").innerHTML =
+        `<strong>DepEd DO 005, s. 2024 (Term ${SELECTED_TERM} JHS + SHS):</strong> ` +
+        `30.00h/wk ordinary cap · 5.00h/wk adviser credit · ` +
+        `<strong>${unassignedCount}</strong> unassigned slot(s) in this class`;
+
+      const chips = [];
+      if (overCount) chips.push(`<span class="load-pill over">⚠️ ${overCount} teacher(s) &gt; 30.00h</span>`);
+      if (nearCount) chips.push(`<span class="load-pill warn">⚡ ${nearCount} teacher(s) near 30.00h</span>`);
+      if (!overCount && !nearCount) chips.push(`<span class="load-pill">✅ All active loads within 30.00h cap</span>`);
+
+      pillsHost.innerHTML = chips.join("");
+    }
+
     async function loadAndRender() {
       try {
         PROGRAM = await window.ProgramStore.listProgram(CLASS_ID, SELECTED_TERM);
       } catch (e) {
         PROGRAM = [];
       }
+      await computeCrossLevelLoads();
       $("loading").style.display = "none";
       $("content").style.display = "block";
       renderGrid();
@@ -1046,7 +1129,10 @@
     }
 
     function renderCount() {
-      $("entryCount").textContent = `${PROGRAM.length} entr${PROGRAM.length === 1 ? "y" : "ies"} in Term ${SELECTED_TERM}`;
+      const unassigned = PROGRAM.filter(e => !e.teacherUid).length;
+      $("entryCount").textContent =
+        `${PROGRAM.length} entr${PROGRAM.length === 1 ? "y" : "ies"} in Term ${SELECTED_TERM}` +
+        (unassigned ? ` (${unassigned} unassigned)` : "");
     }
 
     function renderGrid() {
@@ -1124,11 +1210,14 @@
     }
 
     function renderEntry(entry) {
+      const isUnassigned = !entry.teacherUid;
       const specBadge = entry.specialization
         ? `<span class="spec-badge" style="background:${getSpecializationColor(entry.specialization).border};">${esc(entry.specialization)}</span>`
         : "";
       const roomBadge = entry.room ? `<span class="room">🏠 ${esc(entry.room)}</span>` : "";
-      const teacherLine = entry.teacherName ? `<div class="teacher">${esc(entry.teacherName)}</div>` : "";
+      const teacherLine = entry.teacherName
+        ? `<div class="teacher">${esc(entry.teacherName)}</div>`
+        : `<div class="teacher missing">Unassigned</div>`;
 
       const colors = entry.specialization
         ? getSpecializationColor(entry.specialization)
@@ -1143,8 +1232,8 @@
         ` : "";
 
       return `
-        <div class="entry" data-entry-id="${esc(entry.id)}"
-             style="background:${colors.bg}; border-left-color:${colors.border};">
+        <div class="entry${isUnassigned ? " unassigned" : ""}" data-entry-id="${esc(entry.id)}"
+             style="background:${isUnassigned ? "#fffbeb" : colors.bg}; border-left-color:${colors.border};">
           <div class="subject">
             <span>${esc(entry.subject)}</span>
             ${specBadge}
@@ -1200,7 +1289,15 @@
         }
       });
 
+      $("f-day").addEventListener("change", () =>
+        populateUserDropdown($("f-day").value, $("f-timeSlotId").value, $("f-entryId").value)
+      );
+      $("f-timeSlotId").addEventListener("change", () =>
+        populateUserDropdown($("f-day").value, $("f-timeSlotId").value, $("f-entryId").value)
+      );
+
       $("btnSaveEntry").addEventListener("click", saveEntry);
+      $("btnAutoAssign").addEventListener("click", autoAssignUnassignedTeachers);
 
       document.querySelectorAll("[data-close]").forEach(btn => {
         btn.addEventListener("click", () => $("entryModal").classList.remove("show"));
@@ -1210,26 +1307,93 @@
       });
 
       $("btnPrint").addEventListener("click", openPrintModal);
-$("btnPrintNow").addEventListener("click", doPrint);
+      $("btnPrintNow").addEventListener("click", doPrint);
 
-document.querySelectorAll("[data-close-print]").forEach(b => {
-  b.addEventListener("click", () => $("printModal").classList.remove("show"));
-});
-$("printModal").addEventListener("click", e => {
-  if (e.target === $("printModal")) $("printModal").classList.remove("show");
-});
+      document.querySelectorAll("[data-close-print]").forEach(b => {
+        b.addEventListener("click", () => $("printModal").classList.remove("show"));
+      });
+      $("printModal").addEventListener("click", e => {
+        if (e.target === $("printModal")) $("printModal").classList.remove("show");
+      });
+
       $("btnExport").addEventListener("click", exportToExcel);
       $("btnRefresh").addEventListener("click", loadAndRender);
       $("btnClearTerm").addEventListener("click", clearTerm);
-        // ---- Copy Term ----
-  $("btnCopyTerm").addEventListener("click", openCopyTermModal);
-  $("btnConfirmCopy").addEventListener("click", doCopyTerm);
-  document.querySelectorAll("[data-close-copy]").forEach(b => {
-    b.addEventListener("click", () => $("copyTermModal").classList.remove("show"));
-  });
-  $("copyTermModal").addEventListener("click", e => {
-    if (e.target === $("copyTermModal")) $("copyTermModal").classList.remove("show");
-  });
+
+      $("btnCopyTerm").addEventListener("click", openCopyTermModal);
+      $("btnConfirmCopy").addEventListener("click", doCopyTerm);
+      document.querySelectorAll("[data-close-copy]").forEach(b => {
+        b.addEventListener("click", () => $("copyTermModal").classList.remove("show"));
+      });
+      $("copyTermModal").addEventListener("click", e => {
+        if (e.target === $("copyTermModal")) $("copyTermModal").classList.remove("show");
+      });
+    }
+
+    async function autoAssignUnassignedTeachers() {
+      const unassigned = PROGRAM.filter(e => !e.teacherUid);
+      if (!unassigned.length) {
+        toast(`✓ All entries in Term ${SELECTED_TERM} already have teachers assigned`, "success");
+        return;
+      }
+
+      const btn = $("btnAutoAssign");
+      btn.disabled = true;
+      btn.textContent = "Assigning…";
+
+      try {
+        await computeCrossLevelLoads();
+        const slotMap = new Map(TIME_SLOTS.map(s => [s.id, s]));
+        const level = /grade\s*(11|12)|\bshs\b/i.test(CLASS_INFO.gradeLevel || "") ? "SHS" : "JHS";
+
+        let assignedCount = 0;
+
+        for (const entry of unassigned) {
+          const slot = slotMap.get(entry.timeSlotId);
+          if (!slot || slot.type === "break" || slot.type === "ceremony") continue;
+          const slotKey = `${entry.day}|${entry.timeSlotId}`;
+
+          const candidates = Array.from(TEACHER_LOAD_MAP.values()).filter(t => {
+            if (t.busySlots.has(slotKey)) return false;
+            if (!t.teachingLevels.includes(level)) return false;
+            if (t.totalMins >= ORDINARY_WEEKLY_CAP_MINS) return false;
+
+            const codeMatch = t.subjectCodes.includes(entry.subject);
+            const specMatch = entry.specialization && t.specializations.includes(entry.specialization);
+            return codeMatch || specMatch;
+          });
+
+          candidates.sort((a, b) => a.totalMins - b.totalMins);
+
+          if (candidates.length) {
+            const chosen = candidates[0];
+            await window.ProgramStore.updateEntry(CLASS_ID, entry.id, {
+              teacherUid: chosen.uid,
+              teacherName: chosen.name,
+            });
+            chosen.busySlots.add(slotKey);
+            const isHGP = /homeroom/i.test(entry.subject || "") || /homeroom/i.test(entry.subjectName || "");
+            if (!(isHGP && chosen.isAdviser)) {
+              chosen.teachingMins += Number(slot.minutes) || 60;
+              chosen.totalMins = chosen.teachingMins + chosen.advisoryMins;
+            }
+            assignedCount++;
+          }
+        }
+
+        if (assignedCount > 0) {
+          toast(`✓ Auto-assigned ${assignedCount} of ${unassigned.length} slot(s)`, "success");
+          await loadAndRender();
+        } else {
+          toast("⚠️ No qualified free teachers matched remaining slots (check subjectCodes in Manage Users)", "error");
+        }
+      } catch (err) {
+        console.error(err);
+        toast("⚠️ " + (err.message || "Auto-assign failed"), "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✨ Auto-Assign Teachers";
+      }
     }
 
     function openEntryModal(entry) {
@@ -1240,28 +1404,29 @@ $("printModal").addEventListener("click", e => {
       $("f-day").value = entry.day || "";
       $("f-timeSlotId").value = entry.timeSlotId || "";
 
-            // Handle subject — check if it exists in the current dropdown
       const subjectOptions = Array.from($("f-subject").options).map(o => o.value);
+      Array.from($("f-subject").options).forEach(opt => {
+        if (opt.dataset.legacy) opt.remove();
+      });
+
       if (entry.subject && subjectOptions.includes(entry.subject)) {
         $("f-subject").value = entry.subject;
         $("customSubjectGroup").style.display = "none";
       } else if (entry.subject) {
-        // Legacy subject not in catalog — add a temporary option so it doesn't break
         const legacyOpt = document.createElement("option");
         legacyOpt.value = entry.subject;
         legacyOpt.textContent = `⚠️ ${entry.subjectName || entry.subject} (legacy — not in catalog)`;
         legacyOpt.style.color = "#dc2626";
+        legacyOpt.dataset.legacy = "1";
         $("f-subject").appendChild(legacyOpt);
         $("f-subject").value = entry.subject;
         $("customSubjectGroup").style.display = "none";
-        
-        // Warn the admin
-        console.warn(`Legacy subject "${entry.subject}" not in catalog. User should re-link this to a catalog subject.`);
       } else {
         $("f-subject").value = "";
         $("customSubjectGroup").style.display = "none";
       }
 
+      populateUserDropdown(entry.day || "", entry.timeSlotId || "", entry.id || "");
       $("f-teacherUid").value = entry.teacherUid || "";
       $("f-specialization").value = entry.specialization || "";
       $("f-room").value = entry.room || "";
@@ -1274,21 +1439,17 @@ $("printModal").addEventListener("click", e => {
       const wrap = $("quickChipsWrap");
       const host = $("quickChips");
 
-      // Get specializations already used in this class
       const usedSpecs = new Set();
       PROGRAM.forEach(e => {
         if (e.specialization) usedSpecs.add(e.specialization);
       });
 
-      // Also add a starter list of common TLE specializations
-      // Use the same specializations as the dropdown (not hardcoded)
       const availableSpecs = Array.from($("f-specialization").options)
         .map(o => o.value)
         .filter(Boolean);
       availableSpecs.slice(0, 6).forEach(s => usedSpecs.add(s));
 
       const list = Array.from(usedSpecs).slice(0, 10);
-
       if (!list.length) {
         wrap.style.display = "none";
         return;
@@ -1296,24 +1457,18 @@ $("printModal").addEventListener("click", e => {
 
       wrap.style.display = "block";
       host.innerHTML = list.map(spec => {
-        const color = getSpecializationColor(spec);
         const cls = spec.toLowerCase().replace(/[^a-z]/g, "");
-        return `<button type="button" class="chip chip-${cls}" data-quick-spec="${esc(spec)}">
-          🎯 ${esc(spec)}
-        </button>`;
+        return `<button type="button" class="chip chip-${cls}" data-quick-spec="${esc(spec)}">🎯 ${esc(spec)}</button>`;
       }).join("");
 
-      // Attach click handlers
       host.querySelectorAll("[data-quick-spec]").forEach(btn => {
         btn.addEventListener("click", () => {
           const spec = btn.dataset.quickSpec;
-          // Auto-fill subject based on grade level
           const gradeMatch = (CLASS_INFO.gradeLevel || "").match(/\d+/);
           const gradeNum = gradeMatch ? gradeMatch[0] : "";
           const subjectCode = "TLE-" + spec.toUpperCase().replace(/\s+/g, "-");
           const fallbackTLE = "TLE" + gradeNum;
 
-          // Try TLE-{SPEC} first, then TLE{grade}
           const subjectOptions = Array.from($("f-subject").options).map(o => o.value);
           if (subjectOptions.includes(subjectCode)) {
             $("f-subject").value = subjectCode;
@@ -1343,22 +1498,17 @@ $("printModal").addEventListener("click", e => {
         const day = $("f-day").value;
         const timeSlotId = $("f-timeSlotId").value;
 
-        // Resolve subject — save code, not display name
         let subject = $("f-subject").value;
-        let subjectName = subject; // Default
+        let subjectName = subject;
 
         if (subject === "__CUSTOM__") {
           subject = $("f-customSubject").value.trim();
           subjectName = subject;
         } else {
-          // Extract display name from the selected option
           const selectedOption = $("f-subject").selectedOptions[0];
           if (selectedOption) {
-            // Format is "Display Name (CODE)"
             const match = selectedOption.textContent.match(/^(.*?)\s+\((.*?)\)\s*$/);
-            if (match) {
-              subjectName = match[1].trim();
-            }
+            if (match) subjectName = match[1].trim();
           }
         }
 
@@ -1378,9 +1528,9 @@ $("printModal").addEventListener("click", e => {
           if (t) teacherName = t.name || t.email;
         }
 
-          const data = {
+        const data = {
           day, timeSlotId, term: SELECTED_TERM,
-          subject, subjectName,   // ← Now saves BOTH code and display name
+          subject, subjectName,
           teacherUid, teacherName,
           specialization, room, entryType,
         };
@@ -1414,108 +1564,94 @@ $("printModal").addEventListener("click", e => {
       }
     }
 
-    // ============================================================
-// COPY TERM
-// ============================================================
-function openCopyTermModal() {
-  const modal = $("copyTermModal");
-  modal.classList.add("show");
+    function openCopyTermModal() {
+      const modal = $("copyTermModal");
+      modal.classList.add("show");
 
-  const fromSel = $("copyFromTerm");
-  const toSel = $("copyToTerm");
+      const fromSel = $("copyFromTerm");
+      const toSel = $("copyToTerm");
 
-  // Enable all options in both dropdowns
-  Array.from(fromSel.options).forEach(opt => opt.disabled = false);
-  Array.from(toSel.options).forEach(opt => opt.disabled = false);
+      Array.from(fromSel.options).forEach(opt => opt.disabled = false);
+      Array.from(toSel.options).forEach(opt => opt.disabled = false);
 
-  // Default: FROM = currently selected term, TO = first different term
-  fromSel.value = String(SELECTED_TERM);
-  const otherTerm = [1, 2, 3].find(t => t !== SELECTED_TERM);
-  toSel.value = String(otherTerm || 2);
+      fromSel.value = String(SELECTED_TERM);
+      const otherTerm = [1, 2, 3].find(t => t !== SELECTED_TERM);
+      toSel.value = String(otherTerm || 2);
+      toSel.disabled = false;
 
-  // Remove the "disabled" attribute on TO
-  toSel.disabled = false;
-
-  // Update preview + wire changes
-  updateCopyPreview();
-  fromSel.onchange = updateCopyPreview;
-  toSel.onchange = updateCopyPreview;
-  $("copyToOtherTerms").onchange = updateCopyPreview;
-}
-
-function updateCopyPreview() {
-  const fromTerm = parseInt($("copyFromTerm").value, 10);
-  const toTerm = parseInt($("copyToTerm").value, 10);
-  const toOther = $("copyToOtherTerms").checked;
-
-  // Count entries in the FROM term (from any source — we'll fetch fresh)
-  const sourceCount = PROGRAM.filter(e => Number(e.term) === fromTerm).length;
-
-  const info = $("copyPreviewInfo");
-  if (fromTerm === toTerm) {
-    info.innerHTML = `⚠️ <strong>Source and target are the same term.</strong> Pick different terms.`;
-    info.style.background = "#fef2f2";
-    info.style.borderColor = "#fecaca";
-    info.style.color = "#991b1b";
-    return;
-  }
-
-  info.style.background = "#eff6ff";
-  info.style.borderColor = "#bfdbfe";
-  info.style.color = "#1e40af";
-
-  info.innerHTML = `
-    <strong>Will copy:</strong> ${sourceCount} entries from <strong>Term ${fromTerm}</strong> 
-    into <strong>Term ${toTerm}</strong>${toOther ? " and all other terms" : ""}.
-    <br><span style="color:#6b7280;font-size:12px;">Duplicates will be skipped automatically.</span>
-  `;
-}
-
-async function doCopyTerm() {
-  const btn = $("btnConfirmCopy");
-  const fromTerm = parseInt($("copyFromTerm").value, 10);
-  const toTerm = parseInt($("copyToTerm").value, 10);
-  const toOther = $("copyToOtherTerms").checked;
-
-  if (fromTerm === toTerm) {
-    toast("⚠️ Source and target terms must be different", "error");
-    return;
-  }
-
-  btn.disabled = true;
-  btn.textContent = "Copying…";
-
-  const targets = [toTerm];
-  if (toOther) {
-    [1, 2, 3].forEach(t => {
-      if (t !== toTerm && t !== fromTerm) targets.push(t);
-    });
-  }
-
-  let totalCopied = 0;
-  let totalSkipped = 0;
-  let totalErrors = 0;
-
-  try {
-    for (const t of targets) {
-      const result = await window.ProgramStore.copyTerm(CLASS_ID, fromTerm, t);
-      totalCopied += result.copied;
-      totalSkipped += result.skipped;
-      totalErrors += result.errors || 0;
+      updateCopyPreview();
+      fromSel.onchange = updateCopyPreview;
+      toSel.onchange = updateCopyPreview;
+      $("copyToOtherTerms").onchange = updateCopyPreview;
     }
 
-    toast(`✓ Copied ${totalCopied} entries${totalSkipped ? ` (${totalSkipped} skipped)` : ""}`, "success");
+    function updateCopyPreview() {
+      const fromTerm = parseInt($("copyFromTerm").value, 10);
+      const toTerm = parseInt($("copyToTerm").value, 10);
+      const toOther = $("copyToOtherTerms").checked;
+      const sourceCount = PROGRAM.filter(e => Number(e.term) === fromTerm).length;
 
-    $("copyTermModal").classList.remove("show");
-    await loadAndRender();
-  } catch (e) {
-    console.error(e);
-    toast("⚠️ " + (e.message || "Copy failed"), "error");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "📋 Copy Entries";
-  }
-}
+      const info = $("copyPreviewInfo");
+      if (fromTerm === toTerm) {
+        info.innerHTML = `⚠️ <strong>Source and target are the same term.</strong> Pick different terms.`;
+        info.style.background = "#fef2f2";
+        info.style.borderColor = "#fecaca";
+        info.style.color = "#991b1b";
+        return;
+      }
+
+      info.style.background = "#eff6ff";
+      info.style.borderColor = "#bfdbfe";
+      info.style.color = "#1e40af";
+      info.innerHTML = `
+        <strong>Will copy:</strong> ${sourceCount} entries from <strong>Term ${fromTerm}</strong>
+        into <strong>Term ${toTerm}</strong>${toOther ? " and all other terms" : ""}.
+        <br><span style="color:#6b7280;font-size:12px;">Duplicates will be skipped automatically.</span>
+      `;
+    }
+
+    async function doCopyTerm() {
+      const btn = $("btnConfirmCopy");
+      const fromTerm = parseInt($("copyFromTerm").value, 10);
+      const toTerm = parseInt($("copyToTerm").value, 10);
+      const toOther = $("copyToOtherTerms").checked;
+
+      if (fromTerm === toTerm) {
+        toast("⚠️ Source and target terms must be different", "error");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Copying…";
+
+      const targets = [toTerm];
+      if (toOther) {
+        [1, 2, 3].forEach(t => {
+          if (t !== toTerm && t !== fromTerm) targets.push(t);
+        });
+      }
+
+      let totalCopied = 0;
+      let totalSkipped = 0;
+
+      try {
+        for (const t of targets) {
+          const result = await window.ProgramStore.copyTerm(CLASS_ID, fromTerm, t);
+          totalCopied += result.copied;
+          totalSkipped += result.skipped;
+        }
+
+        toast(`✓ Copied ${totalCopied} entries${totalSkipped ? ` (${totalSkipped} skipped)` : ""}`, "success");
+        $("copyTermModal").classList.remove("show");
+        await loadAndRender();
+      } catch (e) {
+        console.error(e);
+        toast("⚠️ " + (e.message || "Copy failed"), "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "📋 Copy Entries";
+      }
+    }
 
     function exportToExcel() {
       if (!PROGRAM.length) {
@@ -1569,268 +1705,242 @@ async function doCopyTerm() {
       toast("✓ Exported", "success");
     }
 
-    // ============================================================
-// CLASS PROGRAM — OFFICIAL DepEd PRINT ENGINE
-// Reuses ILAWConfig for header/footer + supports per-print
-// signatory overrides via the Print Options modal.
-// ============================================================
-
-function getPrintConfig() {
-  const cfg = (window.ILAWConfig && window.ILAWConfig.load)
-    ? window.ILAWConfig.load()
-    : {};
-
-  return {
-    depedLogo:           cfg.depedLogo           || "",
-    schoolLogo:          cfg.schoolLogo          || "",
-    rightLogo:           cfg.rightLogo           || "",
-    headerLine1:         cfg.headerLine1         || "Republic of the Philippines",
-    headerLine2:         cfg.headerLine2         || "Department of Education",
-    region:              cfg.region              || "Region II — Cagayan Valley",
-    division:            cfg.division            || "Schools Division of Nueva Vizcaya",
-    schoolName:          cfg.schoolName          || (CLASS_INFO?.schoolName || "STA. CRUZ PINGKIAN HIGH SCHOOL"),
-    schoolAddress:       cfg.schoolAddress       || "Sta. Cruz, Kasibu, Nueva Vizcaya",
-    footerLine1:         cfg.footerLine1         || "",
-    footerLine2:         cfg.footerLine2         || "",
-    // Signatory defaults from Settings
-    preparedByLabel:     cfg.preparedByLabel     || "Prepared by:",
-    checkedByLabel:      cfg.checkedByLabel      || "Reviewed by:",
-    notedByLabel:        cfg.notedByLabel        || "Approved:",
-    defaultPrincipalName: cfg.defaultPrincipalName || "",
-    defaultPrincipalPosition: cfg.defaultPrincipalPosition || "School Principal",
-    showPageNumbers:     cfg.showPageNumbers !== false,
-    showGeneratedDate:   cfg.showGeneratedDate !== false,
-  };
-}
-
-function buildProgramPrintHTML(opts = {}) {
-  const C = getPrintConfig();
-
-  // Per-print overrides (opts wins over C)
-  const sigPrepared = {
-    label:    opts.preparedLabel    ?? C.preparedByLabel,
-    name:     opts.preparedName     ?? (CLASS_INFO.adviserName || ""),
-    position: opts.preparedPosition ?? "Class Adviser",
-  };
-  const sigReviewed = {
-    label:    opts.reviewedLabel    ?? C.checkedByLabel,
-    name:     opts.reviewedName     ?? C.defaultPrincipalName,
-    position: opts.reviewedPosition ?? C.defaultPrincipalPosition,
-  };
-  const sigApproved = {
-    label:    opts.approvedLabel    ?? C.notedByLabel,
-    name:     opts.approvedName     ?? "",
-    position: opts.approvedPosition ?? "Approving Authority",
-  };
-  const showSigs     = opts.showSignatories !== false;
-  const showPageNums = opts.showPageNumbers ?? C.showPageNumbers;
-
-// --- Header (hardcoded logo for debugging) ---
-const headerHTML = `
-  <div class="doc-header">
-    <img class="deped-logo" src="./assets/images/deped-logo.png" alt="DepEd" />
-    <div class="region">${esc(C.headerLine1)}</div>
-    <div class="division">${esc(C.headerLine2)}</div>
-    <div class="division">${esc(C.region)}</div>
-    <div class="division">${esc(C.division)}</div>
-  </div>
-`;
-
-  // --- School banner ---
-  const bannerHTML = `
-    <div class="school-banner">
-      ${C.schoolLogo ? `<img src="${esc(C.schoolLogo)}" alt="" />` : ""}
-      <div class="school-name">
-        <div class="name">${esc(C.schoolName)}</div>
-        <div class="address">${esc(C.schoolAddress)}</div>
-      </div>
-      ${C.schoolLogo ? `<img src="${esc(C.schoolLogo)}" alt="" style="visibility:hidden;" />` : ""}
-    </div>
-  `;
-
-  // --- Title ---
-  const titleHTML = `
-    <div class="doc-title">Class Program</div>
-    <div class="doc-subtitle">
-      School Year ${esc(CLASS_INFO.schoolYear || "____-____")}
-      &nbsp;·&nbsp; Term ${SELECTED_TERM}
-      ${CLASS_INFO.curriculum ? `&nbsp;·&nbsp; ${esc(CLASS_INFO.curriculum)}` : ""}
-    </div>
-  `;
-
-  // --- Info table ---
-  const infoHTML = `
-    <table class="info-table">
-      <tr>
-        <td class="lbl">Grade &amp; Section</td>
-        <td><strong>${esc(CLASS_INFO.classLabel || "")}</strong></td>
-        <td class="lbl">Adviser</td>
-        <td>${esc(CLASS_INFO.adviserName || "____________________")}</td>
-      </tr>
-      <tr>
-        <td class="lbl">Grade Level</td>
-        <td>${esc(CLASS_INFO.gradeLevel || "")}</td>
-        <td class="lbl">Curriculum</td>
-        <td>${esc(CLASS_INFO.curriculum || "MATATAG")}</td>
-      </tr>
-    </table>
-  `;
-
-  // --- Schedule grid ---
-  const sorted = [...TIME_SLOTS].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
-  const grid = {};
-  PROGRAM.forEach(e => {
-    const k = `${e.day}|${e.timeSlotId}`;
-    if (!grid[k]) grid[k] = [];
-    grid[k].push(e);
-  });
-  Object.values(grid).forEach(arr => {
-    arr.sort((a, b) => {
-      if (a.entryType === "primary" && b.entryType !== "primary") return -1;
-      if (b.entryType === "primary" && a.entryType !== "primary") return 1;
-      return (a.groupIndex || 0) - (b.groupIndex || 0);
-    });
-  });
-
-  const rowsHTML = sorted.map(slot => {
-    const timeCell = `
-      <td class="time-cell">
-        ${esc(formatTime(slot.start))} – ${esc(formatTime(slot.end))}
-        <div class="slot-lbl">${esc(slot.label)}</div>
-      </td>
-    `;
-
-    if (slot.type === "break" || slot.type === "ceremony") {
-      const cls = slot.type === "ceremony" ? "ceremony" : "break";
-      const label = slot.type === "ceremony" ? "FLAG CEREMONY" : slot.label.toUpperCase();
-      return `<tr>${timeCell}<td class="center-cell ${cls}" colspan="5">${esc(label)}</td></tr>`;
+    function getPrintConfig() {
+      const cfg = CACHED_ILAW_CFG || {};
+      return {
+        depedLogo: cfg.depedLogo || "",
+        schoolLogo: cfg.schoolLogo || "",
+        rightLogo: cfg.rightLogo || "",
+        headerLine1: cfg.headerLine1 || "Republic of the Philippines",
+        headerLine2: cfg.headerLine2 || "Department of Education",
+        region: cfg.region || "Region II — Cagayan Valley",
+        division: cfg.division || "Schools Division of Nueva Vizcaya",
+        schoolName: cfg.schoolName || (CLASS_INFO?.schoolName || "STA. CRUZ PINGKIAN HIGH SCHOOL"),
+        schoolAddress: cfg.schoolAddress || "Sta. Cruz, Kasibu, Nueva Vizcaya",
+        footerLine1: cfg.footerLine1 || "",
+        footerLine2: cfg.footerLine2 || "",
+        preparedByLabel: cfg.preparedByLabel || "Prepared by:",
+        checkedByLabel: cfg.checkedByLabel || "Reviewed by:",
+        notedByLabel: cfg.notedByLabel || "Approved:",
+        defaultPrincipalName: cfg.defaultPrincipalName || "",
+        defaultPrincipalPosition: cfg.defaultPrincipalPosition || "School Principal",
+        showPageNumbers: cfg.showPageNumbers !== false,
+        showGeneratedDate: cfg.showGeneratedDate !== false,
+      };
     }
 
-    const dayCells = DAYS.map(day => {
-      const entries = grid[`${day}|${slot.id}`] || [];
-      if (!entries.length) return `<td style="text-align:center;color:#aaa;">—</td>`;
-      const inner = entries.map(e => `
-        <div class="print-entry">
-          <div class="subj">${esc(e.subject || "")}</div>
-          ${e.specialization ? `<div class="spec">${esc(e.specialization)}</div>` : ""}
-          ${e.teacherName ? `<div class="tchr">${esc(e.teacherName)}</div>` : ""}
-          ${e.room ? `<div class="rm">📍 ${esc(e.room)}</div>` : ""}
+    function buildProgramPrintHTML(opts = {}) {
+      const C = getPrintConfig();
+
+      const sigPrepared = {
+        label: opts.preparedLabel ?? C.preparedByLabel,
+        name: opts.preparedName ?? (CLASS_INFO.adviserName || ""),
+        position: opts.preparedPosition ?? "Class Adviser",
+      };
+      const sigReviewed = {
+        label: opts.reviewedLabel ?? C.checkedByLabel,
+        name: opts.reviewedName ?? C.defaultPrincipalName,
+        position: opts.reviewedPosition ?? C.defaultPrincipalPosition,
+      };
+      const sigApproved = {
+        label: opts.approvedLabel ?? C.notedByLabel,
+        name: opts.approvedName ?? "",
+        position: opts.approvedPosition ?? "Approving Authority",
+      };
+      const showSigs = opts.showSignatories !== false;
+      const showPageNums = opts.showPageNumbers ?? C.showPageNumbers;
+
+      const headerHTML = `
+        <div class="doc-header">
+          <img class="deped-logo" src="./assets/images/deped-logo.png" alt="DepEd" />
+          <div class="region">${esc(C.headerLine1)}</div>
+          <div class="division">${esc(C.headerLine2)}</div>
+          <div class="division">${esc(C.region)}</div>
+          <div class="division">${esc(C.division)}</div>
         </div>
-      `).join("");
-      return `<td>${inner}</td>`;
-    }).join("");
+      `;
 
-    return `<tr>${timeCell}${dayCells}</tr>`;
-  }).join("");
+      const bannerHTML = `
+        <div class="school-banner">
+          ${C.schoolLogo ? `<img src="${esc(C.schoolLogo)}" alt="" />` : ""}
+          <div class="school-name">
+            <div class="name">${esc(C.schoolName)}</div>
+            <div class="address">${esc(C.schoolAddress)}</div>
+          </div>
+          ${C.schoolLogo ? `<img src="${esc(C.schoolLogo)}" alt="" style="visibility:hidden;" />` : ""}
+        </div>
+      `;
 
-  const scheduleHTML = `
-    <table class="schedule-print">
-      <thead>
-        <tr>
-          <th class="time-col">TIME</th>
-          <th>MONDAY</th>
-          <th>TUESDAY</th>
-          <th>WEDNESDAY</th>
-          <th>THURSDAY</th>
-          <th>FRIDAY</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHTML}</tbody>
-    </table>
-  `;
+      const titleHTML = `
+        <div class="doc-title">Class Program</div>
+        <div class="doc-subtitle">
+          School Year ${esc(CLASS_INFO.schoolYear || "____-____")}
+          &nbsp;·&nbsp; Term ${SELECTED_TERM}
+          ${CLASS_INFO.curriculum ? `&nbsp;·&nbsp; ${esc(CLASS_INFO.curriculum)}` : ""}
+        </div>
+      `;
 
-  // --- Signatories ---
-  const signatoriesHTML = !showSigs ? "" : `
-    <div class="signatories">
-      <div class="sig-block">
-        <div class="sig-label">${esc(sigPrepared.label)}</div>
-        <div class="sig-name">${esc(sigPrepared.name || "____________________")}</div>
-        <div class="sig-pos">${esc(sigPrepared.position || "")}</div>
-      </div>
-      <div class="sig-block">
-        <div class="sig-label">${esc(sigReviewed.label)}</div>
-        <div class="sig-name">${esc(sigReviewed.name || "____________________")}</div>
-        <div class="sig-pos">${esc(sigReviewed.position || "")}</div>
-      </div>
-      <div class="sig-block">
-        <div class="sig-label">${esc(sigApproved.label)}</div>
-        <div class="sig-name">${esc(sigApproved.name || "____________________")}</div>
-        <div class="sig-pos">${esc(sigApproved.position || "")}</div>
-      </div>
-    </div>
-  `;
+      const infoHTML = `
+        <table class="info-table">
+          <tr>
+            <td class="lbl">Grade &amp; Section</td>
+            <td><strong>${esc(CLASS_INFO.classLabel || "")}</strong></td>
+            <td class="lbl">Adviser</td>
+            <td>${esc(CLASS_INFO.adviserName || "____________________")}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Grade Level</td>
+            <td>${esc(CLASS_INFO.gradeLevel || "")}</td>
+            <td class="lbl">Curriculum</td>
+            <td>${esc(CLASS_INFO.curriculum || "MATATAG")}</td>
+          </tr>
+        </table>
+      `;
 
-  // --- Footer ---
-  const footerBits = [];
-  if (C.footerLine1) footerBits.push(esc(C.footerLine1));
-  if (C.footerLine2) footerBits.push(esc(C.footerLine2));
-  if (C.showGeneratedDate) {
-    const now = new Date();
-    footerBits.push("Generated: " + now.toLocaleDateString("en-PH", {
-      year: "numeric", month: "long", day: "numeric"
-    }));
-  }
-  const footerHTML = footerBits.length
-    ? `<div class="doc-footer"><span>${footerBits.join(" · ")}</span>${
-        showPageNums ? `<span class="page-num"></span>` : ""
-      }</div>`
-    : (showPageNums ? `<div class="doc-footer"><span></span><span class="page-num"></span></div>` : "");
+      const sorted = [...TIME_SLOTS].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+      const grid = {};
+      PROGRAM.forEach(e => {
+        const k = `${e.day}|${e.timeSlotId}`;
+        if (!grid[k]) grid[k] = [];
+        grid[k].push(e);
+      });
+      Object.values(grid).forEach(arr => {
+        arr.sort((a, b) => {
+          if (a.entryType === "primary" && b.entryType !== "primary") return -1;
+          if (b.entryType === "primary" && a.entryType !== "primary") return 1;
+          return (a.groupIndex || 0) - (b.groupIndex || 0);
+        });
+      });
 
-  return headerHTML + bannerHTML + titleHTML + infoHTML + scheduleHTML + signatoriesHTML + footerHTML;
-}
+      const rowsHTML = sorted.map(slot => {
+        const timeCell = `
+          <td class="time-cell">
+            ${esc(formatTime(slot.start))} – ${esc(formatTime(slot.end))}
+            <div class="slot-lbl">${esc(slot.label)}</div>
+          </td>
+        `;
 
-// ============================================================
-// OPEN PRINT MODAL — pre-filled from Settings + Adviser
-// ============================================================
-function openPrintModal() {
-  const C = getPrintConfig();
+        if (slot.type === "break" || slot.type === "ceremony") {
+          const cls = slot.type === "ceremony" ? "ceremony" : "break";
+          const label = slot.type === "ceremony" ? "FLAG CEREMONY" : slot.label.toUpperCase();
+          return `<tr>${timeCell}<td class="center-cell ${cls}" colspan="5">${esc(label)}</td></tr>`;
+        }
 
-  $("p-preparedLabel").value    = C.preparedByLabel;
-  $("p-preparedName").value     = CLASS_INFO.adviserName || "";
-  $("p-preparedPosition").value = "Class Adviser";
+        const dayCells = DAYS.map(day => {
+          const entries = grid[`${day}|${slot.id}`] || [];
+          if (!entries.length) return `<td style="text-align:center;color:#aaa;">—</td>`;
+          const inner = entries.map(e => `
+            <div class="print-entry">
+              <div class="subj">${esc(e.subject || "")}</div>
+              ${e.specialization ? `<div class="spec">${esc(e.specialization)}</div>` : ""}
+              ${e.teacherName ? `<div class="tchr">${esc(e.teacherName)}</div>` : ""}
+              ${e.room ? `<div class="rm">📍 ${esc(e.room)}</div>` : ""}
+            </div>
+          `).join("");
+          return `<td>${inner}</td>`;
+        }).join("");
 
-  $("p-reviewedLabel").value    = C.checkedByLabel;
-  $("p-reviewedName").value     = C.defaultPrincipalName || "";
-  $("p-reviewedPosition").value = C.defaultPrincipalPosition || "School Principal";
+        return `<tr>${timeCell}${dayCells}</tr>`;
+      }).join("");
 
-  $("p-approvedLabel").value    = C.notedByLabel;
-  $("p-approvedName").value     = "";
-  $("p-approvedPosition").value = "Approving Authority";
+      const scheduleHTML = `
+        <table class="schedule-print">
+          <thead>
+            <tr>
+              <th class="time-col">TIME</th>
+              <th>MONDAY</th>
+              <th>TUESDAY</th>
+              <th>WEDNESDAY</th>
+              <th>THURSDAY</th>
+              <th>FRIDAY</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHTML}</tbody>
+        </table>
+      `;
 
-  $("p-showSignatories").checked  = true;
-  $("p-showPageNumbers").checked  = C.showPageNumbers;
+      const signatoriesHTML = !showSigs ? "" : `
+        <div class="signatories">
+          <div class="sig-block">
+            <div class="sig-label">${esc(sigPrepared.label)}</div>
+            <div class="sig-name">${esc(sigPrepared.name || "____________________")}</div>
+            <div class="sig-pos">${esc(sigPrepared.position || "")}</div>
+          </div>
+          <div class="sig-block">
+            <div class="sig-label">${esc(sigReviewed.label)}</div>
+            <div class="sig-name">${esc(sigReviewed.name || "____________________")}</div>
+            <div class="sig-pos">${esc(sigReviewed.position || "")}</div>
+          </div>
+          <div class="sig-block">
+            <div class="sig-label">${esc(sigApproved.label)}</div>
+            <div class="sig-name">${esc(sigApproved.name || "____________________")}</div>
+            <div class="sig-pos">${esc(sigApproved.position || "")}</div>
+          </div>
+        </div>
+      `;
 
-  $("printModal").classList.add("show");
-}
+      const footerBits = [];
+      if (C.footerLine1) footerBits.push(esc(C.footerLine1));
+      if (C.footerLine2) footerBits.push(esc(C.footerLine2));
+      if (C.showGeneratedDate) {
+        const now = new Date();
+        footerBits.push("Generated: " + now.toLocaleDateString("en-PH", {
+          year: "numeric", month: "long", day: "numeric"
+        }));
+      }
+      const footerHTML = footerBits.length
+        ? `<div class="doc-footer"><span>${footerBits.join(" · ")}</span>${
+            showPageNums ? `<span class="page-num"></span>` : ""
+          }</div>`
+        : (showPageNums ? `<div class="doc-footer"><span></span><span class="page-num"></span></div>` : "");
 
-// ============================================================
-// PRINT — builds HTML from modal values, then triggers print
-// ============================================================
-function doPrint() {
-  const opts = {
-    preparedLabel:    $("p-preparedLabel").value.trim(),
-    preparedName:     $("p-preparedName").value.trim(),
-    preparedPosition: $("p-preparedPosition").value.trim(),
-    reviewedLabel:    $("p-reviewedLabel").value.trim(),
-    reviewedName:     $("p-reviewedName").value.trim(),
-    reviewedPosition: $("p-reviewedPosition").value.trim(),
-    approvedLabel:    $("p-approvedLabel").value.trim(),
-    approvedName:     $("p-approvedName").value.trim(),
-    approvedPosition: $("p-approvedPosition").value.trim(),
-    showSignatories:  $("p-showSignatories").checked,
-    showPageNumbers:  $("p-showPageNumbers").checked,
-  };
+      return headerHTML + bannerHTML + titleHTML + infoHTML + scheduleHTML + signatoriesHTML + footerHTML;
+    }
 
-  const root = $("printRoot");
-  if (!root) { toast("⚠️ Print container missing", "error"); return; }
+    function openPrintModal() {
+      const C = getPrintConfig();
 
-  root.innerHTML = buildProgramPrintHTML(opts);
-  $("printModal").classList.remove("show");
+      $("p-preparedLabel").value = C.preparedByLabel;
+      $("p-preparedName").value = CLASS_INFO.adviserName || "";
+      $("p-preparedPosition").value = "Class Adviser";
 
-  // Let images load before opening the print dialog
-  setTimeout(() => window.print(), 300);
-}
+      $("p-reviewedLabel").value = C.checkedByLabel;
+      $("p-reviewedName").value = C.defaultPrincipalName || "";
+      $("p-reviewedPosition").value = C.defaultPrincipalPosition || "School Principal";
 
+      $("p-approvedLabel").value = C.notedByLabel;
+      $("p-approvedName").value = "";
+      $("p-approvedPosition").value = "Approving Authority";
+
+      $("p-showSignatories").checked = true;
+      $("p-showPageNumbers").checked = C.showPageNumbers;
+
+      $("printModal").classList.add("show");
+    }
+
+    function doPrint() {
+      const opts = {
+        preparedLabel: $("p-preparedLabel").value.trim(),
+        preparedName: $("p-preparedName").value.trim(),
+        preparedPosition: $("p-preparedPosition").value.trim(),
+        reviewedLabel: $("p-reviewedLabel").value.trim(),
+        reviewedName: $("p-reviewedName").value.trim(),
+        reviewedPosition: $("p-reviewedPosition").value.trim(),
+        approvedLabel: $("p-approvedLabel").value.trim(),
+        approvedName: $("p-approvedName").value.trim(),
+        approvedPosition: $("p-approvedPosition").value.trim(),
+        showSignatories: $("p-showSignatories").checked,
+        showPageNumbers: $("p-showPageNumbers").checked,
+      };
+
+      const root = $("printRoot");
+      if (!root) { toast("⚠️ Print container missing", "error"); return; }
+
+      root.innerHTML = buildProgramPrintHTML(opts);
+      $("printModal").classList.remove("show");
+
+      setTimeout(() => window.print(), 300);
+    }
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
