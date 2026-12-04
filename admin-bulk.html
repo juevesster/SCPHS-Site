@@ -12,7 +12,7 @@
     /* Header */
     .bk-header { background: linear-gradient(135deg, #1e3c72, #2a5298); color: #fff; padding: 24px 0; }
     .bk-header-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
-    .bk-header h1 { margin: 0 0 4px; font-size: 1.5rem; }
+    .bk-header h1 { margin: 0 0 4px; font-size: 1.5rem; color: #fff; }
     .bk-header p { margin: 0; opacity: 0.9; font-size: 0.9rem; }
     .bk-nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
     .bk-header a { color: #fff; text-decoration: none; padding: 8px 14px; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; font-size: 13px; font-weight: 600; transition: background .15s; }
@@ -136,6 +136,11 @@
     .bk-preview-table td { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; }
     .bk-preview-table tr:hover td { background: #f9fafb; }
 
+    /* Term 3 Master Plot Matrix */
+    .plot-filter-btn { padding: 7px 14px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 12px; font-weight: 700; cursor: pointer; transition: all .15s; }
+    .plot-filter-btn:hover { border-color: #1e3c72; color: #1e3c72; }
+    .plot-filter-btn.active { background: #1e3c72; color: #fff; border-color: #1e3c72; }
+
     @media (max-width: 768px) {
       .bk-tab { padding: 10px 16px; font-size: 13px; }
       .bk-tab .ico { font-size: 1rem; }
@@ -179,6 +184,8 @@
     let CURRENT_PROFILE = null;
     let CLASSES = [];
     let USERS = [];
+    let ACTIVE_TIER = "ALL";
+    let PLOT_ROWS = [];
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? "" : s)
@@ -197,6 +204,197 @@
 
     window.bkHelpers = { $, esc, toast };
     window.bkToast = toast;
+
+    function classifyTier(cls) {
+      const label = `${cls.classLabel || ""} ${cls.gradeLevel || ""} ${cls.track || ""} ${cls.curriculum || ""}`.toLowerCase();
+      const isG12 = /\b12\b|grade\s*12|g12/.test(label);
+      const isG11 = /\b11\b|grade\s*11|g11/.test(label);
+      const isTechPro = /techpro|tvl|automotive|ict|agri|industrial|nc\s*i|nc\s*ii/.test(label);
+
+      if (isG12) return "LEGACY_G12";
+      if (isG11) return isTechPro ? "SHS_TECHPRO" : "SHS_ACAD";
+      if (/\b(7|8|9|10)\b|grade\s*(7|8|9|10)|jhs|matatag/.test(label)) return "JHS";
+      return isTechPro ? "SHS_TECHPRO" : "SHS_ACAD";
+    }
+
+    function tierBadge(tier) {
+      const map = {
+        JHS: { text: "JHS (MATATAG)", bg: "#e0e7ff", fg: "#1e3a8a" },
+        SHS_ACAD: { text: "SSHS Academic", bg: "#dcfce7", fg: "#166534" },
+        SHS_TECHPRO: { text: "SSHS TechPro", bg: "#fef3c7", fg: "#92400e" },
+        LEGACY_G12: { text: "Legacy Grade 12", bg: "#f3e8ff", fg: "#6b21a8" },
+      };
+      const st = map[tier] || { text: tier, bg: "#f1f5f9", fg: "#334155" };
+      return `<span style="background:${st.bg}; color:${st.fg}; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700;">${esc(st.text)}</span>`;
+    }
+
+    function ensureMasterPlotContainer() {
+      const main = $("bkMain");
+      if (!main || $("t3MasterPlotCard")) return;
+
+      const card = document.createElement("div");
+      card.id = "t3MasterPlotCard";
+      card.style.cssText = "margin-top:24px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; box-shadow:0 1px 3px rgba(0,0,0,.06);";
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0; font-size:1.1rem; color:#0f2b4f;">🗺️ Term 3 Master Plot Overview (JHS · SSHS Academic & TechPro · Legacy G12)</h3>
+            <p style="margin:4px 0 0; font-size:12.5px; color:#64748b;">Switch across all curriculum tracks in one place and open any section's Term 3 program directly.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;" id="t3TierFilterBar">
+            <button type="button" class="plot-filter-btn active" data-tier="ALL">All Tiers</button>
+            <button type="button" class="plot-filter-btn" data-tier="JHS">JHS G7–G10</button>
+            <button type="button" class="plot-filter-btn" data-tier="SHS_ACAD">SSHS Academic</button>
+            <button type="button" class="plot-filter-btn" data-tier="SHS_TECHPRO">SSHS TechPro</button>
+            <button type="button" class="plot-filter-btn" data-tier="LEGACY_G12">Legacy Grade 12</button>
+          </div>
+        </div>
+
+        <div id="t3TierSummaryStrip" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px; margin-bottom:16px;"></div>
+
+        <div style="overflow-x:auto; border:1px solid #e5e7eb; border-radius:10px;">
+          <table class="bk-preview-table">
+            <thead>
+              <tr>
+                <th>Section / Class</th>
+                <th>Track / Tier</th>
+                <th>Adviser</th>
+                <th style="text-align:center;">T2 Slots</th>
+                <th style="text-align:center;">T3 Slots</th>
+                <th style="text-align:center;">Unassigned</th>
+                <th style="text-align:right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="t3MasterPlotTbody">
+              <tr><td colspan="7" style="padding:20px; text-align:center; color:#64748b;">Loading Term 3 plot readiness…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <span style="font-size:12px; color:#64748b;">Suggested plot order: <strong>1. JHS & SSHS G11</strong> → <strong>2. Legacy Grade 12</strong> → <strong>3. Fill Unassigned Slots</strong>.</span>
+          <button type="button" id="btnRefreshMasterPlot" class="bk-btn outline" style="padding:8px 14px; font-size:12.5px;">↻ Refresh Plot View</button>
+        </div>
+      `;
+
+      main.appendChild(card);
+
+      card.querySelectorAll("#t3TierFilterBar [data-tier]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          card.querySelectorAll("#t3TierFilterBar [data-tier]").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          ACTIVE_TIER = btn.dataset.tier;
+          renderMasterPlot();
+        });
+      });
+
+      card.querySelector("#btnRefreshMasterPlot")?.addEventListener("click", () => {
+        buildMasterPlotData();
+        toast("✓ Term 3 plot view refreshed", "success");
+      });
+    }
+
+    async function buildMasterPlotData() {
+      ensureMasterPlotContainer();
+      const tbody = $("t3MasterPlotTbody");
+      if (!tbody) return;
+
+      try {
+        const classSnap = await getDocs(collection(db, "classes"));
+        const rows = await Promise.all(classSnap.docs.map(async (d) => {
+          const cls = { id: d.id, ...d.data() };
+          let t2Count = 0;
+          let t3Count = 0;
+          let t3Unassigned = 0;
+
+          try {
+            const progSnap = await getDocs(collection(db, "classes", d.id, "program"));
+            progSnap.docs.forEach(p => {
+              const item = p.data();
+              const term = Number(item.term || 1);
+              if (term === 2) t2Count++;
+              if (term === 3) {
+                t3Count++;
+                const hasTeacher = Boolean(
+                  (item.teacherUid && String(item.teacherUid).trim()) ||
+                  (item.teacherName && String(item.teacherName).trim() && !/unassigned/i.test(item.teacherName))
+                );
+                if (!hasTeacher) t3Unassigned++;
+              }
+            });
+          } catch (e) {
+            console.warn("[bulk-tools] Failed reading program for class:", d.id, e);
+          }
+
+          return {
+            id: d.id,
+            classLabel: cls.classLabel || `${cls.gradeLevel || ""} - ${cls.section || ""}`.trim() || d.id,
+            adviserName: cls.adviserName || "—",
+            tier: classifyTier(cls),
+            t2Count,
+            t3Count,
+            t3Unassigned
+          };
+        }));
+
+        PLOT_ROWS = rows.sort((a, b) => a.classLabel.localeCompare(b.classLabel));
+        renderMasterPlot();
+      } catch (e) {
+        console.warn("[bulk-tools] Failed building master plot:", e);
+        tbody.innerHTML = `<tr><td colspan="7" style="padding:18px; text-align:center; color:#dc2626;">Could not load plot overview: ${esc(e.message)}</td></tr>`;
+      }
+    }
+
+    function renderMasterPlot() {
+      const strip = $("t3TierSummaryStrip");
+      const tbody = $("t3MasterPlotTbody");
+      if (!strip || !tbody) return;
+
+      const totalByTier = { JHS: 0, SHS_ACAD: 0, SHS_TECHPRO: 0, LEGACY_G12: 0 };
+      const readyByTier = { JHS: 0, SHS_ACAD: 0, SHS_TECHPRO: 0, LEGACY_G12: 0 };
+
+      PLOT_ROWS.forEach(r => {
+        totalByTier[r.tier] = (totalByTier[r.tier] || 0) + 1;
+        if (r.t3Count > 0) readyByTier[r.tier] = (readyByTier[r.tier] || 0) + 1;
+      });
+
+      strip.innerHTML = [
+        ["JHS (G7–G10)", "JHS"],
+        ["SSHS Academic", "SHS_ACAD"],
+        ["SSHS TechPro", "SHS_TECHPRO"],
+        ["Legacy Grade 12", "LEGACY_G12"],
+      ].map(([label, key]) => `
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px;">
+          <div style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">${esc(label)}</div>
+          <div style="font-size:16px; font-weight:800; color:#0f2b4f; margin-top:2px;">
+            ${readyByTier[key] || 0} / ${totalByTier[key] || 0}
+            <span style="font-size:11px; font-weight:600; color:#64748b;">with Term 3</span>
+          </div>
+        </div>
+      `).join("");
+
+      const filtered = ACTIVE_TIER === "ALL" ? PLOT_ROWS : PLOT_ROWS.filter(r => r.tier === ACTIVE_TIER);
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="padding:18px; text-align:center; color:#64748b;">No classes matched this tier filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td style="font-weight:700; color:#0f172a;">${esc(r.classLabel)}</td>
+          <td>${tierBadge(r.tier)}</td>
+          <td style="color:#475569;">${esc(r.adviserName)}</td>
+          <td style="text-align:center;">${r.t2Count}</td>
+          <td style="text-align:center; font-weight:700; color:${r.t3Count > 0 ? "#059669" : "#d97706"};">${r.t3Count}</td>
+          <td style="text-align:center; font-weight:700; color:${r.t3Unassigned > 0 ? "#dc2626" : "#64748b"};">${r.t3Unassigned}</td>
+          <td style="text-align:right;">
+            <a href="program.html?id=${encodeURIComponent(r.id)}&term=3" class="bk-btn primary" style="padding:5px 11px; font-size:12px;">Open T3</a>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    window.bkRefreshMasterPlot = buildMasterPlotData;
 
     async function refreshWorkspaceData() {
       try {
@@ -223,6 +421,7 @@
 
       window.bkClasses = CLASSES;
       window.bkUsers = USERS;
+      buildMasterPlotData();
       return { classes: CLASSES, users: USERS };
     }
 
@@ -268,6 +467,8 @@
 
       if (window.BulkTools?.init) {
         window.BulkTools.init();
+        ensureMasterPlotContainer();
+        renderMasterPlot();
       } else {
         $("bkMain").innerHTML = `
           <div class="bk-error" style="max-width:600px;margin:40px auto;">
