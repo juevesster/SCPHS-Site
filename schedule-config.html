@@ -25,10 +25,11 @@
     .term-tab { padding: 10px 24px; background: #f8f9fa; border-radius: 999px; text-decoration: none; color: #333; font-weight: 600; font-size: 14px; cursor: pointer; border: none; font-family: inherit; }
     .term-tab.active { background: #1e3c72; color: #fff; }
 
-    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
-    @media (max-width: 640px) { .stats-grid { grid-template-columns: 1fr; } }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+    @media (max-width: 900px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .stats-grid { grid-template-columns: 1fr; } }
     .stat-card { background: #f8f9fa; border-radius: 12px; padding: 20px; text-align: center; }
-    .stat-number { font-size: 32px; font-weight: 800; color: #1e3c72; line-height: 1; }
+    .stat-number { font-size: 30px; font-weight: 800; color: #1e3c72; line-height: 1; }
     .stat-label { font-size: 13px; color: #666; margin-top: 8px; }
 
     .sc-btn { padding: 10px 18px; border: none; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
@@ -39,10 +40,10 @@
     .sc-btn.danger { background: #dc2626; color: #fff; }
     .sc-btn.warning { background: #d97706; color: #fff; }
     .sc-btn.outline { background: #fff; color: #1e3c72; border: 1px solid #1e3c72; }
-    .sc-btn.small { padding: 6px 12px; font-size: 12px; }
+    .sc-btn.small { padding: 6px 10px; font-size: 12px; }
 
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; }
+    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
 
     .form-group { margin-bottom: 14px; }
     .form-group label { display: block; font-size: 12px; font-weight: 700; color: #374151; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 6px; }
@@ -52,12 +53,12 @@
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 12px 10px; text-align: left; border-bottom: 1px solid #e5e7eb; }
-    th { background: #1e3c72; color: #fff; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; position: sticky; top: 0; }
+    th, td { padding: 11px 9px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+    th { background: #1e3c72; color: #fff; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; position: sticky; top: 0; z-index: 2; }
     tbody tr:hover { background: #f9fafb; }
     td input, td select { padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 13px; font-family: inherit; width: 100%; }
-    td input[type="number"] { max-width: 70px; }
-    td input[type="time"] { max-width: 130px; }
+    td input[type="number"] { max-width: 66px; }
+    td input[type="time"] { max-width: 122px; }
 
     .slot-ceremony { background: #e0e7ff !important; }
     .slot-break { background: #fff3cd !important; }
@@ -82,8 +83,6 @@
 
     .alert { padding: 14px 18px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; }
     .alert-info { background: #e8f0fe; color: #1e3c72; border-left: 4px solid #1e6bb8; }
-    .alert-success { background: #d4edda; color: #155724; border-left: 4px solid #28a745; }
-    .alert-error { background: #f8d7da; color: #721c24; border-left: 4px solid #dc3545; }
 
     .template-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
   </style>
@@ -94,7 +93,7 @@
     <div class="sc-header-inner">
       <div>
         <h1>⏰ Time Slots Management</h1>
-        <p id="headerSubtitle">MATATAG Curriculum | DO 009, s. 2026 | Configure class periods, breaks, and ceremonies</p>
+        <p id="headerSubtitle">MATATAG & SHS Curriculum | DO 009 & 017, s. 2026 | Configure class periods, time allotted, breaks, and ceremonies</p>
       </div>
       <a href="index.html">← Back to Portal</a>
     </div>
@@ -109,26 +108,28 @@
 
     <div id="content" style="display:none;">
 
-      <!-- Term Tabs (Future — for now, only Term 1 active) -->
       <div class="term-tabs">
         <button class="term-tab active" data-term="1">Term 1</button>
         <button class="term-tab" data-term="2" disabled title="Term 2 uses the same time slots">Term 2</button>
         <button class="term-tab" data-term="3" disabled title="Term 3 uses the same time slots">Term 3</button>
       </div>
 
-      <!-- Stats -->
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-number" id="statTotal">0</div>
           <div class="stat-label">📊 Total Slots</div>
         </div>
         <div class="stat-card">
+          <div class="stat-number" id="statClasses">0</div>
+          <div class="stat-label">📚 Class Periods</div>
+        </div>
+        <div class="stat-card">
           <div class="stat-number" id="statBreaks">0</div>
           <div class="stat-label">🍎 Break Periods</div>
         </div>
         <div class="stat-card">
-          <div class="stat-number" id="statClasses">0</div>
-          <div class="stat-label">📚 Class Periods</div>
+          <div class="stat-number" id="statClassHours">0.0h</div>
+          <div class="stat-label">⏱️ Daily Class Time Allotted</div>
         </div>
       </div>
 
@@ -173,15 +174,16 @@
         <!-- Edit Existing Slots -->
         <div class="sc-card">
           <h3>✏️ Edit Time Slots</h3>
-          <div style="max-height: 520px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 8px;">
+          <div style="max-height: 540px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 8px;">
             <table>
               <thead>
                 <tr>
-                  <th style="width:60px;">Order</th>
+                  <th style="width:62px;">Order</th>
                   <th>Slot Name</th>
-                  <th style="width:130px;">Start</th>
-                  <th style="width:130px;">End</th>
-                  <th style="width:150px;">Actions</th>
+                  <th style="width:126px;">Start</th>
+                  <th style="width:126px;">End</th>
+                  <th style="width:112px;">Type</th>
+                  <th style="width:118px;">Actions</th>
                 </tr>
               </thead>
               <tbody id="slotsTbody"></tbody>
@@ -193,16 +195,16 @@
 
       <!-- Schedule Preview -->
       <div class="sc-card">
-        <h3>📅 Schedule Preview</h3>
+        <h3>📅 Schedule Preview (12-Hour Format & Time Allotted)</h3>
         <div style="overflow-x: auto;">
           <table>
             <thead>
               <tr>
                 <th style="width:60px;">Order</th>
-                <th style="width:200px;">Time</th>
+                <th style="width:170px;">Time (12-Hr)</th>
                 <th>Slot Name</th>
-                <th style="width:140px;">Duration</th>
-                <th style="width:160px;">Type</th>
+                <th style="width:160px;">Time Allotted</th>
+                <th style="width:150px;">Type</th>
               </tr>
             </thead>
             <tbody id="previewTbody"></tbody>
@@ -220,7 +222,7 @@
           <a href="sf1.html" class="sc-btn primary" id="btnGoProgram">📅 Go to Class Programs</a>
         </div>
         <div class="alert alert-info">
-          <strong>ℹ️ Note:</strong> Time slots are <em>school-wide</em> — all classes use the same schedule. Changing a slot here affects every class program.
+          <strong>ℹ️ Note:</strong> Time slots are <em>school-wide</em> — all classes use the same schedule. Changing a slot here affects every class program and teacher schedule view.
         </div>
       </div>
 
@@ -233,16 +235,12 @@
     import { auth } from "./assets/js/firebase-config.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { getCurrentUserProfile } from "./assets/js/roles.js";
-    import {
-      loadTimeSlots, saveTimeSlots, applyTemplate, ensureTimeSlotsExist,
-      formatTime, formatDuration, durationMinutes, slotTypeLabel, slotTypeClass,
-      detectSlotType
-    } from "./assets/js/schedule-config.js";
+    import * as SchedConfig from "./assets/js/schedule-config.js";
 
     const $ = id => document.getElementById(id);
     let SLOTS = [];
+    let handlersAttached = false;
 
-    // ---- Toast ----
     let toastTimer;
     function toast(msg, type = "") {
       const t = $("toast");
@@ -252,14 +250,76 @@
       toastTimer = setTimeout(() => t.className = "sc-toast", 3000);
     }
 
-    // ---- Escape ----
     function esc(s) {
       return String(s == null ? "" : s)
         .replace(/&/g, "&amp;").replace(/</g, "&lt;")
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
-    // ---- Auth check ----
+    function to12HourCompact(timeStr) {
+      if (typeof SchedConfig.formatTime === "function") {
+        const formatted = SchedConfig.formatTime(timeStr);
+        if (formatted) return String(formatted).replace(/\s*(AM|PM)$/i, "");
+      }
+      if (!timeStr) return "";
+      const [hStr, mStr = "00"] = String(timeStr).trim().split(":");
+      const h = parseInt(hStr, 10);
+      if (Number.isNaN(h)) return String(timeStr);
+      const hr12 = h % 12 === 0 ? 12 : h % 12;
+      return `${hr12}:${mStr.slice(0, 2)}`;
+    }
+
+    function calcMinutes(start, end) {
+      if (typeof SchedConfig.durationMinutes === "function") {
+        const d = SchedConfig.durationMinutes(start, end);
+        if (typeof d === "number" && !Number.isNaN(d) && d > 0) return d;
+      }
+      if (!start || !end) return 0;
+      const [sh, sm = 0] = String(start).split(":").map(Number);
+      const [eh, em = 0] = String(end).split(":").map(Number);
+      if ([sh, sm, eh, em].some(Number.isNaN)) return 0;
+      return Math.max(0, (eh * 60 + em) - (sh * 60 + sm));
+    }
+
+    function formatAllotted(mins) {
+      if (typeof SchedConfig.formatDuration === "function" && mins > 0) {
+        return SchedConfig.formatDuration(mins);
+      }
+      const hrs = (mins / 60).toFixed(1).replace(/\.0$/, "");
+      return `${mins} mins (${hrs}h)`;
+    }
+
+    function inferType(label, fallbackType) {
+      if (fallbackType) return fallbackType;
+      if (typeof SchedConfig.detectSlotType === "function") return SchedConfig.detectSlotType(label);
+      const l = String(label || "").toLowerCase();
+      if (l.includes("flag") || l.includes("ceremony")) return "ceremony";
+      if (l.includes("break") || l.includes("recess") || l.includes("lunch")) return "break";
+      if (l.includes("homeroom") || l.includes("hgp")) return "homeroom";
+      if (l.includes("aral")) return "aral";
+      return "class";
+    }
+
+    function getTypeBadgeLabel(type) {
+      if (typeof SchedConfig.slotTypeLabel === "function") return SchedConfig.slotTypeLabel(type);
+      const map = { ceremony: "Ceremony", class: "Class", break: "Break", homeroom: "Homeroom", aral: "ARAL" };
+      return map[type] || "Class";
+    }
+
+    function getRowClass(type) {
+      if (typeof SchedConfig.slotTypeClass === "function") return SchedConfig.slotTypeClass(type);
+      const map = { ceremony: "slot-ceremony", break: "slot-break", homeroom: "slot-homeroom", aral: "slot-aral" };
+      return map[type] || "";
+    }
+
+    async function persistSlots(nextSlots) {
+      if (typeof SchedConfig.saveTimeSlots === "function") {
+        await SchedConfig.saveTimeSlots(nextSlots);
+      } else {
+        throw new Error("saveTimeSlots helper not found in schedule-config.js");
+      }
+    }
+
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         location.replace("login.html?next=" + encodeURIComponent(location.pathname));
@@ -284,19 +344,32 @@
 
     async function loadAndRender() {
       try {
-        SLOTS = await ensureTimeSlotsExist();
+        let loaded = [];
+        if (typeof SchedConfig.ensureTimeSlotsExist === "function") {
+          loaded = await SchedConfig.ensureTimeSlotsExist();
+        }
+        if (!Array.isArray(loaded) || loaded.length === 0) {
+          loaded = typeof SchedConfig.loadTimeSlots === "function" ? await SchedConfig.loadTimeSlots() : [];
+        }
+        SLOTS = Array.isArray(loaded) ? loaded.map((s, idx) => ({
+          ...s,
+          minutes: s.minutes || calcMinutes(s.start, s.end),
+          orderIndex: s.orderIndex || (idx + 1)
+        })) : [];
       } catch (e) {
         console.error(e);
-        SLOTS = await loadTimeSlots() || [];
+        SLOTS = [];
       }
 
       $("loading").style.display = "none";
       $("content").style.display = "block";
       renderAll();
-      attachHandlers();
+      if (!handlersAttached) {
+        attachHandlers();
+        handlersAttached = true;
+      }
     }
 
-    // ---- Render everything ----
     function renderAll() {
       renderStats();
       renderTable();
@@ -306,24 +379,39 @@
     function renderStats() {
       const breaks = SLOTS.filter(s => s.type === "break").length;
       const classes = SLOTS.filter(s => s.type === "class").length;
+      const classMins = SLOTS
+        .filter(s => s.type === "class" || s.type === "homeroom" || s.type === "aral")
+        .reduce((sum, s) => sum + calcMinutes(s.start, s.end), 0);
+
       $("statTotal").textContent = SLOTS.length;
       $("statBreaks").textContent = breaks;
       $("statClasses").textContent = classes;
+      $("statClassHours").textContent = `${(classMins / 60).toFixed(1)}h`;
     }
 
     function renderTable() {
       const tbody = $("slotsTbody");
-      const sorted = [...SLOTS].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+      const sorted = [...SLOTS].sort((a, b) => (Number(a.orderIndex) || 0) - (Number(b.orderIndex) || 0));
 
       tbody.innerHTML = sorted.map(slot => {
-        const typeClass = slotTypeClass(slot.type);
+        const typeClass = getRowClass(slot.type);
+        const curType = inferType(slot.label, slot.type);
         return `
-          <tr class="${typeClass}" data-id="${esc(slot.id)}">
-            <td><input type="number" data-field="orderIndex" value="${slot.orderIndex || 0}" min="1" /></td>
+          <tr class="${esc(typeClass)}" data-id="${esc(slot.id)}">
+            <td><input type="number" data-field="orderIndex" value="${esc(slot.orderIndex || 0)}" min="1" /></td>
             <td><input type="text" data-field="label" value="${esc(slot.label)}" /></td>
             <td><input type="time" data-field="start" value="${esc(slot.start)}" /></td>
             <td><input type="time" data-field="end" value="${esc(slot.end)}" /></td>
             <td>
+              <select data-field="type">
+                <option value="class" ${curType === "class" ? "selected" : ""}>Class</option>
+                <option value="ceremony" ${curType === "ceremony" ? "selected" : ""}>Ceremony</option>
+                <option value="break" ${curType === "break" ? "selected" : ""}>Break</option>
+                <option value="homeroom" ${curType === "homeroom" ? "selected" : ""}>Homeroom</option>
+                <option value="aral" ${curType === "aral" ? "selected" : ""}>ARAL</option>
+              </select>
+            </td>
+            <td style="white-space:nowrap;">
               <button class="sc-btn small success" data-action="save">💾 Save</button>
               <button class="sc-btn small danger" data-action="delete">✕</button>
             </td>
@@ -334,7 +422,7 @@
 
     function renderPreview() {
       const tbody = $("previewTbody");
-      const sorted = [...SLOTS].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+      const sorted = [...SLOTS].sort((a, b) => (Number(a.orderIndex) || 0) - (Number(b.orderIndex) || 0));
 
       if (!sorted.length) {
         tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:40px;color:#9ca3af;">No time slots configured.</td></tr>`;
@@ -342,26 +430,25 @@
       }
 
       tbody.innerHTML = sorted.map(slot => {
-        const typeClass = `type-${slot.type || "class"}`;
-        const dur = formatDuration(durationMinutes(slot.start, slot.end));
+        const t = inferType(slot.label, slot.type);
+        const mins = calcMinutes(slot.start, slot.end);
+        const start12 = to12HourCompact(slot.start);
+        const end12 = to12HourCompact(slot.end);
         return `
-          <tr class="${slotTypeClass(slot.type)}">
-            <td>${slot.orderIndex}</td>
-            <td>${formatTime(slot.start)} — ${formatTime(slot.end)}</td>
+          <tr class="${esc(getRowClass(t))}">
+            <td>${esc(slot.orderIndex)}</td>
+            <td><strong>${esc(start12)}-${esc(end12)}</strong></td>
             <td><strong>${esc(slot.label)}</strong></td>
-            <td>${dur}</td>
-            <td><span class="type-badge ${typeClass}">${slotTypeLabel(slot.type)}</span></td>
+            <td>${esc(formatAllotted(mins))}</td>
+            <td><span class="type-badge type-${esc(t)}">${esc(getTypeBadgeLabel(t))}</span></td>
           </tr>
         `;
       }).join("");
     }
 
-    // ---- Handlers ----
     function attachHandlers() {
-      // Add new slot
       $("btnAddSlot").addEventListener("click", addNewSlot);
 
-      // Table row actions (event delegation)
       $("slotsTbody").addEventListener("click", async (e) => {
         const btn = e.target.closest("[data-action]");
         if (!btn) return;
@@ -372,7 +459,6 @@
         if (btn.dataset.action === "delete") await deleteSlot(slotId);
       });
 
-      // Reset buttons
       $("btnResetMatatag")?.addEventListener("click", () => resetTo("MATATAG"));
       $("btnResetK12")?.addEventListener("click", () => resetTo("K-12"));
       $("btnResetSHS")?.addEventListener("click", () => resetTo("Strengthened-SHS"));
@@ -389,21 +475,22 @@
       if (!start || !end) { toast("⚠️ Start and end time required", "error"); return; }
       if (end <= start) { toast("⚠️ End time must be after start time", "error"); return; }
 
-      const id = "slot-" + Date.now();
+      const mins = calcMinutes(start, end);
       const newSlot = {
-        id,
+        id: "slot-" + Date.now(),
         label,
         start,
         end,
-        type: type || detectSlotType(label),
+        minutes: mins,
+        type: inferType(label, type),
         orderIndex: orderIndex || (SLOTS.length + 1),
       };
 
-      SLOTS.push(newSlot);
+      const nextSlots = [...SLOTS, newSlot];
       try {
-        await saveTimeSlots(SLOTS);
+        await persistSlots(nextSlots);
+        SLOTS = nextSlots;
         toast("✓ Slot added", "success");
-        // Reset form
         $("f-slotName").value = "";
         $("f-startTime").value = "";
         $("f-endTime").value = "";
@@ -418,21 +505,28 @@
       const idx = SLOTS.findIndex(s => s.id === slotId);
       if (idx === -1) return;
 
+      const label = row.querySelector("[data-field='label']").value.trim();
+      const start = row.querySelector("[data-field='start']").value;
+      const end = row.querySelector("[data-field='end']").value;
+      const selectedType = row.querySelector("[data-field='type']")?.value;
+
+      if (!label) { toast("⚠️ Slot name required", "error"); return; }
+      if (!start || !end || end <= start) { toast("⚠️ End must be after start", "error"); return; }
+
       const updated = {
         ...SLOTS[idx],
         orderIndex: parseInt(row.querySelector("[data-field='orderIndex']").value, 10) || 0,
-        label: row.querySelector("[data-field='label']").value.trim(),
-        start: row.querySelector("[data-field='start']").value,
-        end: row.querySelector("[data-field='end']").value,
+        label,
+        start,
+        end,
+        minutes: calcMinutes(start, end),
+        type: inferType(label, selectedType)
       };
-      updated.type = detectSlotType(updated.label);
 
-      if (!updated.label) { toast("⚠️ Slot name required", "error"); return; }
-      if (updated.end <= updated.start) { toast("⚠️ End must be after start", "error"); return; }
-
-      SLOTS[idx] = updated;
+      const nextSlots = SLOTS.map((item, i) => (i === idx ? updated : item));
       try {
-        await saveTimeSlots(SLOTS);
+        await persistSlots(nextSlots);
+        SLOTS = nextSlots;
         toast("✓ Slot updated", "success");
         renderAll();
       } catch (e) {
@@ -445,9 +539,10 @@
       if (!slot) return;
       if (!confirm(`Delete "${slot.label}"? This affects all class programs.`)) return;
 
-      SLOTS = SLOTS.filter(s => s.id !== slotId);
+      const nextSlots = SLOTS.filter(s => s.id !== slotId);
       try {
-        await saveTimeSlots(SLOTS);
+        await persistSlots(nextSlots);
+        SLOTS = nextSlots;
         toast("✓ Slot deleted", "success");
         renderAll();
       } catch (e) {
@@ -458,16 +553,24 @@
     async function resetTo(templateKey) {
       const labels = { "MATATAG": "MATATAG", "K-12": "K-12", "Strengthened-SHS": "SHS Strengthened" };
       if (!confirm(`Reset ALL time slots to ${labels[templateKey]} default?\n\nThis will overwrite the current configuration.`)) return;
+      if (typeof SchedConfig.applyTemplate !== "function") {
+        toast("⚠️ applyTemplate not found in schedule-config.js", "error");
+        return;
+      }
 
       try {
-        SLOTS = await applyTemplate(templateKey);
+        const resetSlots = await SchedConfig.applyTemplate(templateKey);
+        if (!Array.isArray(resetSlots) || resetSlots.length === 0) {
+          toast("⚠️ Template returned no slots; existing slots kept", "error");
+          return;
+        }
+        SLOTS = resetSlots;
         toast(`✓ Reset to ${labels[templateKey]} defaults`, "success");
         renderAll();
       } catch (e) {
         toast("⚠️ " + (e.message || "Reset failed"), "error");
       }
     }
-    
   </script>
 </body>
 </html>

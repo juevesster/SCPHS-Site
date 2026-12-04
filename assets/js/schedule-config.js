@@ -94,8 +94,23 @@ export function getTemplateForCurriculum(curriculum) {
 // STORAGE FUNCTIONS (Firestore)
 // ============================================================
 
-const CONFIG_PATH = "config/timeSlots";
 const CONFIG_DOC = doc(db, "config", "timeSlots");
+
+function enrichSlot(slot, idx = 0) {
+  const start = normalizeTime24(slot?.start);
+  const end = normalizeTime24(slot?.end);
+  const mins = durationMinutes(start, end) || Number(slot?.minutes || 0);
+  return {
+    ...slot,
+    id: slot?.id || `slot-${idx + 1}`,
+    label: String(slot?.label || `Slot ${idx + 1}`).trim(),
+    start,
+    end,
+    minutes: mins,
+    type: slot?.type || detectSlotType(slot?.label),
+    orderIndex: Number(slot?.orderIndex ?? (idx + 1)),
+  };
+}
 
 /**
  * Load the school's time slots configuration from Firestore.
@@ -105,7 +120,7 @@ export async function loadTimeSlots() {
   try {
     const snap = await getDoc(CONFIG_DOC);
     if (snap.exists() && Array.isArray(snap.data().slots)) {
-      return snap.data().slots;
+      return snap.data().slots.map((s, idx) => enrichSlot(s, idx));
     }
     return null;
   } catch (e) {
@@ -120,8 +135,9 @@ export async function loadTimeSlots() {
 export async function saveTimeSlots(slots) {
   if (!Array.isArray(slots)) throw new Error("Slots must be an array.");
 
-  // Sort by orderIndex before saving
-  const sorted = [...slots].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+  const sorted = slots
+    .map((s, idx) => enrichSlot(s, idx))
+    .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
 
   await setDoc(CONFIG_DOC, {
     slots: sorted,
@@ -146,25 +162,57 @@ export async function applyTemplate(templateKey) {
  */
 export async function ensureTimeSlotsExist() {
   const existing = await loadTimeSlots();
-  if (existing) return existing;
+  if (existing && existing.length > 0) return existing;
 
   console.info("[schedule-config] No slots found — initializing with MATATAG default.");
   return await applyTemplate("MATATAG");
+}
+
+// Expose templates globally for non-module preset helpers
+if (typeof window !== "undefined") {
+  window.ScheduleConfigTemplates = TIME_SLOT_TEMPLATES;
 }
 
 // ============================================================
 // HELPER FUNCTIONS
 // ============================================================
 
+export function normalizeTime24(timeStr) {
+  if (!timeStr) return "";
+  const raw = String(timeStr).trim();
+  const match = raw.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+  if (!match) return raw;
+  let h = parseInt(match[1], 10);
+  const m = match[2];
+  const mer = (match[3] || "").toUpperCase();
+  if (mer === "PM" && h < 12) h += 12;
+  if (mer === "AM" && h === 12) h = 0;
+  return `${String(h).padStart(2, "0")}:${m}`;
+}
+
 /**
- * Format a time string "07:45" → "7:45 AM"
+ * Format a time string "07:45" -> "7:45 AM"
  */
 export function formatTime(time24) {
   if (!time24) return "";
-  const [h, m] = time24.split(":").map(Number);
+  const norm = normalizeTime24(time24);
+  const [hStr, mStr = "00"] = norm.split(":");
+  const h = parseInt(hStr, 10);
+  const m = parseInt(mStr, 10);
+  if (Number.isNaN(h) || Number.isNaN(m)) return String(time24);
   const period = h >= 12 ? "PM" : "AM";
   const hour12 = h === 0 ? 12 : (h > 12 ? h - 12 : h);
   return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
+}
+
+/**
+ * Format a compact 12-hour range without AM/PM clutter, e.g. "15:00" + "16:00" -> "3:00-4:00"
+ */
+export function formatTimeRange(start, end, separator = "-") {
+  const s = formatTime(start).replace(/\s*(AM|PM)$/i, "");
+  const e = formatTime(end).replace(/\s*(AM|PM)$/i, "");
+  if (s && e) return `${s}${separator}${e}`;
+  return s || e || "";
 }
 
 /**
@@ -172,17 +220,20 @@ export function formatTime(time24) {
  */
 export function durationMinutes(start, end) {
   if (!start || !end) return 0;
-  const [sh, sm] = start.split(":").map(Number);
-  const [eh, em] = end.split(":").map(Number);
-  return (eh * 60 + em) - (sh * 60 + sm);
+  const [sh, sm] = normalizeTime24(start).split(":").map(Number);
+  const [eh, em] = normalizeTime24(end).split(":").map(Number);
+  if ([sh, sm, eh, em].some(Number.isNaN)) return 0;
+  const diff = (eh * 60 + em) - (sh * 60 + sm);
+  return diff >= 0 ? diff : diff + 1440;
 }
 
 /**
- * Format duration in minutes → "1 hr 0 min"
+ * Format duration in minutes -> "1 hr" or "1 hr 30 min"
  */
 export function formatDuration(minutes) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
+  const total = Math.max(0, Math.round(Number(minutes) || 0));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
   const parts = [];
   if (h > 0) parts.push(`${h} hr${h === 1 ? "" : "s"}`);
   if (m > 0) parts.push(`${m} min`);
