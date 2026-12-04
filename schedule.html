@@ -349,18 +349,20 @@
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getCurrentUserProfile } from "./assets/js/roles.js";
+    import { loadTimeSlots, normalizeTime24, formatTimeRange, durationMinutes } from "./assets/js/schedule-config.js";
 
     const DEFAULT_SLOTS = [
-      { id: "flag", label: "FLAG CEREMONY", start: "07:20", end: "07:45", type: "ceremony", orderIndex: 1 },
-      { id: "period-1", label: "PERIOD 1", start: "07:45", end: "08:45", type: "class", orderIndex: 2 },
-      { id: "period-2", label: "PERIOD 2", start: "08:45", end: "09:45", type: "class", orderIndex: 3 },
-      { id: "break-1", label: "HEALTH BREAK / RECESS", start: "09:45", end: "10:00", type: "break", orderIndex: 4 },
-      { id: "period-3", label: "PERIOD 3", start: "10:00", end: "11:00", type: "class", orderIndex: 5 },
-      { id: "period-4", label: "PERIOD 4", start: "11:00", end: "12:00", type: "class", orderIndex: 6 },
-      { id: "lunch", label: "LUNCH BREAK", start: "12:00", end: "13:00", type: "break", orderIndex: 7 },
-      { id: "period-5", label: "PERIOD 5", start: "13:00", end: "14:00", type: "class", orderIndex: 8 },
-      { id: "period-6", label: "PERIOD 6", start: "14:00", end: "15:00", type: "class", orderIndex: 9 },
-      { id: "period-7", label: "PERIOD 7", start: "15:00", end: "16:00", type: "class", orderIndex: 10 }
+      { id: "flag", label: "Flag Ceremony", start: "07:20", end: "07:45", type: "ceremony", orderIndex: 1 },
+      { id: "period-1", label: "Period 1", start: "07:45", end: "08:45", type: "class", orderIndex: 2 },
+      { id: "period-2", label: "Period 2", start: "08:45", end: "09:45", type: "class", orderIndex: 3 },
+      { id: "health-break", label: "Health Break", start: "09:45", end: "10:00", type: "break", orderIndex: 4 },
+      { id: "period-3", label: "Period 3", start: "10:00", end: "11:00", type: "class", orderIndex: 5 },
+      { id: "period-4", label: "Period 4", start: "11:00", end: "12:00", type: "class", orderIndex: 6 },
+      { id: "lunch-break", label: "Lunch Break", start: "12:00", end: "13:00", type: "break", orderIndex: 7 },
+      { id: "period-5", label: "Period 5", start: "13:00", end: "14:00", type: "class", orderIndex: 8 },
+      { id: "period-6", label: "Period 6", start: "14:00", end: "15:00", type: "class", orderIndex: 9 },
+      { id: "period-7", label: "Period 7", start: "15:00", end: "16:00", type: "class", orderIndex: 10 },
+      { id: "aral", label: "Aral Program", start: "16:00", end: "17:00", type: "aral", orderIndex: 11 }
     ];
 
     let CURRENT_USER = null;
@@ -378,47 +380,99 @@
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
-    // Converts "15:00" -> "3:00", "07:45" -> "7:45", "12:00" -> "12:00"
-    function format12HourShort(timeStr) {
-      if (!timeStr) return "";
-      const parts = String(timeStr).trim().split(":");
-      if (parts.length < 2) return String(timeStr);
-      const h = parseInt(parts[0], 10);
-      const m = parts[1].slice(0, 2);
-      if (Number.isNaN(h)) return String(timeStr);
-      const hour12 = h % 12 === 0 ? 12 : h % 12;
-      return `${hour12}:${m}`;
+    function normalizeDay(d) {
+      const s = String(d || "").trim().toLowerCase();
+      if (s.startsWith("mon")) return "Monday";
+      if (s.startsWith("tue")) return "Tuesday";
+      if (s.startsWith("wed")) return "Wednesday";
+      if (s.startsWith("thu")) return "Thursday";
+      if (s.startsWith("fri")) return "Friday";
+      return String(d || "").trim();
     }
 
-    function formatRangeCompact(start, end) {
-      const s = format12HourShort(start);
-      const e = format12HourShort(end);
-      if (s && e) return `${s}-${e}`;
-      return s || e || "";
+    // Flexible school-afternoon aware time normalizer ("2:00" -> "14:00", "3:00" -> "15:00")
+    function smartTime24(t) {
+      if (!t) return "";
+      const norm = normalizeTime24(t);
+      const m = norm.match(/^(\d{2}):(\d{2})$/);
+      if (!m) return norm;
+      let h = parseInt(m[1], 10);
+      // In school schedules without AM/PM, 1:00–5:59 refers to 13:00–17:59
+      if (!/am|pm/i.test(String(t)) && h >= 1 && h <= 5) {
+        h += 12;
+      }
+      return `${String(h).padStart(2, "0")}:${m[2]}`;
     }
 
-    function parseToMinutes(timeStr) {
-      if (!timeStr) return null;
-      const parts = String(timeStr).trim().split(":");
-      if (parts.length < 2) return null;
-      const h = parseInt(parts[0], 10);
-      const m = parseInt(parts[1], 10);
-      if (Number.isNaN(h) || Number.isNaN(m)) return null;
-      return h * 60 + m;
+    function extractStartFromEntry(entry) {
+      if (entry.start) return smartTime24(entry.start);
+      if (entry.slotStart) return smartTime24(entry.slotStart);
+      const range = String(entry.time || entry.timeRange || entry.timeSlotLabel || "");
+      if (range.includes("-")) {
+        return smartTime24(range.split("-")[0].trim());
+      }
+      return "";
     }
 
     function getSlotMinutes(slot) {
-      const s = parseToMinutes(slot?.start);
-      const e = parseToMinutes(slot?.end);
-      if (s !== null && e !== null && e > s) return e - s;
+      const mins = durationMinutes(slot?.start, slot?.end);
+      if (mins > 0) return mins;
       const explicit = Number(slot?.minutes || slot?.durationMinutes || 0);
       return explicit > 0 ? explicit : 60;
     }
 
-    function formatMinutesLabel(mins) {
-      const m = Math.max(0, Math.round(Number(mins) || 0));
-      const hrs = (m / 60).toFixed(1).replace(/\.0$/, "");
-      return `${m}m (${hrs}h)`;
+    function teacherMatchesMe(entry, cls) {
+      if (!CURRENT_USER) return false;
+      if (entry.teacherUid && entry.teacherUid === CURRENT_USER.uid) return true;
+
+      const myEmail = String(CURRENT_USER.email || "").trim().toLowerCase();
+      if (entry.teacherEmail && myEmail && String(entry.teacherEmail).trim().toLowerCase() === myEmail) return true;
+
+      const entryName = String(entry.teacherName || entry.teacher || "").trim().toLowerCase();
+      const myName = String(CURRENT_PROFILE?.name || "").trim().toLowerCase();
+
+      if (entryName && myName) {
+        if (entryName === myName || entryName.includes(myName) || myName.includes(entryName)) return true;
+        // Strip suffixes like Jr., Sr., III and middle initials to compare First + Last name
+        const cleanTokens = str => str
+          .replace(/\b(jr|sr|ii|iii|iv|edd|phd|maed)\.?\b/g, "")
+          .split(/[\s.,]+/)
+          .filter(w => w.length > 1);
+        const myTokens = cleanTokens(myName);
+        const entryTokens = cleanTokens(entryName);
+        if (myTokens.length >= 2 && entryTokens.length >= 2) {
+          const firstMatch = myTokens[0] === entryTokens[0];
+          const lastMatch = myTokens[myTokens.length - 1] === entryTokens[entryTokens.length - 1];
+          if (firstMatch && lastMatch) return true;
+        }
+      }
+
+      // Fallback if entry has no teacher assigned yet, check class-level subject/adviser assignment
+      if (!entry.teacherUid && !entryName && cls) {
+        const isAdviser = cls.adviserUid === CURRENT_USER.uid;
+        const isTeacher = Array.isArray(cls.teacherUids) && cls.teacherUids.includes(CURRENT_USER.uid);
+        const isSubjTchr = cls.subjectTeachers && Object.values(cls.subjectTeachers).includes(CURRENT_USER.uid);
+        return isAdviser || isTeacher || isSubjTchr;
+      }
+
+      return false;
+    }
+
+    function slotMatchesEntry(slot, entry) {
+      if (!slot || !entry) return false;
+      const sId = String(slot.id || "").trim().toLowerCase();
+      const sLabel = String(slot.label || "").trim().toLowerCase();
+      const eId = String(entry.timeSlotId || "").trim().toLowerCase();
+      const eLabel = String(entry.timeSlotLabel || entry.slotLabel || "").trim().toLowerCase();
+
+      if (eId && (eId === sId || eId === sLabel)) return true;
+      if (eLabel && (eLabel === sId || eLabel === sLabel)) return true;
+
+      const slotStart24 = smartTime24(slot.start);
+      const entryStart24 = extractStartFromEntry(entry);
+      if (slotStart24 && entryStart24 && slotStart24 === entryStart24) return true;
+
+      return false;
     }
 
     function getSubjectColorClass(subject) {
@@ -427,8 +481,8 @@
       if (s.includes("SCI")) return "subj-science";
       if (s.includes("FIL")) return "subj-filipino";
       if (s.includes("ENG")) return "subj-english";
-      if (s.includes("MAPEH") || s.includes("PE") || s.includes("MUSIC") || s.includes("ART")) return "subj-mapeh";
-      if (s.includes("ARAL") || s.includes("HGP")) return "subj-aral";
+      if (s.includes("MAPEH") || s.includes("PE") || s.includes("MUSIC") || s.includes("ART") || s.includes("HOPE")) return "subj-mapeh";
+      if (s.includes("ARAL") || s.includes("HGP") || s.includes("AUTO") || s.includes("TVL")) return "subj-aral";
       return "subj-default";
     }
 
@@ -437,7 +491,7 @@
       const candidates = TIME_SLOTS.filter(s => s.type !== "break" && s.type !== "ceremony");
       const list = candidates.length ? candidates : TIME_SLOTS;
       slotSelect.innerHTML = list.map(s =>
-        `<option value="${esc(s.id)}">${esc(s.label)} (${esc(formatRangeCompact(s.start, s.end))} · ${getSlotMinutes(s)}m)</option>`
+        `<option value="${esc(s.id)}">${esc(s.label)} (${esc(formatTimeRange(s.start, s.end))} · ${getSlotMinutes(s)}m)</option>`
       ).join("");
     }
 
@@ -447,24 +501,24 @@
         CURRENT_USER = user;
         try {
           CURRENT_PROFILE = await getCurrentUserProfile();
-        } catch (e) {
+        } catch {
           CURRENT_PROFILE = { name: user.email };
         }
         if (!CURRENT_PROFILE) CURRENT_PROFILE = { name: user.email };
 
         document.getElementById("welcomeSub").textContent = `Welcome, ${CURRENT_PROFILE.name || user.email}!`;
 
-        try {
-          const tsSnap = await getDoc(doc(db, "config", "time_slots"));
-          if (tsSnap.exists() && Array.isArray(tsSnap.data().slots) && tsSnap.data().slots.length) {
-            TIME_SLOTS = tsSnap.data().slots;
-          } else {
-            TIME_SLOTS = [...DEFAULT_SLOTS];
-          }
-        } catch (e) {
-          console.warn("Using default time slots:", e);
-          TIME_SLOTS = [...DEFAULT_SLOTS];
+        // 1. Load from config/timeSlots (primary), fallback to config/time_slots, then DEFAULT_SLOTS
+        let loadedSlots = await loadTimeSlots();
+        if (!Array.isArray(loadedSlots) || !loadedSlots.length) {
+          try {
+            const legacySnap = await getDoc(doc(db, "config", "time_slots"));
+            if (legacySnap.exists() && Array.isArray(legacySnap.data().slots)) {
+              loadedSlots = legacySnap.data().slots;
+            }
+          } catch {}
         }
+        TIME_SLOTS = (Array.isArray(loadedSlots) && loadedSlots.length) ? loadedSlots : [...DEFAULT_SLOTS];
 
         populateTaskSlotDropdown();
         await loadTeacherSchedule();
@@ -489,28 +543,20 @@
 
       try {
         const classesSnap = await getDocs(collection(db, "classes"));
-        const myNameLower = String(CURRENT_PROFILE?.name || "").trim().toLowerCase();
-
         await Promise.all(classesSnap.docs.map(async (classDoc) => {
           const cls = { id: classDoc.id, ...classDoc.data() };
-          const isAdviser = cls.adviserUid === CURRENT_USER.uid;
-          const isTeacher = Array.isArray(cls.teacherUids) && cls.teacherUids.includes(CURRENT_USER.uid);
-          const isSubjectTeacher = cls.subjectTeachers && Object.values(cls.subjectTeachers).includes(CURRENT_USER.uid);
-          const overallAssigned = isAdviser || isTeacher || isSubjectTeacher;
-
           const progSnap = await getDocs(collection(db, "classes", cls.id, "program"));
+
           progSnap.docs.forEach(d => {
             const entry = d.data();
-            if (Number(entry.term) !== SELECTED_TERM) return;
+            const entryTerm = entry.term == null ? 1 : Number(entry.term);
+            if (entryTerm !== SELECTED_TERM) return;
 
-            const entryMatchesMe =
-              entry.teacherUid === CURRENT_USER.uid ||
-              (entry.teacherName && myNameLower && String(entry.teacherName).toLowerCase().includes(myNameLower));
-
-            if (entryMatchesMe || (overallAssigned && !entry.teacherUid)) {
+            if (teacherMatchesMe(entry, cls)) {
               MY_SCHEDULE.push({
                 ...entry,
-                classLabel: cls.classLabel || "Unnamed Class",
+                day: normalizeDay(entry.day),
+                classLabel: cls.classLabel || `${cls.gradeLevel || ""} - ${cls.section || ""}`.trim() || "Unnamed Class",
                 gradeLevel: cls.gradeLevel || ""
               });
             }
@@ -524,8 +570,8 @@
         const tasksSnap = await getDocs(collection(db, "teacher_schedules", CURRENT_USER.uid, "entries"));
         tasksSnap.forEach(d => {
           const data = d.data();
-          if (Number(data.term) === SELECTED_TERM) {
-            CUSTOM_TASKS.push({ id: d.id, ...data });
+          if (Number(data.term || 1) === SELECTED_TERM) {
+            CUSTOM_TASKS.push({ id: d.id, ...data, day: normalizeDay(data.day) });
           }
         });
       } catch (e) {
@@ -534,13 +580,6 @@
 
       renderScreenSchedule();
       renderPrintSchedule();
-    }
-
-    function slotMatchesEntry(slot, entry) {
-      if (!slot || !entry) return false;
-      if (entry.timeSlotId && (entry.timeSlotId === slot.id || entry.timeSlotId === slot.label)) return true;
-      if (entry.start && slot.start && String(entry.start).trim() === String(slot.start).trim()) return true;
-      return false;
     }
 
     function renderScreenSchedule() {
@@ -552,6 +591,7 @@
       let uniqueSubjects = new Set();
       let daySessions = { Monday: 0, Tuesday: 0, Wednesday: 0, Thursday: 0, Friday: 0 };
       let dayMinutes = { Monday: 0, Tuesday: 0, Wednesday: 0, Thursday: 0, Friday: 0 };
+      const matchedEntries = new Set();
 
       const sortedSlots = [...TIME_SLOTS].sort((a, b) => {
         const oa = Number(a.orderIndex ?? 999);
@@ -570,7 +610,7 @@
 
       sortedSlots.forEach(slot => {
         const mins = getSlotMinutes(slot);
-        const timeDisp = formatRangeCompact(slot.start, slot.end);
+        const timeDisp = formatTimeRange(slot.start, slot.end);
 
         if (slot.type === "break" || slot.type === "ceremony") {
           html += `
@@ -596,6 +636,7 @@
           DAYS.forEach(day => {
             const progMatches = MY_SCHEDULE.filter(s => s.day === day && slotMatchesEntry(slot, s));
             const taskMatches = CUSTOM_TASKS.filter(t => t.day === day && slotMatchesEntry(slot, t));
+            progMatches.forEach(m => matchedEntries.add(m));
 
             if (progMatches.length > 0 || taskMatches.length > 0) {
               totalSessions += progMatches.length + taskMatches.length;
@@ -647,6 +688,20 @@
       });
 
       html += `</div>`;
+
+      // Surface any manual entries whose custom timeSlotId didn't match a configured slot
+      const unmatched = MY_SCHEDULE.filter(m => !matchedEntries.has(m));
+      if (unmatched.length > 0) {
+        html += `
+          <div style="padding:16px 20px; background:#fffbeb; border-top:2px solid #fde68a; font-size:13px; color:#92400e;">
+            <strong>⚠️ ${unmatched.length} manual program entr${unmatched.length === 1 ? "y has" : "ies have"} a custom time slot ID not in Time Slots Config:</strong>
+            <ul style="margin:8px 0 0 18px;">
+              ${unmatched.map(u => `<li><strong>${esc(u.day)}</strong> — ${esc(u.subject)} (${esc(u.classLabel)}) [slot: <code>${esc(u.timeSlotId || u.start || "none")}</code>]</li>`).join("")}
+            </ul>
+          </div>
+        `;
+      }
+
       container.innerHTML = html;
 
       container.querySelectorAll('.subject-cell').forEach(cell => {
@@ -702,7 +757,7 @@
       document.getElementById("printDate").textContent = new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
       
       document.getElementById("p-preparedName").value = CURRENT_PROFILE.name || "";
-      document.getElementById("p-notedName").value = "SATURNINO P. CALANSI EdD";
+      document.getElementById("p-notedName").value = "DOLORES CULAY-AN DODON";
 
       const tbody = document.getElementById("printScheduleBody");
       tbody.innerHTML = "";
@@ -715,7 +770,7 @@
 
       sortedSlots.forEach(slot => {
         const mins = getSlotMinutes(slot);
-        const timeDisp = formatRangeCompact(slot.start, slot.end);
+        const timeDisp = formatTimeRange(slot.start, slot.end);
         const tr = document.createElement("tr");
         tr.innerHTML = `<td class="time-col">${esc(timeDisp)}<br><small>${esc(slot.label)} (${mins}m)</small></td>`;
 
@@ -723,24 +778,26 @@
           tr.innerHTML += `<td colspan="5" style="text-align:center; font-weight:bold; font-size: 9pt;">${esc(slot.label)} (${mins} mins)</td>`;
         } else {
           DAYS.forEach(day => {
-            const progMatch = MY_SCHEDULE.find(s => s.day === day && slotMatchesEntry(slot, s));
-            const taskMatch = CUSTOM_TASKS.find(t => t.day === day && slotMatchesEntry(slot, t));
+            const progMatches = MY_SCHEDULE.filter(s => s.day === day && slotMatchesEntry(slot, s));
+            const taskMatches = CUSTOM_TASKS.filter(t => t.day === day && slotMatchesEntry(slot, t));
             
-            if (progMatch) {
-              tr.innerHTML += `
-                <td>
-                  <div style="font-weight:bold; font-size:10pt;">${esc(progMatch.subject)}</div>
-                  <div style="font-size:9pt;">${esc(progMatch.classLabel)}</div>
-                  ${progMatch.room ? `<div style="font-size:8pt; color:#333;">📍 ${esc(progMatch.room)}</div>` : ""}
-                </td>
-              `;
-            } else if (taskMatch) {
-              tr.innerHTML += `
-                <td style="background:#fdf4ff;">
-                  <div style="font-weight:bold; font-size:10pt; color:#86198f;">${esc(taskMatch.taskName)}</div>
-                  <div style="font-size:8pt; color:#86198f;">Ancillary Task (${mins}m)</div>
-                </td>
-              `;
+            if (progMatches.length > 0 || taskMatches.length > 0) {
+              const itemsHtml = [
+                ...progMatches.map(progMatch => `
+                  <div style="margin-bottom:4px;">
+                    <div style="font-weight:bold; font-size:10pt;">${esc(progMatch.subject)}</div>
+                    <div style="font-size:9pt;">${esc(progMatch.classLabel)}</div>
+                    ${progMatch.room ? `<div style="font-size:8pt; color:#333;">📍 ${esc(progMatch.room)}</div>` : ""}
+                  </div>
+                `),
+                ...taskMatches.map(taskMatch => `
+                  <div style="background:#fdf4ff; padding:2px 4px; border-radius:4px;">
+                    <div style="font-weight:bold; font-size:10pt; color:#86198f;">${esc(taskMatch.taskName)}</div>
+                    <div style="font-size:8pt; color:#86198f;">Ancillary Task (${mins}m)</div>
+                  </div>
+                `)
+              ].join("");
+              tr.innerHTML += `<td>${itemsHtml}</td>`;
             } else {
               tr.innerHTML += `<td style="text-align:center;">—</td>`;
             }
@@ -750,9 +807,6 @@
       });
     }
 
-    // ============================================================
-    // CUSTOM TASK LOGIC (ADD, EDIT, DELETE)
-    // ============================================================
     window.openTaskModal = (day, slotId) => {
       editingTaskId = null;
       document.getElementById("taskModalTitle").textContent = "➕ Add Custom Task";
