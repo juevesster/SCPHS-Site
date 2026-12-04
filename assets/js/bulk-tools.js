@@ -4,7 +4,7 @@
 //   1. Word (.docx) → Excel (.xlsx) converter
 //   2. Multi-class Excel import
 //   3. Bulk Copy Terms
-//   4. Term 3 Builder & DepEd DO 005, s. 2024 Auto-Assign
+//   4. Term 3 Builder & DepEd DO 005, s. 2024 Auto-Assign + Preview Export
 // ============================================================
 
 (function () {
@@ -49,7 +49,18 @@
     const main = $("bkMain");
     if (!main) return;
 
+    const classes = window.bkClasses || [];
+    const users = window.bkUsers || [];
+
     main.innerHTML = `
+      <div class="bk-status-strip">
+        <div class="bk-status-pills">
+          <span class="bk-pill">🏫 ${classes.length} Classes</span>
+          <span class="bk-pill">👥 ${users.length} Users</span>
+        </div>
+        <span>DepEd DO No. 005, s. 2024 &amp; DO No. 009 / 17, s. 2026</span>
+      </div>
+
       <div class="bk-tabs">
         <button class="bk-tab active" data-tab="word-to-excel">
           <span class="ico">📄</span> Word → Excel
@@ -461,6 +472,8 @@
           status.innerHTML = `<div class="bk-info">⏳ Importing ${cur} of ${tot}: <strong>${esc(label)}</strong></div>`;
         });
 
+        await window.bkRefreshClasses?.();
+
         status.innerHTML = `
           <div class="bk-success">
             ✅ <strong>Import complete!</strong><br>
@@ -798,7 +811,7 @@
           <strong>💡 How cross-level balancing works:</strong>
           <ol>
             <li>Reads existing Term 3 schedules first so finalized JHS/SHS slots stay locked.</li>
-            <li>Carries Term 2 entries forward unless listed in <em>Subject Replacements</em> or the teacher is already busy in that slot.</li>
+            <li>Carries Term 2 entries forward unless listed in <em>Subject Replacements</em> or the teacher is already busy / at cap in that slot.</li>
             <li>Assigns qualified teachers (<code>subjectCodes</code> / <code>specializations</code> &amp; level) with the lowest current combined load (teaching + adviser credit).</li>
           </ol>
         </div>
@@ -821,6 +834,7 @@
 
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
           <button class="bk-btn primary" id="t3PreviewBtn">🔍 Preview Plan &amp; Teacher Loads</button>
+          <button class="bk-btn outline" id="t3ExportBtn" style="display:none;">📥 Export Preview (.xlsx)</button>
           <button class="bk-btn success" id="t3CommitBtn" style="display:none;">💾 Save Previewed Term 3</button>
         </div>
 
@@ -829,7 +843,7 @@
       </div>
     `;
 
-    let latestPlan = null;
+    let latestPreview = null;
 
     function parseReplacements() {
       const raw = ($("t3Replacements")?.value || "").split("\n");
@@ -860,7 +874,8 @@
       btn.textContent = "Simulating…";
       previewArea.innerHTML = "";
       $("t3CommitBtn").style.display = "none";
-      latestPlan = null;
+      $("t3ExportBtn").style.display = "none";
+      latestPreview = null;
 
       try {
         const res = await window.BulkImport.generateTerm3Balanced(
@@ -875,7 +890,7 @@
           }
         );
 
-        latestPlan = res.plan;
+        latestPreview = res;
         const assigned = res.plan.filter(p => p.source !== "unassigned").length;
         const unassigned = res.plan.filter(p => p.source === "unassigned").length;
 
@@ -928,6 +943,7 @@
 
         if (res.plan.length > 0) {
           $("t3CommitBtn").style.display = "inline-flex";
+          $("t3ExportBtn").style.display = "inline-flex";
         }
       } catch (err) {
         console.error(err);
@@ -938,9 +954,53 @@
       }
     });
 
+    $("t3ExportBtn").addEventListener("click", async () => {
+      if (!latestPreview?.plan?.length) return;
+      try {
+        await ensureSheetJS();
+        const wb = window.XLSX.utils.book_new();
+
+        const sortedLoads = [...(latestPreview.teacherSummary || [])].sort((a, b) => b.totalHrs - a.totalHrs);
+        const loadRows = [
+          ["Teacher", "Role", "Teaching Hrs", "Adviser Credit Hrs", "Total Load Hrs", "Status"],
+          ...sortedLoads.map(t => [
+            t.name,
+            t.isAdviser ? "Class Adviser" : "Non-Adviser",
+            t.teachingHrs,
+            t.advisoryHrs,
+            t.totalHrs,
+            t.totalHrs > 30 ? "Over 30.00h" : t.totalHrs >= 28 ? "Near 30.00h" : "Within 30.00h",
+          ]),
+        ];
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(loadRows), "Teacher Loads");
+
+        const planRows = [
+          ["Class", "Day", "Time Slot ID", "Subject Code", "Subject Name", "Teacher", "Specialization", "Assignment Source"],
+          ...latestPreview.plan.map(p => [
+            p.classLabel || p.classId,
+            p.day,
+            p.timeSlotId,
+            p.subject,
+            p.subjectName,
+            p.teacherName || "UNASSIGNED",
+            p.specialization || "",
+            p.source || "",
+          ]),
+        ];
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(planRows), "Proposed Term 3");
+
+        const filename = `SCPHS-Term3-Preview-${new Date().toISOString().slice(0, 10)}.xlsx`;
+        window.XLSX.writeFile(wb, filename);
+        window.bkToast(`✓ Exported ${filename}`, "success");
+      } catch (err) {
+        console.error(err);
+        window.bkToast("⚠️ Export failed: " + (err.message || err), "error");
+      }
+    });
+
     $("t3CommitBtn").addEventListener("click", async () => {
-      if (!latestPlan?.length) return;
-      if (!confirm(`Save ${latestPlan.length} previewed Term 3 entries to Firestore?`)) return;
+      if (!latestPreview?.plan?.length) return;
+      if (!confirm(`Save ${latestPreview.plan.length} previewed Term 3 entries to Firestore?`)) return;
 
       const btn = $("t3CommitBtn");
       const status = $("t3Status");
@@ -954,22 +1014,25 @@
           {},
           {
             dryRun: false,
-            prebuiltPlan: latestPlan,
+            prebuiltPlan: latestPreview.plan,
             onProgress: (cur, tot, msg) => {
               status.innerHTML = `<div class="bk-info">⏳ ${cur}/${tot}: ${esc(msg)}</div>`;
             },
           }
         );
 
+        await window.bkRefreshClasses?.();
+
         status.innerHTML = `
           <div class="bk-success">
             ✅ <strong>Term 3 Saved!</strong> Wrote <strong>${res.saved}</strong> entries${res.errors ? ` (${res.errors} errors)` : ""}.
-            Fine-tune any remaining slots in <code>program.html</code> and run <strong>Conflicts</strong> in Admin Center.
+            Fine-tune any remaining slots in <code>program.html</code> and run <strong>Workload &amp; Conflicts</strong> in Manage Users or Admin Center.
           </div>
         `;
         window.bkToast(`✓ Saved ${res.saved} Term 3 entries`, "success");
         btn.style.display = "none";
-        latestPlan = null;
+        $("t3ExportBtn").style.display = "none";
+        latestPreview = null;
       } catch (err) {
         console.error(err);
         status.innerHTML = `<div class="bk-error">⚠️ ${esc(err.message || "Save failed")}</div>`;

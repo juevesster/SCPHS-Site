@@ -82,34 +82,33 @@
 
     .mc-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 
-    .subject-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      padding: 10px 0;
-      border-bottom: 1px solid #f3f4f6;
+    /* Edit Modal */
+    .mc-modal {
+      position: fixed; inset: 0; background: rgba(10,15,30,.6);
+      display: none; align-items: center; justify-content: center;
+      z-index: 9998; padding: 20px;
     }
-    .subject-row:last-child { border-bottom: 0; }
-    .subject-row label { font-size: 0.85rem; color: #374151; font-weight: 600; align-self: center; }
-    .subject-row select { padding: 8px 10px; font-size: 0.85rem; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; }
-
-    .mc-user-list { max-height: 300px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 8px; }
-    .mc-user-list button {
-      display: block;
-      width: 100%;
-      text-align: left;
-      padding: 10px 14px;
-      border: 0;
-      border-bottom: 1px solid #f3f4f6;
-      background: #fff;
-      cursor: pointer;
-      font-size: 0.85rem;
-      font-family: inherit;
+    .mc-modal.show { display: flex; }
+    .mc-modal-panel {
+      background: #fff; border-radius: 14px; max-width: 620px; width: 100%;
+      max-height: 90vh; overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 24px 48px rgba(0,0,0,.25);
     }
-    .mc-user-list button:last-child { border-bottom: 0; }
-    .mc-user-list button:hover { background: #eff6ff; }
-    .mc-user-list button.selected { background: #eff6ff; color: #1e40af; font-weight: 700; }
-    .mc-user-list .email { color: #9ca3af; font-size: 0.75rem; }
+    .mc-modal-head {
+      padding: 16px 22px; border-bottom: 1px solid #e5e7eb;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .mc-modal-head h3 { margin: 0; font-size: 1.1rem; color: #0f2b4f; }
+    .mc-modal-close {
+      background: none; border: none; font-size: 20px; color: #6b7280;
+      cursor: pointer; padding: 4px 10px; border-radius: 6px;
+    }
+    .mc-modal-close:hover { background: #f3f4f6; }
+    .mc-modal-body { padding: 22px; overflow-y: auto; }
+    .mc-modal-foot {
+      padding: 14px 22px; border-top: 1px solid #e5e7eb;
+      display: flex; justify-content: flex-end; gap: 10px; background: #fafbfc;
+    }
 
     .mc-toast {
       position: fixed;
@@ -135,7 +134,7 @@
     <div class="mc-header-inner">
       <a href="sf1.html">← Back to SF1</a>
       <h1>⚙ Manage Classes</h1>
-      <p>Create, edit, and assign advisers + subject teachers</p>
+      <p>Create, edit, and assign advisers + class details</p>
     </div>
   </header>
 
@@ -196,7 +195,7 @@
         <select id="f-adviserUid">
           <option value="">— Assign later —</option>
         </select>
-        <div class="hint">Teachers with "Teacher" role appear here. You can assign or change later.</div>
+        <div class="hint">Teachers with "Teacher" or "Admin" role appear here. You can assign or change later.</div>
       </div>
 
       <div class="mc-actions">
@@ -206,8 +205,51 @@
 
     <div class="mc-card" id="existingClassesCard">
       <h2>Existing Classes</h2>
-      <p class="sub">Click a class to edit teachers or view its SF1</p>
+      <p class="sub">Edit adviser/details, view its SF1 register, or open its class program</p>
       <div id="existingList"></div>
+    </div>
+  </div>
+
+  <!-- Edit Class Modal -->
+  <div class="mc-modal" id="editClassModal">
+    <div class="mc-modal-panel">
+      <div class="mc-modal-head">
+        <h3 id="editModalTitle">Edit Class</h3>
+        <button class="mc-modal-close" id="closeEditModal">✕</button>
+      </div>
+      <div class="mc-modal-body">
+        <input type="hidden" id="edit-classId" />
+        <div class="grid-2">
+          <div class="field">
+            <label for="edit-section">Section</label>
+            <input id="edit-section" type="text" />
+          </div>
+          <div class="field">
+            <label for="edit-schoolYear">School Year</label>
+            <input id="edit-schoolYear" type="text" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="edit-adviserUid">Class Adviser</label>
+          <select id="edit-adviserUid">
+            <option value="">— Unassigned —</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="edit-schoolName">School Name</label>
+            <input id="edit-schoolName" type="text" />
+          </div>
+          <div class="field">
+            <label for="edit-principalName">Principal Name</label>
+            <input id="edit-principalName" type="text" />
+          </div>
+        </div>
+      </div>
+      <div class="mc-modal-foot">
+        <button class="mc-btn outline" id="cancelEditModal">Cancel</button>
+        <button class="mc-btn primary" id="btnSaveClassEdit">💾 Save Changes</button>
+      </div>
     </div>
   </div>
 
@@ -216,19 +258,19 @@
   <script type="module">
     import { auth, db } from "./assets/js/firebase-config.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import { collection, getDocs, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { collection, getDocs, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getCurrentUserProfile } from "./assets/js/roles.js";
     import "./assets/js/sf1-store.js";
     import {
-      listCurricula, listGrades, listTracks, getSubjects,
+      listCurricula, listGrades, listTracks,
       curriculumLabel, hasTracks
     } from "./assets/js/curricula.js";
 
     const $ = id => document.getElementById(id);
     let CURRENT_PROFILE = null;
     let ALL_USERS = [];
+    let ALL_CLASSES = [];
 
-    // ---- Toast ----
     let toastTimer;
     function toast(msg, type = "") {
       const t = $("toast");
@@ -238,14 +280,12 @@
       toastTimer = setTimeout(() => t.className = "mc-toast", 3000);
     }
 
-    // ---- Esc ----
     function esc(s) {
       return String(s == null ? "" : s)
         .replace(/&/g, "&amp;").replace(/</g, "&lt;")
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
-    // ---- Auth check ----
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         location.replace("login.html?next=" + encodeURIComponent(location.pathname));
@@ -271,30 +311,29 @@
       initForm();
     });
 
-    // ---- Load users for adviser dropdown ----
     async function loadUsers() {
       const snap = await getDocs(collection(db, "users"));
       ALL_USERS = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
 
-      // Fill adviser dropdown
-      const adviserSel = $("f-adviserUid");
-      ALL_USERS
+      const teachers = ALL_USERS
         .filter(u => {
           const role = u.primaryRole || u.role || "student";
           return role === "teacher" || role === "admin";
         })
-        .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
-        .forEach(u => {
+        .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+      ["f-adviserUid", "edit-adviserUid"].forEach(selId => {
+        const sel = $(selId);
+        teachers.forEach(u => {
           const opt = document.createElement("option");
           opt.value = u.uid;
           opt.textContent = `${u.name || u.email} (${u.email})`;
-          adviserSel.appendChild(opt);
+          sel.appendChild(opt);
         });
+      });
     }
 
-    // ---- Init form dropdowns ----
     function initForm() {
-      // Curricula
       const curSel = $("f-curriculum");
       listCurricula().forEach(c => {
         const opt = document.createElement("option");
@@ -304,7 +343,6 @@
       });
       curSel.value = "MATATAG";
 
-      // Grade levels for selected curriculum
       function refreshGrades() {
         const curriculum = curSel.value;
         const grades = listGrades(curriculum);
@@ -319,7 +357,6 @@
         refreshTracks();
       }
 
-      // Tracks for selected grade (SHS only)
       function refreshTracks() {
         const curriculum = curSel.value;
         const grade = $("f-gradeLevel").value;
@@ -343,11 +380,15 @@
       $("f-gradeLevel").addEventListener("change", refreshTracks);
       refreshGrades();
 
-      // Create button
       $("btnCreate").addEventListener("click", createClass);
+      $("closeEditModal").addEventListener("click", () => $("editClassModal").classList.remove("show"));
+      $("cancelEditModal").addEventListener("click", () => $("editClassModal").classList.remove("show"));
+      $("editClassModal").addEventListener("click", e => {
+        if (e.target === $("editClassModal")) $("editClassModal").classList.remove("show");
+      });
+      $("btnSaveClassEdit").addEventListener("click", saveClassEdit);
     }
 
-    // ---- Create class ----
     async function createClass() {
       const btn = $("btnCreate");
       const data = {
@@ -378,7 +419,6 @@
       try {
         await window.SF1.createClass(data);
         toast("✓ Class created successfully", "success");
-        // Reset form
         $("f-section").value = "";
         $("f-track").value = "";
         $("f-adviserUid").value = "";
@@ -392,45 +432,114 @@
       }
     }
 
-    // ---- Existing classes list ----
+    function openEditClassModal(cls) {
+      $("editModalTitle").textContent = `Edit ${cls.classLabel}`;
+      $("edit-classId").value = cls.id;
+      $("edit-section").value = cls.section || "";
+      $("edit-schoolYear").value = cls.schoolYear || "";
+      $("edit-adviserUid").value = cls.adviserUid || "";
+      $("edit-schoolName").value = cls.schoolName || "";
+      $("edit-principalName").value = cls.principalName || "";
+      $("editClassModal").classList.add("show");
+    }
+
+    async function saveClassEdit() {
+      const id = $("edit-classId").value;
+      const cls = ALL_CLASSES.find(c => c.id === id);
+      if (!cls) return;
+
+      const section = $("edit-section").value.trim().toUpperCase();
+      const schoolYear = $("edit-schoolYear").value.trim();
+      const adviserUid = $("edit-adviserUid").value;
+      const schoolName = $("edit-schoolName").value.trim();
+      const principalName = $("edit-principalName").value.trim();
+
+      if (!section || !schoolYear) {
+        toast("⚠️ Section and School Year are required", "error");
+        return;
+      }
+
+      const adviserUser = ALL_USERS.find(u => u.uid === adviserUid);
+      const adviserName = adviserUser ? (adviserUser.name || adviserUser.email) : "";
+      const classLabel = cls.track
+        ? `${cls.gradeLevel} - ${cls.track} - ${section}`
+        : `${cls.gradeLevel} - ${section}`;
+
+      const btn = $("btnSaveClassEdit");
+      btn.disabled = true;
+      btn.textContent = "Saving…";
+      try {
+        if (window.SF1.updateClass) {
+          await window.SF1.updateClass(id, {
+            section, schoolYear, adviserUid, adviserName, schoolName, principalName, classLabel
+          });
+        } else {
+          await updateDoc(doc(db, "classes", id), {
+            section, schoolYear, adviserUid, adviserName, schoolName, principalName, classLabel,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        $("editClassModal").classList.remove("show");
+        toast("✓ Class updated", "success");
+        await loadExistingClasses();
+      } catch (e) {
+        console.error(e);
+        toast("⚠️ " + (e.message || "Update failed"), "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "💾 Save Changes";
+      }
+    }
+
     async function loadExistingClasses() {
       const host = $("existingList");
-      const classes = await window.SF1.listClasses();
+      ALL_CLASSES = await window.SF1.listClasses();
 
-      if (!classes.length) {
+      if (!ALL_CLASSES.length) {
         host.innerHTML = '<p style="color:#9ca3af;font-size:0.9rem;">No classes yet. Create one above.</p>';
         return;
       }
 
-      // Count students for each
-      for (const c of classes) {
-        try {
-          const students = await window.SF1.listStudents(c.id);
-          c.studentCount = students.length;
-        } catch { c.studentCount = 0; }
-      }
+      await Promise.all(
+        ALL_CLASSES.map(async c => {
+          try {
+            const students = await window.SF1.listStudents(c.id);
+            c.studentCount = students.length;
+          } catch {
+            c.studentCount = 0;
+          }
+        })
+      );
 
-      host.innerHTML = classes.map(c => `
+      host.innerHTML = ALL_CLASSES.map(c => `
         <div style="padding:14px;border:1px solid #e5e7eb;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div style="flex:1;min-width:200px;">
             <div style="font-weight:700;color:#0f2b4f;margin-bottom:2px;">${esc(c.classLabel)}</div>
             <div style="font-size:0.82rem;color:#6b7280;">
-              ${esc(curriculumLabel(c.curriculum))} • ${esc(c.schoolYear)}
-              • ${c.studentCount} students
+              ${esc(curriculumLabel(c.curriculum))} • ${esc(c.schoolYear)} • ${c.studentCount} students
+              ${c.adviserName ? ` • Adviser: <strong>${esc(c.adviserName)}</strong>` : " • <em>No adviser</em>"}
             </div>
           </div>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="mc-btn outline" data-edit-cls="${esc(c.id)}" style="padding:8px 14px;font-size:0.85rem;">✎ Edit</button>
             <a href="sf1-class.html?id=${esc(c.id)}" class="mc-btn outline" style="padding:8px 14px;font-size:0.85rem;text-decoration:none;">View SF1</a>
+            <a href="program.html?id=${esc(c.id)}" class="mc-btn outline" style="padding:8px 14px;font-size:0.85rem;text-decoration:none;">📅 Program</a>
             <button class="mc-btn danger" data-delete="${esc(c.id)}" style="padding:8px 14px;font-size:0.85rem;">✕ Delete</button>
           </div>
         </div>
       `).join("");
 
-      // Delete handlers
+      host.querySelectorAll("[data-edit-cls]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const cls = ALL_CLASSES.find(c => c.id === btn.dataset.editCls);
+          if (cls) openEditClassModal(cls);
+        });
+      });
+
       host.querySelectorAll("[data-delete]").forEach(btn => {
         btn.addEventListener("click", async () => {
           const id = btn.dataset.delete;
-          const cls = classes.find(c => c.id === id);
+          const cls = ALL_CLASSES.find(c => c.id === id);
           if (!confirm(`Delete "${cls.classLabel}"?\n\nThis will also delete all its students. Cannot be undone.`)) return;
           try {
             await window.SF1.deleteClass(id);

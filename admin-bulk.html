@@ -7,17 +7,44 @@
   <link rel="stylesheet" href="assets/css/styles.css" />
   <style>
     * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; margin: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; margin: 0; color: #111827; }
 
     /* Header */
     .bk-header { background: linear-gradient(135deg, #1e3c72, #2a5298); color: #fff; padding: 24px 0; }
     .bk-header-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
     .bk-header h1 { margin: 0 0 4px; font-size: 1.5rem; }
     .bk-header p { margin: 0; opacity: 0.9; font-size: 0.9rem; }
-    .bk-header a { color: #fff; text-decoration: none; padding: 8px 16px; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; font-size: 13px; }
+    .bk-nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .bk-header a { color: #fff; text-decoration: none; padding: 8px 14px; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; font-size: 13px; font-weight: 600; transition: background .15s; }
+    .bk-header a:hover { background: rgba(255,255,255,0.14); }
 
     /* Container */
     .bk-container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+    /* Status strip */
+    .bk-status-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin-bottom: 18px;
+      font-size: 13px;
+      color: #4b5563;
+    }
+    .bk-status-pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .bk-pill {
+      background: #eff6ff;
+      color: #1e40af;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 700;
+    }
 
     /* Tabs */
     .bk-tabs { display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; }
@@ -32,7 +59,7 @@
     .bk-card h3 { margin: 0 0 14px; font-size: 1rem; color: #0f2b4f; }
     .bk-card .sub { margin: 0 0 20px; font-size: 0.88rem; color: #6b7280; line-height: 1.6; }
 
-    /* Info box */
+    /* Info / Alert boxes */
     .bk-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 14px 18px; border-radius: 10px; font-size: 13.5px; margin-bottom: 18px; line-height: 1.55; }
     .bk-info ol, .bk-info ul { margin: 8px 0 0 18px; padding: 0; }
     .bk-info li { margin-bottom: 4px; }
@@ -68,7 +95,7 @@
     .bk-file-status.err { color: #dc2626; }
 
     /* Buttons */
-    .bk-btn { padding: 12px 22px; border: none; border-radius: 9px; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; transition: all .15s; }
+    .bk-btn { padding: 12px 22px; border: none; border-radius: 9px; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; transition: all .15s; text-decoration: none; }
     .bk-btn:hover:not(:disabled) { transform: translateY(-1px); }
     .bk-btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .bk-btn.primary { background: #1e3c72; color: #fff; }
@@ -121,9 +148,13 @@
     <div class="bk-header-inner">
       <div>
         <h1>🚀 Bulk Tools</h1>
-        <p>Multi-class operations — Word to Excel, bulk import, and bulk term copy</p>
+        <p>Multi-class operations — Word/PDF to Excel, bulk import, and bulk term copy</p>
       </div>
-      <a href="admin.html">← Back to Admin</a>
+      <nav class="bk-nav-links" aria-label="Bulk Tools Navigation">
+        <a href="program.html">📅 Class Programs</a>
+        <a href="manage-users.html">👥 Manage Users</a>
+        <a href="admin.html">← Back to Admin</a>
+      </nav>
     </div>
   </header>
 
@@ -144,36 +175,59 @@
     import "./assets/js/bulk-tools.js";
     import "./assets/js/bulk-import.js";
 
-    // ============================================================
-    // STATE
-    // ============================================================
     let CURRENT_USER = null;
     let CURRENT_PROFILE = null;
-    let ACTIVE_TAB = "word-to-excel";
     let CLASSES = [];
+    let USERS = [];
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;")
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-    // ============================================================
-    // TOAST
-    // ============================================================
     let toastTimer;
     function toast(msg, type = "") {
       const t = $("bkToast");
       if (!t) return;
       t.textContent = msg;
-      t.className = "bk-toast show " + type;
+      t.className = "bk-toast show" + (type ? " " + type : "");
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => t.className = "bk-toast", 3000);
     }
+
+    window.bkHelpers = { $, esc, toast };
     window.bkToast = toast;
 
-    // ============================================================
-    // AUTH
-    // ============================================================
+    async function refreshWorkspaceData() {
+      try {
+        const classSnap = await getDocs(collection(db, "classes"));
+        CLASSES = classSnap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (a.classLabel || `${a.gradeLevel || ""} ${a.section || ""}`).localeCompare(
+            b.classLabel || `${b.gradeLevel || ""} ${b.section || ""}`
+          ));
+      } catch (e) {
+        console.warn("[bulk-tools] Failed to load classes:", e);
+        CLASSES = [];
+      }
+
+      try {
+        const userSnap = await getDocs(collection(db, "users"));
+        USERS = userSnap.docs
+          .map(d => ({ uid: d.id, ...d.data() }))
+          .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      } catch (e) {
+        console.warn("[bulk-tools] Failed to load users:", e);
+        USERS = [];
+      }
+
+      window.bkClasses = CLASSES;
+      window.bkUsers = USERS;
+      return { classes: CLASSES, users: USERS };
+    }
+
+    window.bkRefreshClasses = refreshWorkspaceData;
+
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         location.replace("login.html?next=" + encodeURIComponent(location.pathname));
@@ -187,6 +241,7 @@
         $("bkMain").innerHTML = `
           <div class="bk-error" style="max-width:600px;margin:40px auto;">
             <strong>⚠️ Profile Error</strong><br>${esc(e.message)}
+            <div style="margin-top:14px;"><a href="admin.html" class="bk-btn primary">← Back to Admin</a></div>
           </div>
         `;
         return;
@@ -200,44 +255,31 @@
         $("bkMain").innerHTML = `
           <div class="bk-error" style="max-width:600px;margin:40px auto;">
             <strong>🚫 Access Denied</strong><br>Only admins can use bulk tools.
-            <div style="margin-top:14px;"><a href="admin.html" class="bk-btn primary" style="text-decoration:none;">← Back to Admin</a></div>
+            <div style="margin-top:14px;"><a href="admin.html" class="bk-btn primary">← Back to Admin</a></div>
           </div>
         `;
         return;
       }
 
-      // Load classes
-      try {
-        const snap = await getDocs(collection(db, "classes"));
-        CLASSES = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (a.classLabel || "").localeCompare(b.classLabel || ""));
-      } catch (e) {
-        CLASSES = [];
-      }
+      await refreshWorkspaceData();
 
-      window.bkClasses = CLASSES;
       window.bkProfile = CURRENT_PROFILE;
       window.bkUser = CURRENT_USER;
 
-      // Expose helpers globally for bulk-tools.js
-      window.bkHelpers = { $, esc, toast };
-
-      // Init UI from bulk-tools
       if (window.BulkTools?.init) {
         window.BulkTools.init();
       } else {
         $("bkMain").innerHTML = `
           <div class="bk-error" style="max-width:600px;margin:40px auto;">
             <strong>⚠️ bulk-tools.js not loaded</strong><br>
-            Make sure assets/js/bulk-tools.js exists.
+            Make sure <code>assets/js/bulk-tools.js</code> exists and exports <code>window.BulkTools.init()</code>.
           </div>
         `;
       }
     });
-
   </script>
 
-  <!-- Libraries (lazy-loaded by bulk-tools) -->
+  <!-- PDF.js (lazy-used by bulk-tools / pdf importers) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
     if (window.pdfjsLib) {

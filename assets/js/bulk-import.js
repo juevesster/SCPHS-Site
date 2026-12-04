@@ -51,7 +51,7 @@
 
   function resolveSubject(rawSubject, gradeLevel, subjects) {
     const clean = String(rawSubject || "").trim();
-    if (!clean) return { code: "", displayName: "" };
+    if (!clean) return { code: "", displayName: "", specialization: "" };
 
     const lower = clean.toLowerCase();
     const gradeNum = (String(gradeLevel || "").match(/\d+/) || [""])[0];
@@ -71,8 +71,12 @@
     }
 
     return hit
-      ? { code: hit.code || hit.id, displayName: hit.displayName || clean }
-      : { code: clean, displayName: clean };
+      ? {
+          code: hit.code || hit.id,
+          displayName: hit.displayName || clean,
+          specialization: hit.specialization || "",
+        }
+      : { code: clean, displayName: clean, specialization: "" };
   }
 
   function resolveTeacher(rawName, users) {
@@ -149,7 +153,7 @@
               subjectName: subj.displayName,
               teacherUid: tchr.uid,
               teacherName: tchr.name,
-              specialization: e.specialization || "",
+              specialization: e.specialization || subj.specialization || "",
               room: "",
               entryType: "primary",
               groupIndex: 0,
@@ -253,7 +257,7 @@
   /**
    * Builds Term 3 across JHS & SHS from Term 2 while respecting:
    * - Existing Term 3 schedules (kept intact as busy slots)
-   * - Term 2 carry-over for unchanged subjects (unless teacher is busy in Term 3)
+   * - Term 2 carry-over for unchanged subjects (unless teacher is busy or over 30h cap)
    * - Subject code replacements (picks a qualified, conflict-free teacher)
    * - DepEd DO 005, s. 2024 workload balancing (30h/wk ordinary cap; 5h/wk adviser credit)
    */
@@ -303,8 +307,12 @@
           advisoryMins: isAdviser ? DEPED_LIMITS.ADVISORY_WEEKLY_MINS : 0,
           teachingMins: 0,
           busySlots: new Set(),
-          subjectCodes: Array.isArray(u.subjectCodes) ? u.subjectCodes : [],
-          specializations: Array.isArray(u.specializations) ? u.specializations : [],
+          subjectCodesLower: new Set(
+            (Array.isArray(u.subjectCodes) ? u.subjectCodes : []).map(c => String(c).trim().toLowerCase())
+          ),
+          specializationsLower: new Set(
+            (Array.isArray(u.specializations) ? u.specializations : []).map(s => String(s).trim().toLowerCase())
+          ),
           teachingLevels: Array.isArray(u.teachingLevels) && u.teachingLevels.length
             ? u.teachingLevels
             : ["JHS", "SHS"],
@@ -361,6 +369,9 @@
         const subj = resolveSubject(newCode, item.cls.gradeLevel, subjects);
         const subjectChanged = newCode !== e.subject;
         const slotKey = `${e.day}|${e.timeSlotId}`;
+        const slot = slotMap.get(e.timeSlotId);
+        const slotMins = Number(slot?.minutes) || 60;
+        const isHGP = /homeroom/i.test(subj.code || "") || /homeroom/i.test(subj.displayName || "");
 
         let chosenUid = "";
         let chosenName = "";
@@ -372,7 +383,12 @@
 
         if (!subjectChanged && prevTeacher.uid && teacherLoads.has(prevTeacher.uid)) {
           const tObj = teacherLoads.get(prevTeacher.uid);
-          if (!tObj.busySlots.has(slotKey)) {
+          const totalNow = tObj.teachingMins + tObj.advisoryMins;
+          const addedMins = isHGP && tObj.isAdviser ? 0 : slotMins;
+          if (
+            !tObj.busySlots.has(slotKey) &&
+            totalNow + addedMins <= DEPED_LIMITS.MAX_ORDINARY_WEEKLY_MINS
+          ) {
             chosenUid = tObj.uid;
             chosenName = tObj.name;
             source = "carried-from-term2";
@@ -380,14 +396,18 @@
         }
 
         if (!chosenUid) {
+          const targetCodeLower = String(subj.code || "").trim().toLowerCase();
+          const targetSpecLower = String(e.specialization || subj.specialization || "").trim().toLowerCase();
+
           const candidates = Array.from(teacherLoads.values()).filter(t => {
             if (t.busySlots.has(slotKey)) return false;
             if (!t.teachingLevels.includes(level)) return false;
             const totalNow = t.teachingMins + t.advisoryMins;
-            if (totalNow >= DEPED_LIMITS.MAX_ORDINARY_WEEKLY_MINS) return false;
+            const addedMins = isHGP && t.isAdviser ? 0 : slotMins;
+            if (totalNow + addedMins > DEPED_LIMITS.MAX_ORDINARY_WEEKLY_MINS) return false;
 
-            const codeMatch = t.subjectCodes.includes(subj.code);
-            const specMatch = e.specialization && t.specializations.includes(e.specialization);
+            const codeMatch = targetCodeLower && t.subjectCodesLower.has(targetCodeLower);
+            const specMatch = targetSpecLower && t.specializationsLower.has(targetSpecLower);
             return codeMatch || specMatch;
           });
 
@@ -412,7 +432,7 @@
           subjectName: subj.displayName,
           teacherUid: chosenUid,
           teacherName: chosenName,
-          specialization: e.specialization || "",
+          specialization: e.specialization || subj.specialization || "",
           room: e.room || "",
           entryType: e.entryType || "primary",
           groupIndex: e.groupIndex || 0,

@@ -91,7 +91,7 @@
 
     /* Stats bar */
     .stats-bar {
-      display: flex; gap: 16px; flex-wrap: wrap;
+      display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
       padding: 14px 18px;
       background: #f9fafb;
       border-radius: 10px;
@@ -101,6 +101,18 @@
     }
     .stats-bar div { display: flex; align-items: center; gap: 6px; }
     .stats-bar strong { color: #0f2b4f; font-size: 1.05rem; }
+
+    .student-search {
+      margin-left: auto;
+      padding: 7px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-family: inherit;
+      min-width: 220px;
+      background: #fff;
+    }
+    .student-search:focus { outline: none; border-color: #1e6bb8; }
 
     /* Table */
     .table-wrap {
@@ -319,7 +331,7 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-        /* SF1 PRINT STYLES */
+    /* SF1 PRINT STYLES */
     @media print {
       @page { size: A4 landscape; margin: 10mm; }
       body * { visibility: hidden; }
@@ -375,40 +387,40 @@
       <!-- Upload Zone (adviser/admin only) -->
       <div class="sc-card" id="uploadCard" style="display:none;">
         <h2>📤 Import from LIS (SF1 .xls file)</h2>
-        <p class="sub">Upload the SF1 file exported from LIS. Students will be parsed automatically. Duplicates by LRN are skipped.</p>
+        <p class="sub">Upload the SF1 file exported from LIS. Students will be parsed automatically. Duplicates by LRN are skipped unless overwrite is enabled.</p>
 
         <div class="upload-zone" id="uploadZone">
           <div class="icon">📄</div>
-          <div class="title">Click to upload or drag & drop</div>
+          <div class="title">Click to upload or drag &amp; drop</div>
           <div class="hint">Accepts .xls and .xlsx files from LIS</div>
         </div>
         <input type="file" id="fileInput" accept=".xls,.xlsx" style="display:none" />
-      </div>
 
         <div style="margin-top:12px; display:flex; align-items:center; gap:8px;">
-        <input type="checkbox" id="chkForceUpdate" style="width:16px; height:16px; cursor:pointer;">
-        <label for="chkForceUpdate" style="font-size:0.85rem; color:#4b5563; cursor:pointer; user-select:none;">
-        Overwrite existing students (update their data if already imported)
-        </label>
+          <input type="checkbox" id="chkForceUpdate" style="width:16px; height:16px; cursor:pointer;" />
+          <label for="chkForceUpdate" style="font-size:0.85rem; color:#4b5563; cursor:pointer; user-select:none;">
+            Overwrite existing students (update their data if already imported)
+          </label>
         </div>
+      </div>
 
       <!-- Students Section -->
-<div class="sc-card">
-  <div class="sc-toolbar">
-    <a class="sc-btn primary" id="btnProgram" style="text-decoration:none;">
-      📅 Class Program
-    </a>
-    <button class="sc-btn primary" id="btnAddStudent" style="display:none;">
-      ➕ Add Student
-    </button>
-    <button class="sc-btn outline" id="btnExport">
-      📥 Export to Excel
-    </button>
-        <button class="sc-btn primary" id="btnPrintSF1" style="background: #0f4c81;">
-      🖨️ Print SF1
-    </button>
-    <span id="studentCountLabel" style="margin-left:auto;font-size:0.85rem;color:#6b7280;"></span>
-  </div>
+      <div class="sc-card">
+        <div class="sc-toolbar">
+          <a class="sc-btn primary" id="btnProgram" style="text-decoration:none;">
+            📅 Class Program
+          </a>
+          <button class="sc-btn primary" id="btnAddStudent" style="display:none;">
+            ➕ Add Student
+          </button>
+          <button class="sc-btn outline" id="btnExport">
+            📥 Export to Excel
+          </button>
+          <button class="sc-btn primary" id="btnPrintSF1" style="background: #0f4c81;">
+            🖨️ Print SF1
+          </button>
+          <span id="studentCountLabel" style="margin-left:auto;font-size:0.85rem;color:#6b7280;"></span>
+        </div>
 
         <div class="stats-bar" id="statsBar"></div>
 
@@ -453,8 +465,8 @@
           <input type="hidden" id="studentId" />
           <div class="form-grid">
             <div class="form-field">
-              <label>LRN (12 digits) *</label>
-              <input type="text" id="f-lrn" maxlength="12" required />
+              <label>LRN (12 digits)</label>
+              <input type="text" id="f-lrn" maxlength="12" placeholder="Optional if pending" />
             </div>
             <div class="form-field">
               <label>Sex *</label>
@@ -568,48 +580,37 @@
     </div>
   </div>
 
-
-    <!-- HIDDEN PRINT TEMPLATE FOR SF1 -->
+  <!-- HIDDEN PRINT TEMPLATE FOR SF1 -->
   <div id="print-sf1-section" style="display: none;">
     <div class="print-sf1-document">
-      
-                 <!-- Header -->
       <div class="print-sf1-header">
         <div class="header-top" style="display: flex; justify-content: space-between; align-items: center; position: relative;">
-          
-          <!-- Left Logo -->
           <div style="width: 80px; text-align: left;">
             <img src="assets/images/deped-logo.png" alt="DepEd Logo" style="height: 65px; object-fit: contain;" onerror="this.style.display='none'">
           </div>
-
-          <!-- Center Text -->
           <div class="header-text" style="flex: 1; text-align: center; line-height: 1.2;">
             <div>Republic of the Philippines</div>
             <div class="bold" style="font-weight: bold; font-size: 12px;">DEPARTMENT OF EDUCATION</div>
             <div>Region II - Cagayan Valley</div>
             <div>SCHOOLS DIVISION OF NUEVA VIZCAYA</div>
-            <div class="bold" style="font-weight: bold; font-size: 12px;">STA. CRUZ PINGKIAN HIGH SCHOOL</div>
+            <div class="bold" style="font-weight: bold; font-size: 12px;" id="sf1-print-schoolname">STA. CRUZ PINGKIAN HIGH SCHOOL</div>
             <div style="text-decoration: underline;">Pingkian, Kayapa, Nueva Vizcaya</div>
           </div>
-
-          <!-- Right Logo -->
           <div style="width: 80px; text-align: right;">
             <img src="assets/images/scphslogo.png" alt="SCPHS Logo" style="height: 65px; object-fit: contain;" onerror="this.style.display='none'">
           </div>
-          
         </div>
-        
+
         <div class="print-sf1-title">SCHOOL FORM 1 (SF 1) - SCHOOL REGISTER</div>
-        
+
         <div class="print-sf1-meta">
-          <div><strong>School ID:</strong> 300648</div>
+          <div><strong>School ID:</strong> <span id="sf1-print-schoolid">300648</span></div>
           <div><strong>School Year:</strong> <span id="sf1-print-sy">________</span></div>
-          <div><strong>Grade & Section:</strong> <span id="sf1-print-section">________</span></div>
+          <div><strong>Grade &amp; Section:</strong> <span id="sf1-print-section">________</span></div>
           <div><strong>Curriculum:</strong> <span id="sf1-print-curriculum">________</span></div>
         </div>
       </div>
 
-      <!-- Table -->
       <table class="print-sf1-table">
         <thead>
           <tr>
@@ -632,12 +633,9 @@
             <th style="width: 7.5%;">Mother</th>
           </tr>
         </thead>
-        <tbody id="sf1-print-tbody">
-          <!-- Rows injected by JS -->
-        </tbody>
+        <tbody id="sf1-print-tbody"></tbody>
       </table>
 
-      <!-- Signatures -->
       <div class="print-sf1-signatures">
         <div class="sig-block">
           <div class="sig-label">Prepared by:</div>
@@ -648,11 +646,11 @@
         <div class="sig-block">
           <div class="sig-label">Certified Correct:</div>
           <div class="sig-line"></div>
-          <div class="sig-name">SATURNINO P. CALANSI EdD</div>
-          <div class="sig-pos">Principal IV/School Head</div>
+          <div class="sig-name" id="sf1-print-principal">DOLORES CULAY-AN DODON</div>
+          <div class="sig-pos">Principal / School Head</div>
         </div>
       </div>
-      
+
       <div style="text-align: center; margin-top: 20px; font-size: 10px;">
         Generated on: <span id="sf1-print-date"></span>
       </div>
@@ -662,7 +660,7 @@
   <div id="toast" class="sc-toast"></div>
 
   <script type="module">
-    import { auth, db } from "./assets/js/firebase-config.js";
+    import { auth } from "./assets/js/firebase-config.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { getCurrentUserProfile } from "./assets/js/roles.js";
     import "./assets/js/sf1-store.js";
@@ -678,8 +676,8 @@
     let STUDENTS = [];
     let PENDING_IMPORT = null;
     let CAN_EDIT = false;
+    let STUDENT_FILTER = "";
 
-    // ---------- Utilities ----------
     function esc(s) {
       return String(s == null ? "" : s)
         .replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -695,7 +693,6 @@
       toastTimer = setTimeout(() => t.className = "sc-toast", 3000);
     }
 
-    // ---------- Auth check ----------
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         location.replace("login.html?next=" + encodeURIComponent(location.pathname + location.search));
@@ -711,7 +708,7 @@
 
       try {
         CLASS_INFO = await window.SF1.getClass(CLASS_ID);
-      } catch (e) {
+      } catch {
         $("loading").innerHTML = '<div style="color:#b91c1c;">Failed to load class.</div>';
         return;
       }
@@ -721,31 +718,28 @@
         return;
       }
 
-      // Determine edit permission
       const isAdmin = CURRENT_PROFILE?.primaryRole === "admin"
         || CURRENT_PROFILE?.isSuperAdmin;
       const isAdviser = CLASS_INFO.adviserUid === CURRENT_USER.uid;
       const canManageRoster = CURRENT_PROFILE?.permissions?.canManageRoster === true;
-      CAN_EDIT = isAdmin || isAdviser || (canManageRoster && CLASS_INFO.teacherUids.includes(CURRENT_USER.uid));
+      CAN_EDIT = isAdmin || isAdviser || (canManageRoster && (CLASS_INFO.teacherUids || []).includes(CURRENT_USER.uid));
 
-      // Show edit UI
       if (CAN_EDIT) {
         $("uploadCard").style.display = "block";
         $("btnAddStudent").style.display = "inline-flex";
         $("thActions").style.display = "table-cell";
       }
 
-        renderHeader();
+      renderHeader();
       setProgramLink();
       await loadStudents();
       attachHandlers();
     });
 
-        // ---------- Render header ----------
     function renderHeader() {
       document.title = `${CLASS_INFO.classLabel} — SF1 — SCPHS`;
       $("classTitle").textContent = "📚 " + CLASS_INFO.classLabel;
-      
+
       const parts = [];
       if (CLASS_INFO.schoolYear) parts.push("📅 " + CLASS_INFO.schoolYear);
       if (CLASS_INFO.curriculum) parts.push("🎓 " + CLASS_INFO.curriculum);
@@ -754,15 +748,13 @@
       $("classMeta").innerHTML = parts.map(p => `<span>${esc(p)}</span>`).join("");
     }
 
-    // ---------- Set Class Program link ----------
     function setProgramLink() {
-      const btn = document.getElementById("btnProgram");
+      const btn = $("btnProgram");
       if (btn && CLASS_ID) {
         btn.href = "program.html?id=" + encodeURIComponent(CLASS_ID);
       }
     }
 
-    // ---------- Load students ----------
     async function loadStudents() {
       try {
         STUDENTS = await window.SF1.listStudents(CLASS_ID);
@@ -776,23 +768,39 @@
       renderStudents();
     }
 
-    // ---------- Render students ----------
     function renderStudents() {
       const tbody = $("studentTbody");
       const empty = $("emptyState");
       const table = $("studentTable");
 
-      // Update stats
       const male = STUDENTS.filter(s => s.sex === "M").length;
       const female = STUDENTS.filter(s => s.sex === "F").length;
       $("statsBar").innerHTML = `
         <div><strong>${STUDENTS.length}</strong> Total</div>
         <div><strong>${male}</strong> Male</div>
         <div><strong>${female}</strong> Female</div>
+        <input type="search" class="student-search" id="studentSearch" placeholder="🔍 Search student or LRN…" value="${esc(STUDENT_FILTER)}" />
       `;
+      $("studentSearch")?.addEventListener("input", e => {
+        STUDENT_FILTER = e.target.value.trim();
+        renderStudents();
+        const inp = $("studentSearch");
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      });
+
       $("studentCountLabel").textContent = `${STUDENTS.length} student${STUDENTS.length === 1 ? "" : "s"}`;
 
-      if (!STUDENTS.length) {
+      let visible = STUDENTS;
+      if (STUDENT_FILTER) {
+        const q = STUDENT_FILTER.toLowerCase();
+        visible = STUDENTS.filter(s =>
+          String(s.fullName || "").toLowerCase().includes(q) ||
+          String(s.lrn || "").toLowerCase().includes(q) ||
+          String(s.addressBarangay || "").toLowerCase().includes(q)
+        );
+      }
+
+      if (!visible.length) {
         tbody.innerHTML = "";
         empty.style.display = "block";
         table.style.display = "none";
@@ -802,7 +810,7 @@
       empty.style.display = "none";
       table.style.display = "table";
 
-      tbody.innerHTML = STUDENTS.map((s, i) => {
+      tbody.innerHTML = visible.map((s, i) => {
         const sexClass = s.sex === "M" ? "m" : s.sex === "F" ? "f" : "";
         const sexLabel = s.sex === "M" ? "M" : s.sex === "F" ? "F" : s.sex || "—";
         const parent = s.fatherName || s.motherName || s.guardianName || "—";
@@ -817,7 +825,7 @@
           <tr data-id="${esc(s.id)}">
             <td>${i + 1}</td>
             <td class="lrn" style="${!s.lrn ? 'color:#dc2626; font-weight:bold;' : ''}">
-            ${esc(s.lrn) || '⚠️ NO LRN'}
+              ${esc(s.lrn) || '⚠️ NO LRN'}
             </td>
             <td class="name">${esc(s.fullName || (s.lastName + ", " + s.firstName))}</td>
             <td><span class="sex-badge ${sexClass}">${sexLabel}</span></td>
@@ -832,12 +840,9 @@
       }).join("");
     }
 
-    // ---------- Attach handlers ----------
     function attachHandlers() {
-      // Add student
       $("btnAddStudent")?.addEventListener("click", () => openStudentModal());
 
-      // Table row actions
       $("studentTbody")?.addEventListener("click", async (e) => {
         const editBtn = e.target.closest("[data-edit]");
         if (editBtn) {
@@ -860,10 +865,8 @@
         }
       });
 
-      // Save student (from modal)
       $("btnSaveStudent")?.addEventListener("click", saveStudent);
 
-      // Close modals
       document.querySelectorAll("[data-close]").forEach(btn => {
         btn.addEventListener("click", () => {
           $(btn.dataset.close).classList.remove("show");
@@ -875,12 +878,10 @@
         });
       });
 
-      // Upload zone
       const zone = $("uploadZone");
       const input = $("fileInput");
 
       zone?.addEventListener("click", () => input.click());
-
       zone?.addEventListener("dragover", (e) => {
         e.preventDefault();
         zone.classList.add("dragover");
@@ -889,23 +890,57 @@
       zone?.addEventListener("drop", (e) => {
         e.preventDefault();
         zone.classList.remove("dragover");
-        if (e.dataTransfer.files.length) {
-          handleFile(e.dataTransfer.files[0]);
-        }
+        if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
       });
 
       input?.addEventListener("change", (e) => {
-        if (e.target.files.length) handleFile(e.target.files[0]);
+        if (e.target.files.length) {
+          handleFile(e.target.files[0]);
+          input.value = "";
+        }
       });
 
-      // Confirm import
       $("btnConfirmImport")?.addEventListener("click", doImport);
-
-      // Export
       $("btnExport")?.addEventListener("click", exportToXls);
+
+      $("btnPrintSF1")?.addEventListener("click", () => {
+        if (!STUDENTS || STUDENTS.length === 0) {
+          toast("⚠️ No students to print", "error");
+          return;
+        }
+
+        $("sf1-print-schoolname").textContent = (CLASS_INFO.schoolName || "STA. CRUZ PINGKIAN HIGH SCHOOL").toUpperCase();
+        $("sf1-print-schoolid").textContent = CLASS_INFO.schoolId || "300648";
+        $("sf1-print-sy").textContent = CLASS_INFO.schoolYear || "________";
+        $("sf1-print-section").textContent = CLASS_INFO.classLabel || "________";
+        $("sf1-print-curriculum").textContent = CLASS_INFO.curriculum || "________";
+        $("sf1-print-adviser").textContent = (CLASS_INFO.adviserName || "_______________________").toUpperCase();
+        $("sf1-print-principal").textContent = (CLASS_INFO.principalName || "DOLORES CULAY-AN DODON").toUpperCase();
+        $("sf1-print-date").textContent = new Date().toLocaleDateString("en-PH");
+
+        const tbody = $("sf1-print-tbody");
+        tbody.innerHTML = STUDENTS.map((s, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${esc(s.lrn || "⚠️")}</td>
+            <td class="left-align">${esc(s.fullName || (s.lastName + ", " + s.firstName))}</td>
+            <td>${esc(s.sex || "—")}</td>
+            <td>${esc(s.birthDate || "—")}</td>
+            <td>${esc(s.age ?? "—")}</td>
+            <td>${esc(s.addressBarangay || "—")}</td>
+            <td>${esc(s.addressMunicipality || "—")}</td>
+            <td>${esc(s.fatherName || "—")}</td>
+            <td>${esc(s.motherName || "—")}</td>
+            <td>${esc(s.contactNumber || "—")}</td>
+            <td>${esc(s.learningModality || "Face to Face")}</td>
+            <td>${esc(s.remarks || "")}</td>
+          </tr>
+        `).join("");
+
+        window.print();
+      });
     }
 
-    // ---------- Add/Edit student modal ----------
     function openStudentModal(student = null) {
       $("studentModalTitle").textContent = student ? "Edit Student" : "Add Student";
       $("studentId").value = student?.id || "";
@@ -933,13 +968,17 @@
       try {
         const studentId = $("studentId").value;
         const lrn = $("f-lrn").value.trim();
+        const sex = $("f-sex").value;
         const lastName = $("f-lastName").value.trim();
         const firstName = $("f-firstName").value.trim();
         const middleName = $("f-middleName").value.trim();
 
-        // 🆕 Allow blank LRN (Adviser can add later), but if filled, enforce 12 digits
         if (lrn && !/^\d{12}$/.test(lrn)) {
           toast("⚠️ LRN must be exactly 12 digits if provided", "error");
+          return;
+        }
+        if (!sex) {
+          toast("⚠️ Sex is required", "error");
           return;
         }
         if (!lastName || !firstName) {
@@ -953,7 +992,7 @@
           firstName,
           middleName,
           fullName: `${lastName}, ${firstName}${middleName ? ", " + middleName : ""}`,
-          sex: $("f-sex").value,
+          sex,
           birthDate: $("f-birthDate").value.trim(),
           age: $("f-age").value ? parseInt($("f-age").value, 10) : null,
           religion: $("f-religion").value.trim(),
@@ -990,7 +1029,6 @@
       }
     }
 
-    // ---------- File upload ----------
     async function handleFile(file) {
       if (!file.name.match(/\.(xls|xlsx)$/i)) {
         toast("⚠️ Please upload an .xls or .xlsx file", "error");
@@ -1009,12 +1047,11 @@
         PENDING_IMPORT = parsed;
         PENDING_IMPORT.forceUpdate = $("chkForceUpdate").checked;
 
-        // Show preview
         $("previewTotal").textContent = parsed.totalFound;
         $("previewMale").textContent = parsed.maleCount;
         $("previewFemale").textContent = parsed.femaleCount;
 
-          $("previewList").innerHTML = parsed.students.map(s => `
+        $("previewList").innerHTML = parsed.students.map(s => `
           <div class="row" style="${!s.lrn ? 'background:#fef2f2; border-left:3px solid #dc2626;' : ''}">
             <span class="lrn" style="${!s.lrn ? 'color:#dc2626; font-weight:bold;' : ''}">${esc(s.lrn) || '⚠️ NO LRN'}</span>
             <span class="name">${esc(s.fullName)}</span>
@@ -1023,7 +1060,6 @@
         `).join("");
 
         $("previewModal").classList.add("show");
-
       } catch (e) {
         console.error(e);
         toast("⚠️ " + (e.message || "Failed to parse file"), "error");
@@ -1047,7 +1083,6 @@
 
         PENDING_IMPORT = null;
         await loadStudents();
-
       } catch (e) {
         console.error(e);
         toast("⚠️ " + (e.message || "Import failed"), "error");
@@ -1057,7 +1092,6 @@
       }
     }
 
-    // ---------- Export to XLS ----------
     function exportToXls() {
       if (!STUDENTS.length) {
         toast("⚠️ No students to export", "error");
@@ -1068,7 +1102,6 @@
         return;
       }
 
-      // Header info
       const header = [
         ["School Form 1 (SF 1) School Register"],
         [],
@@ -1082,7 +1115,6 @@
          "Contact Number", "", "Modality", "Remarks"]
       ];
 
-      // Student rows
       const rows = STUDENTS.map(s => [
         s.lrn || "",
         "",
@@ -1127,47 +1159,6 @@
       XLSX.writeFile(wb, filename);
       toast("✓ Exported", "success");
     }
-
-        // Attach Print Event
-    document.getElementById('btnPrintSF1').addEventListener('click', () => {
-      if (!STUDENTS || STUDENTS.length === 0) {
-        alert("No students to print.");
-        return;
-      }
-
-      // Populate Meta Data
-      document.getElementById('sf1-print-sy').textContent = CLASS_INFO.schoolYear || "________";
-      document.getElementById('sf1-print-section').textContent = CLASS_INFO.classLabel || "________";
-      document.getElementById('sf1-print-curriculum').textContent = CLASS_INFO.curriculum || "________";
-      document.getElementById('sf1-print-adviser').textContent = CLASS_INFO.adviserName || "_______________________";
-      document.getElementById('sf1-print-date').textContent = new Date().toLocaleDateString('en-PH');
-
-      // Populate Table Rows
-      const tbody = document.getElementById('sf1-print-tbody');
-      tbody.innerHTML = STUDENTS.map((s, i) => {
-        const parent = s.fatherName || s.motherName || s.guardianName || "—";
-        return `
-          <tr>
-            <td>${i + 1}</td>
-            <td>${s.lrn || '⚠️'}</td>
-            <td class="left-align">${s.fullName || (s.lastName + ", " + s.firstName)}</td>
-            <td>${s.sex || '—'}</td>
-            <td>${s.birthDate || '—'}</td>
-            <td>${s.age || '—'}</td>
-            <td>${s.addressBarangay || '—'}</td>
-            <td>${s.addressMunicipality || '—'}</td>
-            <td>${s.fatherName || '—'}</td>
-            <td>${s.motherName || '—'}</td>
-            <td>${s.contactNumber || '—'}</td>
-            <td>${s.learningModality || 'Face to Face'}</td>
-            <td>${s.remarks || ''}</td>
-          </tr>
-        `;
-      }).join("");
-
-      // Trigger Print
-      window.print();
-    });
   </script>
 </body>
 </html>

@@ -111,7 +111,6 @@
       border-color: #86efac;
     }
 
-    /* Pending user cards */
     .mu-pending-list {
       display: flex;
       flex-direction: column;
@@ -479,6 +478,83 @@
       word-break: break-word;
     }
 
+    /* ============ MODAL ============ */
+    .mu-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 20px;
+    }
+    .mu-modal.show { display: flex; }
+    .mu-modal-panel {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 960px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.25);
+    }
+    .mu-modal-head {
+      padding: 18px 22px;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .mu-modal-head h3 { margin: 0; font-size: 1.1rem; color: #0f2b4f; }
+    .mu-modal-close {
+      background: none;
+      border: none;
+      font-size: 22px;
+      cursor: pointer;
+      color: #6b7280;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .mu-modal-close:hover { background: #f3f4f6; }
+    .mu-modal-body { padding: 20px 22px; }
+    .mu-modal-foot {
+      padding: 14px 22px;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      background: #fafbfc;
+      flex-wrap: wrap;
+    }
+    .mu-stat-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .mu-stat-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .mu-stat-num { font-size: 1.35rem; font-weight: 800; color: #0f2b4f; }
+    .mu-stat-lbl { font-size: 0.75rem; color: #64748b; font-weight: 600; margin-top: 2px; }
+    .mu-conflict-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .mu-conflict-box.clean {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+
     .mu-toast {
       position: fixed; bottom: 24px; left: 50%;
       transform: translateX(-50%) translateY(20px);
@@ -487,7 +563,7 @@
       font-size: 14px; font-weight: 500;
       box-shadow: 0 8px 24px rgba(0,0,0,.2);
       opacity: 0; transition: all .2s;
-      z-index: 9999; pointer-events: none;
+      z-index: 10000; pointer-events: none;
     }
     .mu-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     .mu-toast.error { background: #b91c1c; }
@@ -572,6 +648,7 @@
           <option value="admin">Admins</option>
           <option value="declined">🚫 Declined</option>
         </select>
+        <button class="mu-btn primary" id="openWorkloadModalBtn">📊 Workload &amp; Conflicts</button>
         <span id="userCount" style="font-size:0.85rem;color:#6b7280;margin-left:auto;"></span>
       </div>
 
@@ -633,6 +710,36 @@
     </div>
   </div>
 
+  <!-- ============ WORKLOAD & CONFLICT SUMMARY MODAL ============ -->
+  <div class="mu-modal" id="workloadModal">
+    <div class="mu-modal-panel">
+      <div class="mu-modal-head">
+        <div>
+          <h3>📊 Cross-Level Workload &amp; Conflict Summary</h3>
+          <div style="font-size:12px;color:#64748b;margin-top:2px;">
+            DepEd DO No. 005, s. 2024 · 30.00h/wk ordinary cap · 5.00h/wk adviser credit · JHS + SHS combined
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="wcTermSelect" class="mu-select" style="padding:7px 10px;font-size:13px;">
+            <option value="1">Term 1</option>
+            <option value="2">Term 2</option>
+            <option value="3" selected>Term 3</option>
+          </select>
+          <button class="mu-btn outline" id="wcRefreshBtn" style="padding:7px 12px;font-size:13px;">🔄 Run Audit</button>
+          <button class="mu-modal-close" id="closeWorkloadModalBtn">✕</button>
+        </div>
+      </div>
+      <div class="mu-modal-body" id="workloadModalBody">
+        <div style="text-align:center;padding:30px;color:#6b7280;">Select a term and click Run Audit.</div>
+      </div>
+      <div class="mu-modal-foot">
+        <button class="mu-btn outline" id="cancelWorkloadModalBtn">Close</button>
+        <button class="mu-btn success" id="exportWorkloadExcelBtn" disabled>📥 Export Excel (.xlsx)</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="mu-toast"></div>
 
   <script type="module">
@@ -642,6 +749,7 @@
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { SUPER_ADMINS, PERMISSION_TEMPLATES, getCurrentUserProfile } from "./assets/js/roles.js";
+    import { loadTimeSlots, ensureTimeSlotsExist, formatTime } from "./assets/js/schedule-config.js";
 
     const $ = id => document.getElementById(id);
     let CURRENT_ADMIN = null;
@@ -650,6 +758,10 @@
     let LOGIN_LOGS = [];
     let ACTIVITY_LOGS = [];
     let REFRESH_TIMER = null;
+    let LAST_AUDIT_DATA = null;
+
+    const ORDINARY_CAP_MINS = 1800; // 30.00 hrs/week
+    const ADVISORY_CREDIT_MINS = 300; // 5.00 hrs/week
 
     const COMMON_SPECIALIZATIONS = [
       "Cookery",
@@ -680,6 +792,17 @@
       return String(s == null ? "" : s)
         .replace(/&/g, "&amp;").replace(/</g, "&lt;")
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    async function ensureSheetJS() {
+      if (window.XLSX) return;
+      await new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+        s.onload = resolve;
+        s.onerror = () => reject(new Error("Failed to load SheetJS"));
+        document.head.appendChild(s);
+      });
     }
 
     onAuthStateChanged(auth, async (user) => {
@@ -1543,6 +1666,304 @@
           : template.label;
       toast(`Applied: ${label}`, "success");
     }
+
+    // ============================================================
+    // WORKLOAD & CONFLICT SUMMARY AUDIT + EXCEL EXPORT
+    // ============================================================
+    async function runWorkloadAndConflictAudit(term) {
+      const body = $("workloadModalBody");
+      const exportBtn = $("exportWorkloadExcelBtn");
+      exportBtn.disabled = true;
+      LAST_AUDIT_DATA = null;
+
+      body.innerHTML = `<div style="text-align:center;padding:30px;color:#6b7280;"><div class="mu-spinner"></div><div>Scanning all classes for Term ${term}…</div></div>`;
+
+      try {
+        let slots = [];
+        try { slots = await ensureTimeSlotsExist(); }
+        catch { slots = (await loadTimeSlots()) || []; }
+        const slotMap = new Map((slots || []).map(s => [s.id, s]));
+
+        const classSnap = await getDocs(collection(db, "classes"));
+        const classes = classSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+        const loadMap = new Map();
+        const nameToUid = new Map();
+
+        ALL_USERS
+          .filter(u => ["teacher", "admin"].includes(u.primaryRole || u.role))
+          .forEach(u => {
+            const isAdviser = classes.some(c => c.adviserUid === u.uid);
+            const advisoryMins = isAdviser ? ADVISORY_CREDIT_MINS : 0;
+            loadMap.set(u.uid, {
+              uid: u.uid,
+              name: u.name || u.email || u.uid,
+              email: u.email || "",
+              isAdviser,
+              advisoryMins,
+              teachingMins: 0,
+              totalMins: advisoryMins,
+              slotCount: 0,
+              levels: new Set(),
+              subjectCodes: Array.isArray(u.subjectCodes) ? u.subjectCodes : [],
+            });
+            if (u.name) nameToUid.set(u.name.trim().toLowerCase(), u.uid);
+          });
+
+        const byTeacherSlot = new Map(); // `${teacherKey}|${day}|${timeSlotId}` -> items[]
+        const allTermEntries = [];
+
+        for (const cls of classes) {
+          const progSnap = await getDocs(collection(db, "classes", cls.id, "program"));
+          const entries = progSnap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .filter(e => Number(e.term) === Number(term));
+
+          const clsLabel = cls.classLabel || `${cls.gradeLevel || ""} ${cls.section || cls.id}`.trim();
+          const level = /grade\s*(11|12)|\bshs\b/i.test(cls.gradeLevel || clsLabel) ? "SHS" : "JHS";
+
+          for (const e of entries) {
+            const slot = slotMap.get(e.timeSlotId);
+            if (!slot || slot.type === "break" || slot.type === "ceremony") continue;
+
+            let uid = e.teacherUid || "";
+            if (!uid && e.teacherName) {
+              uid = nameToUid.get(String(e.teacherName).trim().toLowerCase()) || "";
+            }
+
+            const teacherKey = uid || (e.teacherName ? `name:${String(e.teacherName).trim().toLowerCase()}` : "");
+            const teacherDisplay = loadMap.get(uid)?.name || e.teacherName || "";
+
+            allTermEntries.push({
+              classId: cls.id,
+              classLabel: clsLabel,
+              level,
+              day: e.day,
+              timeSlotId: e.timeSlotId,
+              slotLabel: `${slot.label || ""} (${formatTime(slot.start)}–${formatTime(slot.end)})`.trim(),
+              minutes: Number(slot.minutes) || 60,
+              subject: e.subject || "",
+              subjectName: e.subjectName || "",
+              teacherUid: uid,
+              teacherName: teacherDisplay,
+            });
+
+            if (uid && loadMap.has(uid)) {
+              const rec = loadMap.get(uid);
+              rec.slotCount++;
+              rec.levels.add(level);
+              const isHGP = /homeroom/i.test(e.subject || "") || /homeroom/i.test(e.subjectName || "");
+              if (!(isHGP && rec.isAdviser)) {
+                rec.teachingMins += Number(slot.minutes) || 60;
+              }
+              rec.totalMins = rec.teachingMins + rec.advisoryMins;
+            }
+
+            if (teacherKey) {
+              const k = `${teacherKey}|${e.day}|${e.timeSlotId}`;
+              if (!byTeacherSlot.has(k)) byTeacherSlot.set(k, []);
+              byTeacherSlot.get(k).push({
+                teacherName: teacherDisplay || e.teacherName || uid,
+                classLabel: clsLabel,
+                level,
+                day: e.day,
+                slotLabel: `${slot.label || ""} (${formatTime(slot.start)}–${formatTime(slot.end)})`.trim(),
+                subject: e.subject || "",
+              });
+            }
+          }
+        }
+
+        const conflicts = [];
+        for (const items of byTeacherSlot.values()) {
+          if (items.length > 1) {
+            conflicts.push({
+              teacherName: items[0].teacherName,
+              day: items[0].day,
+              slotLabel: items[0].slotLabel,
+              classes: items.map(x => `${x.classLabel} [${x.level}: ${x.subject}]`).join("  VS  "),
+            });
+          }
+        }
+
+        const teacherRows = Array.from(loadMap.values())
+          .map(r => ({
+            uid: r.uid,
+            name: r.name,
+            email: r.email,
+            isAdviser: r.isAdviser,
+            levels: Array.from(r.levels).join(" + ") || "—",
+            slotCount: r.slotCount,
+            teachingHrs: +(r.teachingMins / 60).toFixed(2),
+            advisoryHrs: +(r.advisoryMins / 60).toFixed(2),
+            totalHrs: +(r.totalMins / 60).toFixed(2),
+            subjectCodes: r.subjectCodes.join(", "),
+          }))
+          .sort((a, b) => b.totalHrs - a.totalHrs);
+
+        const overCapCount = teacherRows.filter(r => r.totalHrs > 30).length;
+        const unassignedCount = allTermEntries.filter(e => !e.teacherUid && !e.teacherName).length;
+
+        LAST_AUDIT_DATA = { term, teacherRows, conflicts };
+        exportBtn.disabled = false;
+
+        body.innerHTML = `
+          <div class="mu-stat-strip">
+            <div class="mu-stat-card">
+              <div class="mu-stat-num">${classes.length}</div>
+              <div class="mu-stat-lbl">Classes Audited (Term ${term})</div>
+            </div>
+            <div class="mu-stat-card">
+              <div class="mu-stat-num" style="color:${conflicts.length ? "#dc2626" : "#059669"};">${conflicts.length}</div>
+              <div class="mu-stat-lbl">Time-Slot Conflicts</div>
+            </div>
+            <div class="mu-stat-card">
+              <div class="mu-stat-num" style="color:${overCapCount ? "#d97706" : "#059669"};">${overCapCount}</div>
+              <div class="mu-stat-lbl">Teachers &gt; 30.00h Cap</div>
+            </div>
+            <div class="mu-stat-card">
+              <div class="mu-stat-num">${unassignedCount}</div>
+              <div class="mu-stat-lbl">Unassigned Teaching Slots</div>
+            </div>
+          </div>
+
+          <div class="mu-conflict-box${conflicts.length ? "" : " clean"}">
+            <strong style="color:${conflicts.length ? "#991b1b" : "#166534"};">
+              ${conflicts.length ? `⚠️ Detected ${conflicts.length} Cross-Class Time Conflict(s)` : "✅ No Cross-Class Time Conflicts Found"}
+            </strong>
+            ${conflicts.length ? `
+              <div class="mu-logs-table-wrap" style="margin-top:10px;">
+                <table class="mu-logs-table">
+                  <thead>
+                    <tr>
+                      <th>Teacher</th>
+                      <th>Day &amp; Time Slot</th>
+                      <th>Overlapping Assignments</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${conflicts.map(c => `
+                      <tr>
+                        <td><strong>${esc(c.teacherName)}</strong></td>
+                        <td>${esc(c.day)} · ${esc(c.slotLabel)}</td>
+                        <td style="color:#991b1b;font-weight:600;">${esc(c.classes)}</td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            ` : `<div style="font-size:12.5px;color:#15803d;margin-top:4px;">All teachers have non-overlapping day/slot schedules across classes in Term ${term}.</div>`}
+          </div>
+
+          <h4 style="margin:0 0 10px;color:#0f2b4f;">📋 Teacher Weekly Load Breakdown (Term ${term})</h4>
+          <div class="mu-logs-table-wrap">
+            <table class="mu-logs-table">
+              <thead>
+                <tr>
+                  <th>Teacher</th>
+                  <th>Role / Levels</th>
+                  <th>Slots</th>
+                  <th>Teaching</th>
+                  <th>Adviser Credit</th>
+                  <th>Total Load</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${teacherRows.map(r => {
+                  const over = r.totalHrs > 30;
+                  const near = !over && r.totalHrs >= 28;
+                  const badge = over
+                    ? `<span style="color:#dc2626;font-weight:700;">⚠️ Over 30.00h</span>`
+                    : near
+                    ? `<span style="color:#d97706;font-weight:700;">⚡ Near 30.00h</span>`
+                    : `<span style="color:#059669;font-weight:700;">✅ Within Cap</span>`;
+                  return `
+                    <tr>
+                      <td>
+                        <div style="font-weight:700;color:#0f2b4f;">${esc(r.name)}</div>
+                        <div class="mu-log-email">${esc(r.subjectCodes || "No subject codes tagged")}</div>
+                      </td>
+                      <td>
+                        <div>${r.isAdviser ? "📋 Class Adviser" : "👤 Non-Adviser"}</div>
+                        <div style="font-size:11.5px;color:#64748b;">${esc(r.levels)}</div>
+                      </td>
+                      <td>${r.slotCount}</td>
+                      <td>${r.teachingHrs.toFixed(2)}h</td>
+                      <td>${r.advisoryHrs.toFixed(2)}h</td>
+                      <td><strong>${r.totalHrs.toFixed(2)}h</strong></td>
+                      <td>${badge}</td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (err) {
+        console.error(err);
+        body.innerHTML = `<div style="color:#b91c1c;padding:16px;">⚠️ Audit failed: ${esc(err.message || err)}</div>`;
+      }
+    }
+
+    async function exportWorkloadAndConflictsExcel() {
+      if (!LAST_AUDIT_DATA) return;
+      try {
+        await ensureSheetJS();
+        const { term, teacherRows, conflicts } = LAST_AUDIT_DATA;
+        const wb = window.XLSX.utils.book_new();
+
+        const loadSheetRows = [
+          ["Teacher", "Email", "Adviser", "Levels", "Slots", "Teaching Hrs", "Adviser Credit Hrs", "Total Hrs", "Subject Codes"],
+          ...teacherRows.map(r => [
+            r.name,
+            r.email,
+            r.isAdviser ? "Yes" : "No",
+            r.levels,
+            r.slotCount,
+            r.teachingHrs,
+            r.advisoryHrs,
+            r.totalHrs,
+            r.subjectCodes,
+          ]),
+        ];
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(loadSheetRows), "Teacher Loads");
+
+        const conflictSheetRows = [
+          ["Teacher", "Day", "Time Slot", "Overlapping Assignments"],
+          ...(conflicts.length
+            ? conflicts.map(c => [c.teacherName, c.day, c.slotLabel, c.classes])
+            : [["None", "-", "-", `No time-slot conflicts found in Term ${term}`]]),
+        ];
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(conflictSheetRows), "Conflicts");
+
+        const filename = `SCPHS-Workload-Conflicts-Term${term}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+        window.XLSX.writeFile(wb, filename);
+        toast(`✓ Exported ${filename}`, "success");
+      } catch (err) {
+        console.error(err);
+        toast("⚠️ Export failed: " + (err.message || err), "error");
+      }
+    }
+
+    $("openWorkloadModalBtn")?.addEventListener("click", () => {
+      $("workloadModal").classList.add("show");
+      runWorkloadAndConflictAudit(parseInt($("wcTermSelect").value, 10));
+    });
+    $("wcRefreshBtn")?.addEventListener("click", () => {
+      runWorkloadAndConflictAudit(parseInt($("wcTermSelect").value, 10));
+    });
+    $("wcTermSelect")?.addEventListener("change", () => {
+      runWorkloadAndConflictAudit(parseInt($("wcTermSelect").value, 10));
+    });
+    $("exportWorkloadExcelBtn")?.addEventListener("click", exportWorkloadAndConflictsExcel);
+
+    ["closeWorkloadModalBtn", "cancelWorkloadModalBtn"].forEach(id => {
+      $(id)?.addEventListener("click", () => $("workloadModal").classList.remove("show"));
+    });
+    $("workloadModal")?.addEventListener("click", e => {
+      if (e.target === $("workloadModal")) $("workloadModal").classList.remove("show");
+    });
 
     $("searchInput")?.addEventListener("input", renderUsers);
     $("roleFilter")?.addEventListener("change", renderUsers);

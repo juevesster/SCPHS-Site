@@ -32,6 +32,12 @@
     .sf-btn.outline { background: #fff; border-color: #d1d5db; color: #1e3c72; }
     .sf-btn.outline:hover { background: #f3f6fa; border-color: #1e6bb8; }
 
+    .sf-search {
+      padding: 9px 14px; border: 1px solid #d1d5db; border-radius: 8px;
+      font-size: 13px; font-family: inherit; min-width: 220px; background: #fff;
+    }
+    .sf-search:focus { outline: none; border-color: #1e6bb8; box-shadow: 0 0 0 3px rgba(30,107,184,.12); }
+
     .sf-filters {
       display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap;
     }
@@ -156,6 +162,7 @@
         <a href="sf1-manage.html" class="sf-btn primary" id="manageBtn" style="display:none;">
           ➕ Manage Classes
         </a>
+        <input type="search" class="sf-search" id="classSearch" placeholder="🔍 Filter section or adviser…" />
         <div class="sf-filters" id="filters">
           <button class="sf-filter active" data-filter="all">All Classes</button>
           <button class="sf-filter" data-filter="mine">My Classes</button>
@@ -167,9 +174,8 @@
   </div>
 
   <script type="module">
-    import { auth, db } from "./assets/js/firebase-config.js";
+    import { auth } from "./assets/js/firebase-config.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getCurrentUserProfile } from "./assets/js/roles.js";
     import "./assets/js/sf1-store.js";
     import { curriculumLabel } from "./assets/js/curricula.js";
@@ -179,6 +185,7 @@
     let CURRENT_USER = null;
     let CURRENT_PROFILE = null;
     let filterMode = "all";
+    let searchQuery = "";
 
     function esc(s) {
       return String(s == null ? "" : s)
@@ -186,7 +193,6 @@
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
-    // Auth + role check
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         location.replace("login.html?next=" + encodeURIComponent(location.pathname));
@@ -210,12 +216,10 @@
         return;
       }
 
-      // Show manage button for admins
       if (isAdmin) {
         $("manageBtn").style.display = "inline-flex";
       }
 
-      // Update subtitle
       $("pageSubtitle").textContent = isAdmin
         ? "Admin view — all classes"
         : "Your classes";
@@ -225,36 +229,33 @@
 
     async function loadClasses(isAdmin) {
       try {
-        // Load all classes
         const all = await window.SF1.listClasses();
-        ALL_CLASSES = all;
+        ALL_CLASSES = isAdmin
+          ? all
+          : all.filter(c =>
+              c.adviserUid === CURRENT_USER.uid ||
+              (c.teacherUids || []).includes(CURRENT_USER.uid)
+            );
 
-        // For non-admin, filter to their classes
-        if (!isAdmin) {
-          ALL_CLASSES = all.filter(c =>
-            c.adviserUid === CURRENT_USER.uid ||
-            c.teacherUids.includes(CURRENT_USER.uid)
-          );
-        }
-
-        // Load student counts for each class
-        for (const cls of ALL_CLASSES) {
-          try {
-            const students = await window.SF1.listStudents(cls.id);
-            cls.studentCount = students.length;
-            cls.maleCount = students.filter(s => s.sex === "M").length;
-            cls.femaleCount = students.filter(s => s.sex === "F").length;
-          } catch (e) {
-            cls.studentCount = 0;
-            cls.maleCount = 0;
-            cls.femaleCount = 0;
-          }
-        }
+        // Fetch student counts concurrently
+        await Promise.all(
+          ALL_CLASSES.map(async cls => {
+            try {
+              const students = await window.SF1.listStudents(cls.id);
+              cls.studentCount = students.length;
+              cls.maleCount = students.filter(s => s.sex === "M").length;
+              cls.femaleCount = students.filter(s => s.sex === "F").length;
+            } catch {
+              cls.studentCount = 0;
+              cls.maleCount = 0;
+              cls.femaleCount = 0;
+            }
+          })
+        );
 
         $("loading").style.display = "none";
         $("content").style.display = "block";
         renderClasses();
-
       } catch (e) {
         console.error(e);
         $("loading").innerHTML = `<div style="color:#b91c1c;">Failed to load classes: ${esc(e.message)}</div>`;
@@ -268,7 +269,16 @@
       if (filterMode === "mine" && CURRENT_USER) {
         list = list.filter(c =>
           c.adviserUid === CURRENT_USER.uid ||
-          c.teacherUids.includes(CURRENT_USER.uid)
+          (c.teacherUids || []).includes(CURRENT_USER.uid)
+        );
+      }
+
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        list = list.filter(c =>
+          String(c.classLabel || "").toLowerCase().includes(q) ||
+          String(c.adviserName || "").toLowerCase().includes(q) ||
+          String(c.curriculum || "").toLowerCase().includes(q)
         );
       }
 
@@ -277,7 +287,7 @@
           <div class="sf-empty" style="grid-column: 1/-1;">
             <h3>No classes found</h3>
             <p>${CURRENT_PROFILE?.primaryRole === "admin"
-              ? "Create classes using the Manage Classes button above."
+              ? "Create classes using the Manage Classes button above or clear your filter."
               : "You haven't been assigned to any classes yet. Contact your admin."}</p>
           </div>
         `;
@@ -324,7 +334,11 @@
       `;
     }
 
-    // Filter buttons
+    $("classSearch")?.addEventListener("input", e => {
+      searchQuery = e.target.value.trim();
+      renderClasses();
+    });
+
     $("filters")?.addEventListener("click", e => {
       const btn = e.target.closest(".sf-filter");
       if (!btn) return;
