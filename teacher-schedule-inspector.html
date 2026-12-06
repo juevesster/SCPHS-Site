@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Super Admin — Individual Teacher Schedule & Load Inspector (Term 3)</title>
+  <style>
+    :root {
+      --bg-app: #f4f6f9;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --border-light: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --navy-900: #0f294a;
+      --navy-800: #163a66;
+      --navy-700: #1e4d87;
+      --accent-blue: #2563eb;
+      --accent-blue-soft: #eff6ff;
+      --ok-bg: #ecfdf5;
+      --ok-border: #6ee7b7;
+      --ok-text: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+      --warn-text: #92400e;
+      --danger-bg: #fef2f2;
+      --danger-border: #fca5a5;
+      --danger-text: #991b1b;
+      --p67-bg: #f0f7ff;
+      --p67-border: #93c5fd;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    /* Top Super Admin Header */
+    .topbar {
+      background: linear-gradient(135deg, var(--navy-900) 0%, var(--navy-800) 100%);
+      color: #ffffff;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow-md);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .badge-role {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #e0f2fe;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .brand-title h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-title p {
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: var(--accent-blue);
+      color: #ffffff;
+      border-color: #3b82f6;
+    }
+
+    .btn-primary:hover {
+      background: #1d4ed8;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.09);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-light {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-light:hover {
+      background: var(--bg-subtle);
+    }
+
+    .btn-danger-soft {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border-color: var(--danger-border);
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 11.5px;
+    }
+
+    /* Main Workspace Layout */
+    .workspace {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 18px;
+      max-width: 1540px;
+      margin: 18px auto;
+      padding: 0 20px 36px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Left Roster Panel */
+    .roster-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-subtle);
+    }
+
+    .panel-header h2 {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+    }
+
+    .search-input:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--accent-blue);
+    }
+
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: var(--navy-800);
+      color: #ffffff;
+      border-color: var(--navy-800);
+    }
+
+    .teacher-list {
+      max-height: 690px;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .teacher-card {
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      background: var(--bg-surface);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .teacher-card:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-subtle);
+    }
+
+    .teacher-card.selected {
+      border-color: var(--accent-blue);
+      background: var(--accent-blue-soft);
+      box-shadow: 0 0 0 1px var(--accent-blue);
+    }
+
+    .teacher-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .teacher-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .teacher-dept {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .hours-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .pill-ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border: 1px solid var(--ok-border);
+    }
+
+    .pill-warn {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid var(--warn-border);
+    }
+
+    .pill-over {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border: 1px solid var(--danger-border);
+    }
+
+    .progress-track {
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .card-meta-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .flag-busy {
+      color: var(--danger-text);
+      font-weight: 700;
+    }
+
+    /* Right Inspector Main Area */
+    .inspector-main {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .summary-banner {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .selected-teacher-info h2 {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .selected-teacher-info p {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .kpi-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .kpi-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 9px 13px;
+      min-width: 122px;
+    }
+
+    .kpi-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .kpi-value {
+      font-size: 16px;
+      font-weight: 800;
+      margin-top: 2px;
+      color: var(--text-primary);
+    }
+
+    .kpi-value.ok { color: var(--ok-text); }
+    .kpi-value.warn { color: var(--warn-text); }
+    .kpi-value.over { color: var(--danger-text); }
+
+    /* Alerts Box */
+    .alerts-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .alert-bar {
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      font-size: 12.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid;
+    }
+
+    .alert-danger {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .alert-info {
+      background: var(--accent-blue-soft);
+      border-color: #bfdbfe;
+      color: #1e3a8a;
+    }
+
+    /* Weekly Timetable Grid */
+    .timetable-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .timetable-toolbar {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1px solid var(--border-strong);
+    }
+
+    .grid-scroll {
+      overflow-x: auto;
+    }
+
+    table.schedule-grid {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 860px;
+    }
+
+    table.schedule-grid th {
+      background: var(--navy-800);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 8px;
+      border: 1px solid #1e4270;
+      text-align: center;
+    }
+
+    table.schedule-grid th.col-time {
+      width: 132px;
+      background: var(--navy-900);
+    }
+
+    table.schedule-grid td {
+      border: 1px solid var(--border-light);
+      padding: 6px;
+      vertical-align: top;
+      height: 82px;
+      width: 16.2%;
+    }
+
+    table.schedule-grid td.time-cell {
+      background: var(--bg-subtle);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    table.schedule-grid td.p67-row {
+      background: var(--p67-bg);
+    }
+
+    table.schedule-grid tr.break-row td {
+      height: 34px;
+      background: #f1f5f9;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      vertical-align: middle;
+      letter-spacing: 0.05em;
+    }
+
+    .slot-item {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-left: 3.5px solid var(--accent-blue);
+      border-radius: var(--radius-sm);
+      padding: 5px 7px;
+      margin-bottom: 5px;
+      font-size: 11.5px;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.03);
+    }
+
+    .slot-item.conflict {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      border-left: 3.5px solid #dc2626;
+    }
+
+    .slot-sec {
+      font-weight: 800;
+      color: var(--navy-800);
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .slot-subj {
+      color: var(--text-primary);
+      font-weight: 600;
+      margin-top: 1px;
+      line-height: 1.3;
+    }
+
+    .slot-hrs {
+      color: var(--text-muted);
+      font-size: 10.5px;
+      margin-top: 2px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .slot-actions {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .mini-btn {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 11px;
+      padding: 1px 3px;
+      border-radius: 3px;
+      color: var(--text-secondary);
+    }
+
+    .mini-btn:hover {
+      background: #e2e8f0;
+      color: var(--text-primary);
+    }
+
+    .add-slot-btn {
+      width: 100%;
+      border: 1px dashed var(--border-strong);
+      background: rgba(255, 255, 255, 0.65);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 6px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .add-slot-btn:hover {
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+      background: #ffffff;
+    }
+
+    /* Breakdown & Term 80-hr Tracker */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .subcard {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .subcard h3 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--text-primary);
+    }
+
+    table.breakdown-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    table.breakdown-table th,
+    table.breakdown-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border-light);
+      text-align: left;
+    }
+
+    table.breakdown-table th {
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background: var(--bg-surface);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 440px;
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      border: 1px solid var(--border-light);
+    }
+
+    .modal-header {
+      padding: 14px 18px;
+      background: var(--navy-800);
+      color: #ffffff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-header h3 {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      background: var(--bg-subtle);
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    @media print {
+      .topbar, .roster-panel, .topbar-actions, .add-slot-btn, .slot-actions, .modal-backdrop {
+        display: none !important;
+      }
+      .workspace {
+        grid-template-columns: 1fr;
+        margin: 0;
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <span class="badge-role">Super Admin</span>
+      <div class="brand-title">
+        <h1>Individual Teacher Schedule &amp; Load Inspector</h1>
+        <p>Term 3 (SY 2026–2027) • Live Load Cap (30.0 hrs/wk) &amp; Conflict Check During Program Creation</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-ghost btn-sm" id="btnExportJson">Export JSON</button>
+      <button class="btn btn-ghost btn-sm" id="btnPrintView">Print Teacher Program</button>
+      <button class="btn btn-primary btn-sm" id="btnResetDemo">Reset Term 3 Baseline</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Faculty Roster -->
+    <aside class="roster-panel">
+      <div class="panel-header">
+        <h2>Faculty Roster (Live Load Audit)</h2>
+        <input type="text" id="teacherSearch" class="search-input" placeholder="Search teacher or subject..." />
+        <div class="filter-row">
+          <button class="chip active" data-filter="all">All</button>
+          <button class="chip" data-filter="conflict">Has BUSY Flag</button>
+          <button class="chip" data-filter="near-cap">&ge; 27.0 hrs/wk</button>
+        </div>
+      </div>
+      <div class="teacher-list" id="teacherList"></div>
+    </aside>
+
+    <!-- Right Selected Teacher Inspector -->
+    <section class="inspector-main">
+      <div class="summary-banner" id="summaryBanner"></div>
+      <div class="alerts-stack" id="alertsStack"></div>
+
+      <div class="timetable-card">
+        <div class="timetable-toolbar">
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:#f0f7ff;border-color:#93c5fd;"></span> Period 6–7 (2:00–4:00 PM Block)</span>
+            <span class="legend-item"><span class="swatch" style="background:#fef2f2;border-color:#dc2626;"></span> Overlapping / BUSY Slot</span>
+            <span class="legend-item">Cap Rule: <strong>30.0 hrs/wk</strong> max</span>
+          </div>
+          <div>
+            <button class="btn btn-light btn-sm" id="btnAddCustomSlot">+ Add Class Slot to Selected Teacher</button>
+          </div>
+        </div>
+        <div class="grid-scroll">
+          <table class="schedule-grid" id="scheduleGrid"></table>
+        </div>
+      </div>
+
+      <div class="bottom-grid">
+        <div class="subcard">
+          <h3>Assigned Classes &amp; Weekly Contact Hours</h3>
+          <table class="breakdown-table" id="breakdownTable"></table>
+        </div>
+        <div class="subcard">
+          <h3>80-Hour Elective / Term Progress Estimator</h3>
+          <div id="termEstimator" style="font-size:12.5px;color:var(--text-secondary);"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add / Edit Slot Modal -->
+  <div class="modal-backdrop" id="slotModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modalTitle">Add Schedule Entry</h3>
+        <button class="btn btn-ghost btn-sm" id="closeModalBtn">&times;</button>
+      </div>
+      <form id="slotForm">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="slotDay">Day</label>
+            <select id="slotDay" required>
+              <option value="Monday">Monday</option>
+              <option value="Tuesday">Tuesday</option>
+              <option value="Wednesday">Wednesday</option>
+              <option value="Thursday">Thursday</option>
+              <option value="Friday">Friday</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="slotTime">Time Period</label>
+            <select id="slotTime" required></select>
+          </div>
+          <div class="form-group">
+            <label for="slotSection">Section / Track</label>
+            <input type="text" id="slotSection" placeholder="e.g., Grade 11-Ametrine" required />
+          </div>
+          <div class="form-group">
+            <label for="slotSubject">Subject / Learning Area</label>
+            <input type="text" id="slotSubject" placeholder="e.g., Philippine Politics and Governance" required />
+          </div>
+          <div class="form-group">
+            <label for="slotHours">Contact Hours (per week)</label>
+            <input type="number" id="slotHours" step="0.5" min="0.5" max="10" value="1.0" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light btn-sm" id="cancelModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const WEEKLY_CAP = 30.0;
+    const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+    const TIME_SLOTS = [
+      { id: "P1", label: "7:45 - 8:45", hours: 1.0, isBreak: false, isP67: false },
+      { id: "P2", label: "8:45 - 9:45", hours: 1.0, isBreak: false, isP67: false },
+      { id: "BR1", label: "9:45 - 10:00", hours: 0, isBreak: true, breakText: "RECESS", isP67: false },
+      { id: "P3", label: "10:00 - 11:00", hours: 1.0, isBreak: false, isP67: false },
+      { id: "P4", label: "11:00 - 12:00", hours: 1.0, isBreak: false, isP67: false },
+      { id: "BR2", label: "12:00 - 1:00", hours: 0, isBreak: true, breakText: "LUNCH BREAK", isP67: false },
+      { id: "P5", label: "1:00 - 2:00", hours: 1.0, isBreak: false, isP67: false },
+      { id: "P6", label: "2:00 - 3:00", hours: 1.0, isBreak: false, isP67: true },
+      { id: "P7", label: "3:00 - 4:00", hours: 1.0, isBreak: false, isP67: true }
+    ];
+
+    function buildInitialTeachers() {
+      return [
+        {
+          id: "ephraim",
+          name: "Efphraim V. Carino",
+          role: "SHS / JHS Teacher • Phil. Politics & Gov. / G9 EsP",
+          baseHours: 14.5,
+          entries: [
+            // Grade 9 Aquamarine EsP (4.0 hrs/wk)
+            { id: "e1", day: "Monday", timeId: "P6", section: "Grade 9-Aquamarine", subject: "Edukasyon sa Pagpapakatao (EsP)", hours: 1.0 },
+            { id: "e2", day: "Tuesday", timeId: "P3", section: "Grade 9-Aquamarine", subject: "Edukasyon sa Pagpapakatao (EsP)", hours: 1.0 },
+            { id: "e3", day: "Wednesday", timeId: "P6", section: "Grade 9-Aquamarine", subject: "Edukasyon sa Pagpapakatao (EsP)", hours: 1.0 },
+            { id: "e4", day: "Thursday", timeId: "P6", section: "Grade 9-Aquamarine", subject: "Edukasyon sa Pagpapakatao (EsP)", hours: 1.0 },
+            // Grade 11-Tanzanite morning + electives
+            ...DAYS.map((d, i) => ({
+              id: `e-tanz-m-${i}`,
+              day: d,
+              timeId: "P4",
+              section: "Grade 11-Tanzanite",
+              subject: "Pag-aaral ng Kasaysayan at Lipunang Pilipino",
+              hours: 1.0
+            })),
+            { id: "e-tanz-p6", day: "Tuesday", timeId: "P6", section: "Grade 11-Tanzanite", subject: "Philippine Politics and Governance", hours: 1.0 },
+            { id: "e-tanz-p7", day: "Wednesday", timeId: "P7", section: "Grade 11-Tanzanite", subject: "Philippine Politics and Governance", hours: 1.0 },
+            { id: "e-amet-p7", day: "Tuesday", timeId: "P7", section: "Grade 11-Ametrine", subject: "Philippine Politics and Governance", hours: 1.0 }
+          ]
+        },
+        {
+          id: "chester",
+          name: "Chester C. Boliquen",
+          role: "SHS Teacher • Intro to Social Sciences / Kasaysayan",
+          baseHours: 12.5,
+          entries: [
+            ...DAYS.map((d, i) => ({
+              id: `c-amet-m-${i}`,
+              day: d,
+              timeId: "P4",
+              section: "Grade 11-Ametrine",
+              subject: "Pag-aaral ng Kasaysayan at Lipunang Pilipino",
+              hours: 1.0
+            })),
+            { id: "c-a1", day: "Monday", timeId: "P7", section: "Grade 11-Ametrine", subject: "Introduction to Social Sciences", hours: 1.0 },
+            { id: "c-a2", day: "Tuesday", timeId: "P6", section: "Grade 11-Ametrine", subject: "Introduction to Social Sciences", hours: 1.0 },
+            { id: "c-a3", day: "Thursday", timeId: "P6", section: "Grade 11-Ametrine", subject: "Introduction to Social Sciences", hours: 1.0 },
+            { id: "c-t1", day: "Tuesday", timeId: "P7", section: "Grade 11-Tanzanite", subject: "Introduction to Social Sciences", hours: 1.0 },
+            { id: "c-t2", day: "Friday", timeId: "P7", section: "Grade 11-Tanzanite", subject: "Introduction to Social Sciences", hours: 1.0 }
+          ]
+        },
+        {
+          id: "ricardo",
+          name: "Ricardo E. Jueves Jr.",
+          role: "SHS TechPro Teacher • Automotive Driving (G11-Citrine)",
+          baseHours: 5.0,
+          entries: [
+            ...DAYS.map((d, i) => ({
+              id: `r-p6-${i}`,
+              day: d,
+              timeId: "P6",
+              section: "Grade 11-Citrine",
+              subject: "SHS-DAS (Automotive Driving)",
+              hours: 1.0
+            })),
+            ...DAYS.map((d, i) => ({
+              id: `r-p7-${i}`,
+              day: d,
+              timeId: "P7",
+              section: "Grade 11-Citrine",
+              subject: "SHS-DAS (Automotive Driving)",
+              hours: 1.0
+            }))
+          ]
+        },
+        {
+          id: "bilenia",
+          name: "Bilenia A. Aladog",
+          role: "SHS TechPro Teacher • Agri-OAP (G11-Citrine)",
+          baseHours: 5.0,
+          entries: [
+            ...DAYS.map((d, i) => ({
+              id: `b-p6-${i}`,
+              day: d,
+              timeId: "P6",
+              section: "Grade 11-Citrine",
+              subject: "SHS-TECHPRO-OAP (Organic Agriculture)",
+              hours: 1.0
+            })),
+            ...DAYS.map((d, i) => ({
+              id: `b-p7-${i}`,
+              day: d,
+              timeId: "P7",
+              section: "Grade 11-Citrine",
+              subject: "SHS-TECHPRO-OAP (Organic Agriculture)",
+              hours: 1.0
+            }))
+          ]
+        }
+      ];
+    }
+
+    let state = {
+      teachers: buildInitialTeachers(),
+      selectedTeacherId: "ephraim",
+      searchQuery: "",
+      filterMode: "all",
+      editingEntryId: null,
+      defaultDay: "Monday",
+      defaultTimeId: "P6"
+    };
+
+    function getTeacherTotalHours(teacher) {
+      const scheduled = teacher.entries.reduce((sum, e) => sum + Number(e.hours || 0), 0);
+      return Number((teacher.baseHours + scheduled).toFixed(1));
+    }
+
+    function getEntryConflicts(teacher) {
+      const map = new Map();
+      teacher.entries.forEach((e) => {
+        const key = `${e.day}__${e.timeId}`;
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(e.id);
+      });
+      const conflictingIds = new Set();
+      map.forEach((ids) => {
+        if (ids.length > 1) ids.forEach((id) => conflictingIds.add(id));
+      });
+      return conflictingIds;
+    }
+
+    function renderRoster() {
+      const listEl = document.getElementById("teacherList");
+      const q = state.searchQuery.trim().toLowerCase();
+
+      const filtered = state.teachers.filter((t) => {
+        const total = getTeacherTotalHours(t);
+        const conflicts = getEntryConflicts(t);
+        const matchesText =
+          !q ||
+          t.name.toLowerCase().includes(q) ||
+          t.role.toLowerCase().includes(q) ||
+          t.entries.some((e) => e.subject.toLowerCase().includes(q) || e.section.toLowerCase().includes(q));
+
+        if (!matchesText) return false;
+        if (state.filterMode === "conflict") return conflicts.size > 0;
+        if (state.filterMode === "near-cap") return total >= 27.0;
+        return true;
+      });
+
+      listEl.innerHTML = filtered
+        .map((t) => {
+          const total = getTeacherTotalHours(t);
+          const pct = Math.min(100, Math.round((total / WEEKLY_CAP) * 100));
+          const conflicts = getEntryConflicts(t);
+          const isOver = total > WEEKLY_CAP;
+          const isWarn = !isOver && total >= 27.5;
+
+          const pillClass = isOver ? "pill-over" : isWarn ? "pill-warn" : "pill-ok";
+          const barColor = isOver ? "#dc2626" : isWarn ? "#d97706" : "#059669";
+
+          return `
+            <div class="teacher-card ${t.id === state.selectedTeacherId ? "selected" : ""}" data-tid="${t.id}">
+              <div class="teacher-card-top">
+                <div>
+                  <div class="teacher-name">${t.name}</div>
+                  <div class="teacher-dept">${t.role}</div>
+                </div>
+                <span class="hours-pill ${pillClass}">${total.toFixed(1)}h / ${WEEKLY_CAP.toFixed(1)}h</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${pct}%;background:${barColor};"></div>
+              </div>
+              <div class="card-meta-foot">
+                <span>${t.entries.length} weekly slots</span>
+                ${conflicts.size > 0 ? `<span class="flag-busy">BUSY / OVERLAP (${conflicts.size})</span>` : `<span>No time clash</span>`}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      listEl.querySelectorAll(".teacher-card").forEach((el) => {
+        el.addEventListener("click", () => {
+          state.selectedTeacherId = el.getAttribute("data-tid");
+          renderAll();
+        });
+      });
+    }
+
+    function renderInspector() {
+      const teacher = state.teachers.find((t) => t.id === state.selectedTeacherId) || state.teachers[0];
+      if (!teacher) return;
+
+      const total = getTeacherTotalHours(teacher);
+      const remaining = Number((WEEKLY_CAP - total).toFixed(1));
+      const conflicts = getEntryConflicts(teacher);
+      const isOver = total > WEEKLY_CAP;
+
+      // Summary Banner
+      document.getElementById("summaryBanner").innerHTML = `
+        <div class="selected-teacher-info">
+          <h2>${teacher.name}</h2>
+          <p>${teacher.role} • Base/Other Load: <strong>${teacher.baseHours.toFixed(1)} hrs/wk</strong></p>
+        </div>
+        <div class="kpi-strip">
+          <div class="kpi-box">
+            <div class="kpi-label">Total Weekly Load</div>
+            <div class="kpi-value ${isOver ? "over" : total >= 27.5 ? "warn" : "ok"}">${total.toFixed(1)} hrs/wk</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">30.0h Cap Status</div>
+            <div class="kpi-value ${isOver ? "over" : "ok"}">${isOver ? `+${(total - WEEKLY_CAP).toFixed(1)}h OVER` : `${remaining.toFixed(1)}h Left`}</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">BUSY Overlaps</div>
+            <div class="kpi-value ${conflicts.size > 0 ? "over" : "ok"}">${conflicts.size}</div>
+          </div>
+        </div>
+      `;
+
+      // Alerts Stack
+      const alertsEl = document.getElementById("alertsStack");
+      const alerts = [];
+      if (conflicts.size > 0) {
+        alerts.push(`
+          <div class="alert-bar alert-danger">
+            <span><strong>BUSY Conflict Detected:</strong> ${teacher.name} has multiple entries assigned on the same day &amp; time slot. Edit or remove the extra card to clear the overlap.</span>
+          </div>
+        `);
+      }
+      if (isOver) {
+        alerts.push(`
+          <div class="alert-bar alert-danger">
+            <span><strong>Weekly Cap Exceeded:</strong> Total load (${total.toFixed(1)} hrs/wk) exceeds the 30.0 hrs/wk limit by +${(total - WEEKLY_CAP).toFixed(1)} hrs/wk.</span>
+          </div>
+        `);
+      }
+      if (alerts.length === 0) {
+        alerts.push(`
+          <div class="alert-bar alert-info">
+            <span><strong>Clear for Program Creation:</strong> Zero BUSY overlaps and within the 30.0 hrs/wk load limit. Click <strong>+ Slot</strong> on any day/period to preview live load impact.</span>
+          </div>
+        `);
+      }
+      alertsEl.innerHTML = alerts.join("");
+
+      // Timetable Grid
+      const gridEl = document.getElementById("scheduleGrid");
+      let thead = `<tr><th class="col-time">Time</th>${DAYS.map((d) => `<th>${d}</th>`).join("")}</tr>`;
+      let tbody = TIME_SLOTS.map((slot) => {
+        if (slot.isBreak) {
+          return `<tr class="break-row"><td class="time-cell">${slot.label}</td><td colspan="5">${slot.breakText}</td></tr>`;
+        }
+        const cellsHtml = DAYS.map((day) => {
+          const dayEntries = teacher.entries.filter((e) => e.day === day && e.timeId === slot.id);
+          const cardsHtml = dayEntries
+            .map((e) => {
+              const isClash = conflicts.has(e.id);
+              return `
+                <div class="slot-item ${isClash ? "conflict" : ""}">
+                  <div class="slot-sec">
+                    <span>${e.section}</span>
+                    <span class="slot-actions">
+                      <button class="mini-btn" title="Edit" data-edit-id="${e.id}">✎</button>
+                      <button class="mini-btn" title="Delete" data-del-id="${e.id}">✕</button>
+                    </span>
+                  </div>
+                  <div class="slot-subj">${e.subject} ${isClash ? "<strong>[BUSY]</strong>" : ""}</div>
+                  <div class="slot-hrs"><span>${Number(e.hours).toFixed(1)} hr/wk</span></div>
+                </div>
+              `;
+            })
+            .join("");
+
+          return `
+            <td class="${slot.isP67 ? "p67-row" : ""}">
+              ${cardsHtml}
+              <button class="add-slot-btn" data-add-day="${day}" data-add-time="${slot.id}">+ Slot</button>
+            </td>
+          `;
+        }).join("");
+
+        return `<tr><td class="time-cell">${slot.label}</td>${cellsHtml}</tr>`;
+      }).join("");
+
+      gridEl.innerHTML = `<thead>${thead}</thead><tbody>${tbody}</tbody>`;
+
+      // Bind cell actions
+      gridEl.querySelectorAll("[data-add-day]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          openModal({
+            day: btn.getAttribute("data-add-day"),
+            timeId: btn.getAttribute("data-add-time"),
+            entry: null
+          });
+        });
+      });
+
+      gridEl.querySelectorAll("[data-edit-id]").forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const id = btn.getAttribute("data-edit-id");
+          const entry = teacher.entries.find((x) => x.id === id);
+          if (entry) openModal({ day: entry.day, timeId: entry.timeId, entry });
+        });
+      });
+
+      gridEl.querySelectorAll("[data-del-id]").forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const id = btn.getAttribute("data-del-id");
+          teacher.entries = teacher.entries.filter((x) => x.id !== id);
+          renderAll();
+        });
+      });
+
+      // Breakdown Table (grouped by section + subject)
+      const grouped = new Map();
+      teacher.entries.forEach((e) => {
+        const key = `${e.section}|||${e.subject}`;
+        const prev = grouped.get(key) || { section: e.section, subject: e.subject, slots: 0, hrs: 0 };
+        prev.slots += 1;
+        prev.hrs += Number(e.hours || 0);
+        grouped.set(key, prev);
+      });
+
+      const rows = Array.from(grouped.values());
+      document.getElementById("breakdownTable").innerHTML = `
+        <thead>
+          <tr><th>Section</th><th>Subject</th><th>Slots</th><th>Hrs/Wk</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><em>Base / Other Load</em></td>
+            <td><em>Existing / Assigned Load</em></td>
+            <td>—</td>
+            <td><strong>${teacher.baseHours.toFixed(1)}h</strong></td>
+          </tr>
+          ${rows
+            .map(
+              (r) => `
+            <tr>
+              <td>${r.section}</td>
+              <td>${r.subject}</td>
+              <td>${r.slots}</td>
+              <td>${r.hrs.toFixed(1)}h</td>
+            </tr>
+          `
+            )
+            .join("")}
+        </tbody>
+      `;
+
+      // 80-Hour Term Estimator
+      const activeElectiveHrsWk = teacher.entries.reduce((s, e) => s + Number(e.hours || 0), 0);
+      const hrs10Wks = (activeElectiveHrsWk * 10).toFixed(1);
+      const hrs12Wks = (activeElectiveHrsWk * 12).toFixed(1);
+      document.getElementById("termEstimator").innerHTML = `
+        <p style="margin-bottom:8px;">Scheduled grid load for <strong>${teacher.name}</strong> is <strong>${activeElectiveHrsWk.toFixed(1)} hrs/wk</strong> across ${teacher.entries.length} weekly periods.</p>
+        <p style="margin-bottom:6px;">• <strong>10-Week Term Projection:</strong> ${hrs10Wks} hrs</p>
+        <p style="margin-bottom:6px;">• <strong>12-Week Term Projection:</strong> ${hrs12Wks} hrs</p>
+        <p style="color:var(--text-muted);font-size:11.5px;">Note: For 80-hour SHS electives under DO 017, s. 2026, face-to-face scheduled hours may be paired with guided modular/asynchronous tasks without exceeding the 30.0 hrs/wk load cap.</p>
+      `;
+    }
+
+    function populateModalTimeSelect() {
+      const sel = document.getElementById("slotTime");
+      sel.innerHTML = TIME_SLOTS.filter((s) => !s.isBreak)
+        .map((s) => `<option value="${s.id}">${s.label} (${s.id})</option>`)
+        .join("");
+    }
+
+    function openModal({ day, timeId, entry }) {
+      const modal = document.getElementById("slotModal");
+      state.editingEntryId = entry ? entry.id : null;
+      document.getElementById("modalTitle").textContent = entry ? "Edit Schedule Entry" : "Add Schedule Entry";
+      document.getElementById("slotDay").value = day || "Monday";
+      document.getElementById("slotTime").value = timeId || "P6";
+      document.getElementById("slotSection").value = entry ? entry.section : "Grade 11-Ametrine";
+      document.getElementById("slotSubject").value = entry ? entry.subject : "Philippine Politics and Governance";
+      document.getElementById("slotHours").value = entry ? entry.hours : 1.0;
+      modal.classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("slotModal").classList.remove("open");
+      state.editingEntryId = null;
+    }
+
+    document.getElementById("slotForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const teacher = state.teachers.find((t) => t.id === state.selectedTeacherId);
+      if (!teacher) return;
+
+      const day = document.getElementById("slotDay").value;
+      const timeId = document.getElementById("slotTime").value;
+      const section = document.getElementById("slotSection").value.trim();
+      const subject = document.getElementById("slotSubject").value.trim();
+      const hours = parseFloat(document.getElementById("slotHours").value) || 1.0;
+
+      if (state.editingEntryId) {
+        const target = teacher.entries.find((x) => x.id === state.editingEntryId);
+        if (target) {
+          target.day = day;
+          target.timeId = timeId;
+          target.section = section;
+          target.subject = subject;
+          target.hours = hours;
+        }
+      } else {
+        teacher.entries.push({
+          id: "slot-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+          day,
+          timeId,
+          section,
+          subject,
+          hours
+        });
+      }
+      closeModal();
+      renderAll();
+    });
+
+    document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+    document.getElementById("cancelModalBtn").addEventListener("click", closeModal);
+    document.getElementById("btnAddCustomSlot").addEventListener("click", () => {
+      openModal({ day: "Monday", timeId: "P6", entry: null });
+    });
+
+    document.getElementById("teacherSearch").addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      renderRoster();
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        state.filterMode = chip.getAttribute("data-filter");
+        renderRoster();
+      });
+    });
+
+    document.getElementById("btnResetDemo").addEventListener("click", () => {
+      state.teachers = buildInitialTeachers();
+      renderAll();
+    });
+
+    document.getElementById("btnPrintView").addEventListener("click", () => {
+      window.print();
+    });
+
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state.teachers, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "term3-teacher-schedules-inspector.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    function renderAll() {
+      renderRoster();
+      renderInspector();
+    }
+
+    populateModalTimeSelect();
+    renderAll();
+  </script>
+</body>
+</html>
