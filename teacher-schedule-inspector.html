@@ -161,7 +161,7 @@
     /* Main Workspace Layout */
     .workspace {
       display: grid;
-      grid-template-columns: 310px 1fr;
+      grid-template-columns: 320px 1fr;
       gap: 18px;
       max-width: 1540px;
       margin: 18px auto;
@@ -190,11 +190,18 @@
       background: var(--bg-subtle);
     }
 
+    .panel-header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
     .panel-header h2 {
       font-size: 14px;
       font-weight: 700;
       color: var(--text-primary);
-      margin-bottom: 8px;
     }
 
     .search-input {
@@ -752,10 +759,11 @@
       <span class="badge-role">Super Admin</span>
       <div class="brand-title">
         <h1>Individual Teacher Schedule &amp; Load Inspector</h1>
-        <p>Term 3 (SY 2026–2027) • Live Load Cap (30.0 hrs/wk) &amp; Conflict Check During Program Creation</p>
+        <p id="rosterSubtitle">Term 3 (SY 2026–2027) • All Faculty (17) • Live Load Cap (30.0 hrs/wk) &amp; Conflict Check</p>
       </div>
     </div>
     <div class="topbar-actions">
+      <button class="btn btn-ghost btn-sm" id="btnSyncFirestore">Sync Firestore</button>
       <button class="btn btn-ghost btn-sm" id="btnExportJson">Export JSON</button>
       <button class="btn btn-ghost btn-sm" id="btnPrintView">Print Teacher Program</button>
       <button class="btn btn-primary btn-sm" id="btnResetDemo">Reset Term 3 Baseline</button>
@@ -766,7 +774,10 @@
     <!-- Left Faculty Roster -->
     <aside class="roster-panel">
       <div class="panel-header">
-        <h2>Faculty Roster (Live Load Audit)</h2>
+        <div class="panel-header-top">
+          <h2 id="rosterHeading">Faculty Roster (17)</h2>
+          <button class="btn btn-light btn-sm" id="btnOpenAddTeacher">+ Add Teacher</button>
+        </div>
         <input type="text" id="teacherSearch" class="search-input" placeholder="Search teacher or subject..." />
         <div class="filter-row">
           <button class="chip active" data-filter="all">All</button>
@@ -850,6 +861,36 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-light btn-sm" id="cancelModalBtn">Cancel</button>
           <button type="submit" class="btn btn-primary btn-sm">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Teacher Modal -->
+  <div class="modal-backdrop" id="teacherModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>Add Registered Teacher</h3>
+        <button class="btn btn-ghost btn-sm" id="closeTeacherModalBtn">&times;</button>
+      </div>
+      <form id="teacherForm">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="newTeacherName">Full Name</label>
+            <input type="text" id="newTeacherName" placeholder="e.g., Maria Santos" required />
+          </div>
+          <div class="form-group">
+            <label for="newTeacherRole">Designation / Learning Area</label>
+            <input type="text" id="newTeacherRole" placeholder="e.g., SHS Teacher • General Mathematics" required />
+          </div>
+          <div class="form-group">
+            <label for="newTeacherBase">Base / Other Weekly Hours</label>
+            <input type="number" id="newTeacherBase" step="0.5" min="0" max="30" value="15.0" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light btn-sm" id="cancelTeacherModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Add Teacher</button>
         </div>
       </form>
     </div>
@@ -966,6 +1007,131 @@
               hours: 1.0
             }))
           ]
+        },
+        {
+          id: "norberta",
+          name: "Norberta Jomocan",
+          role: "Head Teacher • Departmental Load",
+          baseHours: 12.0,
+          entries: DAYS.slice(0, 4).map((d, i) => ({
+            id: `nj-${i}`, day: d, timeId: "P1", section: "JHS Core", subject: "Departmental Load", hours: 1.0
+          }))
+        },
+        {
+          id: "merelyn",
+          name: "Merelyn Marquez",
+          role: "Master Teacher • Edukasyon sa Pagpapakatao (EsP)",
+          baseHours: 14.0,
+          entries: DAYS.slice(0, 4).map((d, i) => ({
+            id: `mm-${i}`, day: d, timeId: "P2", section: "JHS EsP", subject: "Edukasyon sa Pagpapakatao (EsP)", hours: 1.0
+          }))
+        },
+        {
+          id: "arman",
+          name: "Arman Puyao",
+          role: "ICT Coordinator • Ancillary & Portal Duties",
+          baseHours: 12.0,
+          entries: DAYS.slice(0, 3).map((d, i) => ({
+            id: `ap-${i}`, day: d, timeId: "P3", section: "ICT / SHS", subject: "ICT & Portal Support", hours: 1.0
+          }))
+        },
+        {
+          id: "joela",
+          name: "Joela P. Lunag",
+          role: "SHS Teacher • General Mathematics",
+          baseHours: 18.0,
+          entries: DAYS.map((d, i) => ({
+            id: `jl-${i}`, day: d, timeId: "P1", section: "Grade 11-Ametrine", subject: "General Mathematics", hours: 1.0
+          }))
+        },
+        {
+          id: "girly",
+          name: "Girly Fin B. Cumilang",
+          role: "SHS Teacher • General Science",
+          baseHours: 13.0,
+          entries: [
+            ...DAYS.map((d, i) => ({ id: `gc-a-${i}`, day: d, timeId: "P2", section: "Grade 11-Ametrine", subject: "General Science", hours: 1.0 })),
+            ...DAYS.map((d, i) => ({ id: `gc-t-${i}`, day: d, timeId: "P2", section: "Grade 11-Tanzanite", subject: "General Science", hours: 1.0 }))
+          ]
+        },
+        {
+          id: "merly",
+          name: "Merly P. Pido",
+          role: "SHS Teacher • Life and Career Skills / HGP",
+          baseHours: 17.0,
+          entries: [
+            ...DAYS.map((d, i) => ({ id: `mp-a-${i}`, day: d, timeId: "P3", section: "Grade 11-Ametrine", subject: "Life and Career Skills", hours: 1.0 })),
+            { id: "mp-hgp", day: "Friday", timeId: "P5", section: "Grade 11-Ametrine", subject: "HGP (Adviser)", hours: 1.0 }
+          ]
+        },
+        {
+          id: "riza",
+          name: "Riza S. Arellano",
+          role: "SHS Teacher • Effective Communication",
+          baseHours: 20.0,
+          entries: [
+            { id: "ra-1", day: "Monday", timeId: "P5", section: "Grade 11-Ametrine", subject: "Effective Communication", hours: 1.0 },
+            { id: "ra-2", day: "Wednesday", timeId: "P5", section: "Grade 11-Ametrine", subject: "Effective Communication", hours: 1.0 }
+          ]
+        },
+        {
+          id: "roselyn",
+          name: "Roselyn D. Felipe",
+          role: "SHS Teacher • Mabisang Komunikasyon",
+          baseHours: 18.0,
+          entries: [
+            { id: "rf-1", day: "Tuesday", timeId: "P5", section: "Grade 11-Ametrine", subject: "Mabisang Komunikasyon", hours: 1.0 },
+            { id: "rf-2", day: "Thursday", timeId: "P5", section: "Grade 11-Ametrine", subject: "Mabisang Komunikasyon", hours: 1.0 },
+            { id: "rf-3", day: "Tuesday", timeId: "P5", section: "Grade 11-Tanzanite", subject: "Mabisang Komunikasyon", hours: 1.0 },
+            { id: "rf-4", day: "Thursday", timeId: "P5", section: "Grade 11-Tanzanite", subject: "Mabisang Komunikasyon", hours: 1.0 }
+          ]
+        },
+        {
+          id: "domina",
+          name: "Domina A. Osorio",
+          role: "SHS Teacher • General Mathematics / HGP",
+          baseHours: 17.0,
+          entries: [
+            ...DAYS.map((d, i) => ({ id: `do-t-${i}`, day: d, timeId: "P1", section: "Grade 11-Tanzanite", subject: "General Mathematics", hours: 1.0 })),
+            { id: "do-hgp", day: "Friday", timeId: "P5", section: "Grade 11-Tanzanite", subject: "HGP (Adviser)", hours: 1.0 }
+          ]
+        },
+        {
+          id: "norbin",
+          name: "Norbin B. Cangsan",
+          role: "SHS Teacher • Life and Career Skills",
+          baseHours: 18.0,
+          entries: DAYS.map((d, i) => ({
+            id: `nb-${i}`, day: d, timeId: "P3", section: "Grade 11-Tanzanite", subject: "Life and Career Skills", hours: 1.0
+          }))
+        },
+        {
+          id: "daisy",
+          name: "Daisy Ann C. Balasya",
+          role: "SHS Teacher • Effective Communication",
+          baseHours: 20.0,
+          entries: [
+            { id: "db-1", day: "Monday", timeId: "P5", section: "Grade 11-Tanzanite", subject: "Effective Communication", hours: 1.0 },
+            { id: "db-2", day: "Wednesday", timeId: "P5", section: "Grade 11-Tanzanite", subject: "Effective Communication", hours: 1.0 }
+          ]
+        },
+        {
+          id: "apple",
+          name: "Apple Velasco",
+          role: "Teacher • Science & Class Advisory",
+          baseHours: 16.0,
+          entries: DAYS.slice(0, 4).map((d, i) => ({
+            id: `av-${i}`, day: d, timeId: "P2", section: "Advisory Class", subject: "Science", hours: 1.0
+          }))
+        },
+        {
+          id: "nover",
+          name: "Nover D. Paclit",
+          role: "Teacher • Edukasyon sa Pagpapakatao (EsP)",
+          baseHours: 16.0,
+          entries: DAYS.slice(0, 4).map((d, i) => ({
+            id: `np-${i}`, day: d, timeId: "P4", section: "JHS EsP", subject: "Edukasyon sa Pagpapakatao (EsP)", hours: 1.0
+          }))
         }
       ];
     }
@@ -1000,6 +1166,11 @@
     }
 
     function renderRoster() {
+      const count = state.teachers.length;
+      document.getElementById("rosterHeading").textContent = `Faculty Roster (${count})`;
+      document.getElementById("rosterSubtitle").textContent =
+        `Term 3 (SY 2026–2027) • All Faculty (${count}) • Live Load Cap (30.0 hrs/wk) & Conflict Check`;
+
       const listEl = document.getElementById("teacherList");
       const q = state.searchQuery.trim().toLowerCase();
 
@@ -1061,13 +1232,13 @@
     function renderInspector() {
       const teacher = state.teachers.find((t) => t.id === state.selectedTeacherId) || state.teachers[0];
       if (!teacher) return;
+      state.selectedTeacherId = teacher.id;
 
       const total = getTeacherTotalHours(teacher);
       const remaining = Number((WEEKLY_CAP - total).toFixed(1));
       const conflicts = getEntryConflicts(teacher);
       const isOver = total > WEEKLY_CAP;
 
-      // Summary Banner
       document.getElementById("summaryBanner").innerHTML = `
         <div class="selected-teacher-info">
           <h2>${teacher.name}</h2>
@@ -1089,7 +1260,6 @@
         </div>
       `;
 
-      // Alerts Stack
       const alertsEl = document.getElementById("alertsStack");
       const alerts = [];
       if (conflicts.size > 0) {
@@ -1115,7 +1285,6 @@
       }
       alertsEl.innerHTML = alerts.join("");
 
-      // Timetable Grid
       const gridEl = document.getElementById("scheduleGrid");
       let thead = `<tr><th class="col-time">Time</th>${DAYS.map((d) => `<th>${d}</th>`).join("")}</tr>`;
       let tbody = TIME_SLOTS.map((slot) => {
@@ -1156,7 +1325,6 @@
 
       gridEl.innerHTML = `<thead>${thead}</thead><tbody>${tbody}</tbody>`;
 
-      // Bind cell actions
       gridEl.querySelectorAll("[data-add-day]").forEach((btn) => {
         btn.addEventListener("click", () => {
           openModal({
@@ -1185,7 +1353,6 @@
         });
       });
 
-      // Breakdown Table (grouped by section + subject)
       const grouped = new Map();
       teacher.entries.forEach((e) => {
         const key = `${e.section}|||${e.subject}`;
@@ -1222,7 +1389,6 @@
         </tbody>
       `;
 
-      // 80-Hour Term Estimator
       const activeElectiveHrsWk = teacher.entries.reduce((s, e) => s + Number(e.hours || 0), 0);
       const hrs10Wks = (activeElectiveHrsWk * 10).toFixed(1);
       const hrs12Wks = (activeElectiveHrsWk * 12).toFixed(1);
@@ -1292,6 +1458,120 @@
       renderAll();
     });
 
+    document.getElementById("btnOpenAddTeacher").addEventListener("click", () => {
+      document.getElementById("teacherModal").classList.add("open");
+    });
+    document.getElementById("closeTeacherModalBtn").addEventListener("click", () => {
+      document.getElementById("teacherModal").classList.remove("open");
+    });
+    document.getElementById("cancelTeacherModalBtn").addEventListener("click", () => {
+      document.getElementById("teacherModal").classList.remove("open");
+    });
+
+    document.getElementById("teacherForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("newTeacherName").value.trim();
+      const role = document.getElementById("newTeacherRole").value.trim();
+      const baseHours = parseFloat(document.getElementById("newTeacherBase").value) || 0;
+      if (!name) return;
+      const id = "t-" + Date.now();
+      state.teachers.push({ id, name, role, baseHours, entries: [] });
+      state.selectedTeacherId = id;
+      document.getElementById("teacherModal").classList.remove("open");
+      document.getElementById("teacherForm").reset();
+      renderAll();
+    });
+
+    document.getElementById("btnSyncFirestore").addEventListener("click", async () => {
+      try {
+        const fbMod = await import("./assets/js/firebase-config.js");
+        const fsMod = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+        const db = fbMod.db;
+
+        const byKey = new Map();
+        const registerTeacher = ({ uid = "", name = "", role = "Faculty Member", baseHours = 0 }) => {
+          const cleanName = String(name || "").trim();
+          if (!cleanName) return null;
+          const key = cleanName.toLowerCase();
+          if (!byKey.has(key)) {
+            byKey.set(key, {
+              id: uid || ("t-" + btoa(unescape(encodeURIComponent(key))).replace(/[^a-zA-Z0-9]/g, "").slice(0, 12)),
+              name: cleanName,
+              role,
+              baseHours: Number(baseHours) || 0,
+              entries: []
+            });
+          }
+          return byKey.get(key);
+        };
+
+        state.teachers.forEach((t) => registerTeacher(t));
+
+        const usersSnap = await fsMod.getDocs(fsMod.collection(db, "users"));
+        usersSnap.docs.forEach((d) => {
+          const u = d.data();
+          const r = String(u.primaryRole || u.role || "").toLowerCase();
+          if (r.includes("teacher") || r.includes("admin")) {
+            const fullName = String(u.name || u.displayName || "").trim();
+            const subjList = Array.isArray(u.subjectCodes) && u.subjectCodes.length
+              ? u.subjectCodes.join(", ")
+              : (r.includes("admin") ? "Admin / Faculty" : "Registered Teacher");
+            registerTeacher({
+              uid: d.id,
+              name: fullName,
+              role: subjList,
+              baseHours: Number(u.baseHours || 0)
+            });
+          }
+        });
+
+        const classesSnap = await fsMod.getDocs(fsMod.collection(db, "classes"));
+        const slotIdToPeriod = {
+          slot_1: "P1", slot_2: "P2", slot_3: "P3", slot_4: "P4",
+          slot_5: "P5", slot_6: "P6", slot_7: "P7"
+        };
+
+        for (const clsDoc of classesSnap.docs) {
+          const clsData = clsDoc.data();
+          const secLabel = clsData.classLabel || `${clsData.gradeLevel || ""} ${clsData.section || clsDoc.id}`.trim();
+          const progSnap = await fsMod.getDocs(fsMod.collection(db, "classes", clsDoc.id, "program"));
+
+          progSnap.docs.forEach((pDoc) => {
+            const e = pDoc.data();
+            if (e.term && Number(e.term) !== 3) return;
+            const tName = String(e.teacherName || "").trim();
+            if (!tName) return;
+
+            const teacherObj = registerTeacher({ uid: e.teacherUid || "", name: tName });
+            const mappedTimeId = slotIdToPeriod[e.timeSlotId] || e.timeSlotId || "P6";
+            const hoursVal = Number(e.hours) || (Number(e.minutes) ? Number(e.minutes) / 60 : 1.0);
+
+            if (teacherObj && e.day && DAYS.includes(e.day)) {
+              const exists = teacherObj.entries.some(
+                (x) => x.day === e.day && x.timeId === mappedTimeId && x.section === secLabel && x.subject === (e.subject || e.subjectName || "Assigned Class")
+              );
+              if (!exists) {
+                teacherObj.entries.push({
+                  id: `fs-${clsDoc.id}-${pDoc.id}`,
+                  day: e.day,
+                  timeId: mappedTimeId,
+                  section: secLabel,
+                  subject: e.subject || e.subjectName || "Assigned Class",
+                  hours: hoursVal
+                });
+              }
+            }
+          });
+        }
+
+        state.teachers = Array.from(byKey.values());
+        renderAll();
+        alert(`Synced ${state.teachers.length} registered/scheduled teachers from Firestore.`);
+      } catch (err) {
+        alert("Firestore sync unavailable here (" + (err.message || err) + "). Showing local 17-teacher roster.");
+      }
+    });
+
     document.getElementById("closeModalBtn").addEventListener("click", closeModal);
     document.getElementById("cancelModalBtn").addEventListener("click", closeModal);
     document.getElementById("btnAddCustomSlot").addEventListener("click", () => {
@@ -1314,6 +1594,7 @@
 
     document.getElementById("btnResetDemo").addEventListener("click", () => {
       state.teachers = buildInitialTeachers();
+      state.selectedTeacherId = "ephraim";
       renderAll();
     });
 
