@@ -1483,142 +1483,156 @@
     });
 
     document.getElementById("btnSyncFirestore").addEventListener("click", async () => {
-      try {
-        const fbMod = await import("./assets/js/firebase-config.js");
-        const fsMod = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
-        const db = fbMod.db;
+  try {
+    const fbMod = await import("./assets/js/firebase-config.js");
+    const fsMod = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+    const db = fbMod.db;
 
-        const byKey = new Map();
-        const registerTeacher = ({ uid = "", name = "", role = "Faculty Member", baseHours = 0 }) => {
-          const cleanName = String(name || "").trim();
-          if (!cleanName) return null;
-          const key = cleanName.toLowerCase();
-          if (!byKey.has(key)) {
-            byKey.set(key, {
-              id: uid || ("t-" + btoa(unescape(encodeURIComponent(key))).replace(/[^a-zA-Z0-9]/g, "").slice(0, 12)),
-              name: cleanName,
-              role,
-              baseHours: Number(baseHours) || 0,
-              entries: []
-            });
-          }
-          return byKey.get(key);
-        };
+    const byKey = new Map();
+    const detectedLevels = new Set();
 
-        state.teachers.forEach((t) => registerTeacher(t));
+    const detectLevel = (text = "") => {
+      const s = String(text).toLowerCase();
+      if (/\b(grade\s*1[12]|g1[12]|shs|senior high|humss|techpro|abm|stem|tvl)\b/.test(s)) {
+        return "SHS";
+      }
+      if (/\b(grade\s*([7-9]|10)|g([7-9]|10)|jhs|junior high)\b/.test(s)) {
+        return "JHS";
+      }
+      return "";
+    };
 
-        const usersSnap = await fsMod.getDocs(fsMod.collection(db, "users"));
-        usersSnap.docs.forEach((d) => {
-          const u = d.data();
-          const r = String(u.primaryRole || u.role || "").toLowerCase();
-          if (r.includes("teacher") || r.includes("admin")) {
-            const fullName = String(u.name || u.displayName || "").trim();
-            const subjList = Array.isArray(u.subjectCodes) && u.subjectCodes.length
-              ? u.subjectCodes.join(", ")
-              : (r.includes("admin") ? "Admin / Faculty" : "Registered Teacher");
-            registerTeacher({
-              uid: d.id,
-              name: fullName,
-              role: subjList,
-              baseHours: Number(u.baseHours || 0)
-            });
-          }
+    const normalizePeriod = (rawSlot = "", rawTime = "") => {
+      const s = String(rawSlot || rawTime || "").trim().toLowerCase();
+      const directMap = {
+        slot_1: "P1", p1: "P1", "1": "P1", "7:45 - 8:45": "P1", "07:45 - 08:45": "P1",
+        slot_2: "P2", p2: "P2", "2": "P2", "8:45 - 9:45": "P2", "08:45 - 09:45": "P2",
+        slot_3: "P3", p3: "P3", "3": "P3", "10:00 - 11:00": "P3",
+        slot_4: "P4", p4: "P4", "4": "P4", "11:00 - 12:00": "P4",
+        slot_5: "P5", p5: "P5", "5": "P5", "1:00 - 2:00": "P5", "13:00 - 14:00": "P5",
+        slot_6: "P6", p6: "P6", "6": "P6", "2:00 - 3:00": "P6", "14:00 - 15:00": "P6",
+        slot_7: "P7", p7: "P7", "7": "P7", "3:00 - 4:00": "P7", "15:00 - 16:00": "P7"
+      };
+      if (directMap[s]) return directMap[s];
+      const matchP = s.match(/\bp?([1-7])\b/);
+      return matchP ? `P${matchP[1]}` : "P6";
+    };
+
+    const registerTeacher = ({ uid = "", name = "", role = "", level = "", baseHours = 0 }) => {
+      const cleanName = String(name || "").trim();
+      if (!cleanName) return null;
+      const key = cleanName.toLowerCase();
+      if (!byKey.has(key)) {
+        byKey.set(key, {
+          id: uid || ("t-" + btoa(unescape(encodeURIComponent(key))).replace(/[^a-zA-Z0-9]/g, "").slice(0, 12)),
+          name: cleanName,
+          role: role || (level ? `${level} Faculty` : "JHS / SHS Faculty"),
+          baseHours: Number(baseHours) || 0,
+          levels: new Set(level ? [level] : []),
+          entries: []
         });
+      } else if (level) {
+        byKey.get(key).levels.add(level);
+      }
+      return byKey.get(key);
+    };
 
-        const classesSnap = await fsMod.getDocs(fsMod.collection(db, "classes"));
-        const slotIdToPeriod = {
-          slot_1: "P1", slot_2: "P2", slot_3: "P3", slot_4: "P4",
-          slot_5: "P5", slot_6: "P6", slot_7: "P7"
-        };
+    state.teachers.forEach((t) => registerTeacher(t));
 
-        for (const clsDoc of classesSnap.docs) {
-          const clsData = clsDoc.data();
-          const secLabel = clsData.classLabel || `${clsData.gradeLevel || ""} ${clsData.section || clsDoc.id}`.trim();
-          const progSnap = await fsMod.getDocs(fsMod.collection(db, "classes", clsDoc.id, "program"));
-
-          progSnap.docs.forEach((pDoc) => {
-            const e = pDoc.data();
-            if (e.term && Number(e.term) !== 3) return;
-            const tName = String(e.teacherName || "").trim();
-            if (!tName) return;
-
-            const teacherObj = registerTeacher({ uid: e.teacherUid || "", name: tName });
-            const mappedTimeId = slotIdToPeriod[e.timeSlotId] || e.timeSlotId || "P6";
-            const hoursVal = Number(e.hours) || (Number(e.minutes) ? Number(e.minutes) / 60 : 1.0);
-
-            if (teacherObj && e.day && DAYS.includes(e.day)) {
-              const exists = teacherObj.entries.some(
-                (x) => x.day === e.day && x.timeId === mappedTimeId && x.section === secLabel && x.subject === (e.subject || e.subjectName || "Assigned Class")
-              );
-              if (!exists) {
-                teacherObj.entries.push({
-                  id: `fs-${clsDoc.id}-${pDoc.id}`,
-                  day: e.day,
-                  timeId: mappedTimeId,
-                  section: secLabel,
-                  subject: e.subject || e.subjectName || "Assigned Class",
-                  hours: hoursVal
-                });
-              }
-            }
-          });
-        }
-
-        state.teachers = Array.from(byKey.values());
-        renderAll();
-        alert(`Synced ${state.teachers.length} registered/scheduled teachers from Firestore.`);
-      } catch (err) {
-        alert("Firestore sync unavailable here (" + (err.message || err) + "). Showing local 17-teacher roster.");
+    // 1. Auto-detect registered teachers/admins from `users`
+    const usersSnap = await fsMod.getDocs(fsMod.collection(db, "users"));
+    usersSnap.docs.forEach((d) => {
+      const u = d.data();
+      const r = String(u.primaryRole || u.role || u.userType || "").toLowerCase();
+      const hasTeacherFields = Array.isArray(u.subjectCodes) || Boolean(u.department) || Boolean(u. advisorySection);
+      if (r.includes("teacher") || r.includes("admin") || r.includes("faculty") || hasTeacherFields) {
+        const fullName = String(u.name || u.displayName || u.fullName || "").trim();
+        const lvl = detectLevel(`${u.level || ""} ${u.department || ""} ${u.gradeLevel || ""}`);
+        const subjList = Array.isArray(u.subjectCodes) && u.subjectCodes.length
+          ? u.subjectCodes.join(", ")
+          : (u.department || u.position || (lvl ? `${lvl} Faculty` : "Registered Faculty"));
+        registerTeacher({
+          uid: d.id,
+          name: fullName,
+          role: subjList,
+          level: lvl,
+          baseHours: Number(u.baseHours || 0)
+        });
       }
     });
 
-    document.getElementById("closeModalBtn").addEventListener("click", closeModal);
-    document.getElementById("cancelModalBtn").addEventListener("click", closeModal);
-    document.getElementById("btnAddCustomSlot").addEventListener("click", () => {
-      openModal({ day: "Monday", timeId: "P6", entry: null });
-    });
+    // 2. Auto-detect teachers and schedule slots across JHS & SHS classes
+    const classesSnap = await fsMod.getDocs(fsMod.collection(db, "classes"));
+    for (const clsDoc of classesSnap.docs) {
+      const clsData = clsDoc.data();
+      const secLabel = clsData.classLabel || clsData.sectionName || `${clsData.gradeLevel || ""} ${clsData.section || clsDoc.id}`.trim();
+      const level = detectLevel(`${clsData.level || ""} ${clsData.department || ""} ${clsData.track || ""} ${clsData.gradeLevel || ""} ${secLabel}`);
+      if (level) detectedLevels.add(level);
 
-    document.getElementById("teacherSearch").addEventListener("input", (e) => {
-      state.searchQuery = e.target.value;
-      renderRoster();
-    });
+      const progSnap = await fsMod.getDocs(fsMod.collection(db, "classes", clsDoc.id, "program"));
+      const rawItems = progSnap.docs.map((pDoc) => ({ id: pDoc.id, ...pDoc.data() }));
 
-    document.querySelectorAll(".chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
-        chip.classList.add("active");
-        state.filterMode = chip.getAttribute("data-filter");
-        renderRoster();
+      // Fallback if schedule items are stored directly on the class doc
+      if (Array.isArray(clsData.program)) {
+        clsData.program.forEach((item, idx) => rawItems.push({ id: `arr-${idx}`, ...item }));
+      }
+
+      rawItems.forEach((e) => {
+        if (e.term !== undefined && e.term !== null && String(e.term).trim() !== "" && Number(e.term) !== 3) {
+          return;
+        }
+        const tName = String(e.teacherName || e.facultyName || e.instructorName || e.adviserName || "").trim();
+        if (!tName) return;
+
+        const entryLevel = detectLevel(`${e.level || ""} ${e.gradeLevel || ""} ${e.section || secLabel}`) || level;
+        if (entryLevel) detectedLevels.add(entryLevel);
+
+        const teacherObj = registerTeacher({
+          uid: e.teacherUid || e.facultyId || "",
+          name: tName,
+          level: entryLevel
+        });
+
+        const dayName = String(e.day || e.dayOfWeek || "").trim();
+        const mappedTimeId = normalizePeriod(e.timeSlotId || e.periodId || e.slot, e.timeLabel || e.time);
+        const hoursVal = Number(e.hours) || (Number(e.minutes) ? Number(e.minutes) / 60 : 1.0);
+        const subjName = e.subject || e.subjectName || e.learningArea || e.title || "Assigned Class";
+        const targetSec = e.section || secLabel;
+
+        if (teacherObj && DAYS.includes(dayName)) {
+          const exists = teacherObj.entries.some(
+            (x) => x.day === dayName && x.timeId === mappedTimeId && x.section === targetSec && x.subject === subjName
+          );
+          if (!exists) {
+            teacherObj.entries.push({
+              id: `fs-${clsDoc.id}-${e.id}`,
+              day: dayName,
+              timeId: mappedTimeId,
+              section: targetSec,
+              subject: subjName,
+              hours: hoursVal
+            });
+          }
+        }
       });
-    });
-
-    document.getElementById("btnResetDemo").addEventListener("click", () => {
-      state.teachers = buildInitialTeachers();
-      state.selectedTeacherId = "ephraim";
-      renderAll();
-    });
-
-    document.getElementById("btnPrintView").addEventListener("click", () => {
-      window.print();
-    });
-
-    document.getElementById("btnExportJson").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(state.teachers, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "term3-teacher-schedules-inspector.json";
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    function renderAll() {
-      renderRoster();
-      renderInspector();
     }
 
-    populateModalTimeSelect();
+    state.teachers = Array.from(byKey.values()).map((t) => {
+      const lvls = Array.from(t.levels || []);
+      const badge = lvls.length ? `[${lvls.join("/")}] ` : "";
+      return {
+        ...t,
+        role: t.role.startsWith("[") ? t.role : `${badge}${t.role}`
+      };
+    });
+
     renderAll();
+    const scopeText = detectedLevels.size ? Array.from(detectedLevels).join(" & ") : "JHS & SHS";
+    alert(`Auto-detected ${state.teachers.length} teachers and schedules (${scopeText}).`);
+  } catch (err) {
+    alert("Firestore sync unavailable here (" + (err.message || err) + "). Showing local roster.");
+  }
+});
   </script>
 </body>
 </html>
