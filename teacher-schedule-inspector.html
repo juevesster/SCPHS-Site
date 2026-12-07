@@ -1429,7 +1429,7 @@
               ...DAYS.map((d, i) => ({ id: `gc-a-${i}`, day: d, timeId: "P2", section: "Grade 11-Ametrine", subject: "General Science", hours: 1.0 })),
               ...DAYS.map((d, i) => ({ id: `gc-t-${i}`, day: d, timeId: "P2", section: "Grade 11-Tanzanite", subject: "General Science", hours: 1.0 }))
             ])
-         }
+          }
         },
         {
           id: "merly",
@@ -1621,21 +1621,22 @@
 
         teacherSlotMap.forEach((list, key) => {
           if (list.length > 1) {
-            const isSharedSectionSubject = list.every((x) =>
-              /general science|mabisang komunikasyon/i.test(String(x.entry.subject || ""))
-            );
+            const isSharedSectionSubject = list.every((x) => {
+              const subj = String(x?.entry?.subject ?? x?.subject ?? "");
+              return /general science|mabisang komunikasyon/i.test(subj);
+            });
             if (!isSharedSectionSubject) {
               const [day, timeId] = key.split("__");
+              const sections = list.map((x) => x?.entry?.section ?? x?.section ?? "").filter(Boolean).join(", ");
               issues.push({
                 type: "busy",
                 teacherId: teacher.id,
-                text: `${teacher.name} double-booked on ${day} ${timeId} (${list.map((x) => x.section).join(", ")})`
+                text: `${teacher.name} double-booked on ${day} ${timeId} (${sections})`
               });
             }
-            }
-          });
+          }
         });
-           
+      });
 
       sectionSlotMap.forEach((list, key) => {
         const uniqueTeachers = new Set(list.map((x) => x.teacher.id));
