@@ -1427,7 +1427,7 @@
             2: makeTermData(13.0, DAYS.map((d, i) => ({ id: `t2-gc-${i}`, day: d, timeId: "P2", section: "Grade 11-Tanzanite", subject: "Physical Science", hours: 1.0 }))),
             3: makeTermData(13.0, [
               ...DAYS.map((d, i) => ({ id: `gc-a-${i}`, day: d, timeId: "P2", section: "Grade 11-Ametrine", subject: "General Science", hours: 1.0 })),
-              ...DAYS.map((d, i) => ({ id: `gc-t-${i}`, day: d, timeId: "P2", section: "Grade 11-Tanzanite", subject: "General Science", hours: 1.0 }))
+              ...DAYS.map((d, i) => ({ id: `gc-t-${i}`, day: d, timeId: "P5", section: "Grade 11-Tanzanite", subject: "General Science", hours: 1.0 }))
             ])
           }
         },
@@ -1479,8 +1479,8 @@
             3: makeTermData(18.0, [
               { id: "rf-1", day: "Tuesday", timeId: "P5", section: "Grade 11-Ametrine", subject: "Mabisang Komunikasyon", hours: 1.0 },
               { id: "rf-2", day: "Thursday", timeId: "P5", section: "Grade 11-Ametrine", subject: "Mabisang Komunikasyon", hours: 1.0 },
-              { id: "rf-3", day: "Tuesday", timeId: "P5", section: "Grade 11-Tanzanite", subject: "Mabisang Komunikasyon", hours: 1.0 },
-              { id: "rf-4", day: "Thursday", timeId: "P5", section: "Grade 11-Tanzanite", subject: "Mabisang Komunikasyon", hours: 1.0 }
+              { id: "rf-3", day: "Monday", timeId: "P5", section: "Grade 11-Tanzanite", subject: "Mabisang Komunikasyon", hours: 1.0 },
+              { id: "rf-4", day: "Wednesday", timeId: "P5", section: "Grade 11-Tanzanite", subject: "Mabisang Komunikasyon", hours: 1.0 }
             ])
           }
         },
@@ -1633,7 +1633,10 @@
 
       sectionSlotMap.forEach((list, key) => {
         const uniqueTeachers = new Set(list.map((x) => x.teacher.id));
-        if (uniqueTeachers.size > 1) {
+        const isSplitTrack = list.every((x) =>
+          /techpro|das|oap|citrine/i.test(`${x.entry.section} ${x.entry.subject}`)
+        );
+        if (uniqueTeachers.size > 1 && !isSplitTrack) {
           const [secLower, day, timeId] = key.split("__");
           const names = Array.from(new Set(list.map((x) => x.teacher.name))).join(" vs. ");
           issues.push({
@@ -1921,7 +1924,7 @@
       if (alerts.length === 0) {
         alerts.push(`
           <div class="alert-bar alert-info">
-            <span><strong>Clear for Term ${tNum} Program Creation:</strong> Zero BUSY overlaps and within the 30.0 hrs/wk load limit. Click <strong>+ Slot</strong> on any day/period to add or preview Term ${tNum} classes.</span>
+            <span><strong>Clear for Term ${tNum} Program Creation:</strong> Zero BUSY overlaps and within the 30.0 hrs/wk load limit. Click any subject to open <strong>program.html</strong> or click <strong>+ Slot</strong> to add a class.</span>
           </div>
         `);
       }
@@ -1938,6 +1941,7 @@
           const cardsHtml = dayEntries
             .map((e) => {
               const isClash = conflicts.has(e.id);
+              const programHref = buildProgramUrl(teacher, e, tNum);
               return `
                 <div class="slot-item ${isClash ? "conflict" : ""}">
                   <div class="slot-sec">
@@ -1947,7 +1951,12 @@
                       <button class="mini-btn" title="Delete" data-del-id="${e.id}">✕</button>
                     </span>
                   </div>
-                  <div class="slot-subj">${e.subject} ${isClash ? "<strong>[BUSY]</strong>" : ""}</div>
+                  <div class="slot-subj">
+                    <a href="${programHref}" title="Open in program.html to verify or edit" style="color:inherit;text-decoration:underline;text-underline-offset:2px;">
+                      ${e.subject}
+                    </a>
+                    ${isClash ? "<strong>[BUSY]</strong>" : ""}
+                  </div>
                   <div class="slot-hrs"><span>${Number(e.hours).toFixed(1)} hr/wk</span></div>
                 </div>
               `;
