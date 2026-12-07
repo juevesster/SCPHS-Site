@@ -104,6 +104,85 @@
     .entry .teacher.missing { color: #b45309; font-weight: 600; }
     .entry .teacher.missing::before { content: "⏳ "; }
 
+
+    .entry .teacher.clickable {
+  cursor: pointer;
+  display: inline-block;
+  padding: 2px 5px;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+.entry .teacher.clickable:hover {
+  background: rgba(30, 107, 184, 0.12);
+  color: #1e3c72;
+  text-decoration: underline;
+}
+
+.quick-teacher-popover {
+  position: fixed;
+  z-index: 10001;
+  width: 340px;
+  max-height: 360px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: 12px;
+}
+.quick-teacher-popover .qtp-head {
+  background: #1e3c72;
+  color: #fff;
+  padding: 8px 12px;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.quick-teacher-popover .qtp-search {
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 12px;
+  outline: none;
+}
+.quick-teacher-popover .qtp-list {
+  overflow-y: auto;
+  padding: 6px;
+}
+.quick-teacher-popover .qtp-item {
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.quick-teacher-popover .qtp-item:hover {
+  border-color: #1e6bb8;
+  background: #eff6ff;
+}
+.quick-teacher-popover .qtp-item.busy {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.qtp-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.qtp-badge.free { background: #dcfce7; color: #166534; }
+.qtp-badge.busy { background: #fee2e2; color: #991b1b; }
     .entry .room {
       display: inline-block; background: #d4edda; color: #155724;
       padding: 1px 6px; border-radius: 3px; font-size: 9px; margin-top: 2px;
@@ -1028,35 +1107,55 @@
       });
     }
 
-    function populateUserDropdown(day = "", timeSlotId = "", currentEntryId = "") {
-      const sel = $("f-teacherUid");
-      const prevVal = sel.value;
-      sel.innerHTML = '<option value="">— Assign later —</option>';
+    function getTeacherSlotAvailability(u, day = "", timeSlotId = "", currentEntryId = "") {
+      const load = TEACHER_LOAD_MAP.get(u.uid);
+      const hrs = load ? (load.totalMins / 60).toFixed(1) : "0.0";
+      const roleTag = load?.isAdviser ? "Adviser" : "Non-Adviser";
       const slotKey = day && timeSlotId ? `${day}|${timeSlotId}` : "";
 
-      ALL_USERS
-        .filter(u => {
-          const role = u.primaryRole || u.role || "student";
-          return role === "teacher" || role === "admin";
-        })
-        .forEach(u => {
-          const load = TEACHER_LOAD_MAP.get(u.uid);
-          const hrs = load ? (load.totalMins / 60).toFixed(1) : "0.0";
-          const roleTag = load?.isAdviser ? "Adviser" : "Non-Adviser";
-
-          const busyInOtherClass = slotKey && CROSS_LEVEL_ENTRIES.some(e => {
+      const conflictEntry = slotKey
+        ? CROSS_LEVEL_ENTRIES.find(e => {
             if (e.classId === CLASS_ID && e.id === currentEntryId) return false;
             const matchUid = e.teacherUid && e.teacherUid === u.uid;
             const matchName = !e.teacherUid && e.teacherName && u.name &&
               e.teacherName.trim().toLowerCase() === u.name.trim().toLowerCase();
             return (matchUid || matchName) && `${e.day}|${e.timeSlotId}` === slotKey;
-          });
+          })
+        : null;
 
-          const opt = document.createElement("option");
-          opt.value = u.uid;
-          opt.textContent = `${u.name || u.email} · ${hrs}h (${roleTag})${busyInOtherClass ? " · ⛔ BUSY" : " · ✅ Free"}`;
-          sel.appendChild(opt);
-        });
+      return {
+        uid: u.uid,
+        name: u.name || u.email,
+        hrs,
+        roleTag,
+        isBusy: Boolean(conflictEntry),
+        conflictText: conflictEntry
+          ? `${conflictEntry.classLabel || conflictEntry.classId} · ${conflictEntry.subject}`
+          : "",
+      };
+    }
+
+    function populateUserDropdown(day = "", timeSlotId = "", currentEntryId = "") {
+      const sel = $("f-teacherUid");
+      const prevVal = sel.value;
+      sel.innerHTML = '<option value="">— Assign later —</option>';
+
+      const teachers = ALL_USERS
+        .filter(u => {
+          const role = u.primaryRole || u.role || "student";
+          return role === "teacher" || role === "admin";
+        })
+        .map(u => getTeacherSlotAvailability(u, day, timeSlotId, currentEntryId))
+        .sort((a, b) => Number(a.isBusy) - Number(b.isBusy) || Number(a.hrs) - Number(b.hrs));
+
+      teachers.forEach(t => {
+        const opt = document.createElement("option");
+        opt.value = t.uid;
+        opt.textContent = t.isBusy
+          ? `${t.name} · ${t.hrs}h (${t.roleTag}) · ⛔ BUSY (${t.conflictText})`
+          : `${t.name} · ${t.hrs}h (${t.roleTag}) · ✅ FREE`;
+        sel.appendChild(opt);
+      });
 
       if (prevVal) sel.value = prevVal;
     }
@@ -1305,6 +1404,13 @@
         loadAndRender();
       });
 
+
+      const pickTeacherEl = e.target.closest("[data-pick-teacher]");
+        if (pickTeacherEl) {
+          const entry = PROGRAM.find(p => p.id === pickTeacherEl.dataset.pickTeacher);
+          if (entry) openQuickTeacherPopover(entry, pickTeacherEl);
+          return;
+        }
       $("scheduleBody").addEventListener("click", async (e) => {
         const addBtn = e.target.closest("[data-add-day]");
         if (addBtn) {
