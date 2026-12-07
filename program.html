@@ -783,15 +783,26 @@
       }
 
       if (!CLASS_ID) {
-        const sectionParam = (params.get("section") || "").trim().toLowerCase();
-        if (sectionParam) {
+        const normalizeSec = (val = "") =>
+          String(val)
+            .trim()
+            .toLowerCase()
+            .replace(/^grade\s*/i, "")
+            .replace(/[\s_-]+/g, " ");
+
+        const targetSec = normalizeSec(params.get("section") || "");
+
+        if (targetSec) {
           const matched = ALL_CLASSES.find(c => {
-            const label = `${c.gradeLevel || ""} ${c.section || ""}`.trim().toLowerCase();
-            const fullLabel = String(c.classLabel || c.sectionName || label).trim().toLowerCase();
-            return (
-              fullLabel === sectionParam ||
-              fullLabel.replace(/\s+/g, "-") === sectionParam.replace(/\s+/g, "-")
-            );
+            const candidates = [
+              c.classLabel,
+              c.sectionName,
+              c.name,
+              c.title,
+              c.section,
+              `${c.gradeLevel || ""} ${c.section || ""}`
+            ];
+            return candidates.some(cand => cand && normalizeSec(cand) === targetSec);
           });
           if (matched) CLASS_ID = matched.id;
         }
