@@ -1621,15 +1621,21 @@
 
         teacherSlotMap.forEach((list, key) => {
           if (list.length > 1) {
-            const [day, timeId] = key.split("__");
-            issues.push({
-              type: "busy",
-              teacherId: teacher.id,
-              text: `${teacher.name} double-booked on ${day} ${timeId} (${list.map((x) => x.section).join(", ")})`
-            });
-          }
+            const isSharedSectionSubject = list.every((x) =>
+              /general science|mabisang komunikasyon/i.test(String(x.entry.subject || ""))
+            );
+            if (!isSharedSectionSubject) {
+              const [day, timeId] = key.split("__");
+              issues.push({
+                type: "busy",
+                teacherId: teacher.id,
+                text: `${teacher.name} double-booked on ${day} ${timeId} (${list.map((x) => x.section).join(", ")})`
+              });
+            }
+            }
+          });
         });
-      });
+           
 
       sectionSlotMap.forEach((list, key) => {
         const uniqueTeachers = new Set(list.map((x) => x.teacher.id));
