@@ -747,6 +747,30 @@
       toastTimer = setTimeout(() => t.className = "toast", 3000);
     }
 
+    function findClassBySectionParam(classesList, rawSection) {
+      const normalizeSec = (val = "") =>
+        String(val)
+          .trim()
+          .toLowerCase()
+          .replace(/^grade\s*/i, "")
+          .replace(/[\s_-]+/g, " ");
+
+      const targetSec = normalizeSec(rawSection || "");
+      if (!targetSec) return null;
+
+      return classesList.find(c => {
+        const candidates = [
+          c.classLabel,
+          c.sectionName,
+          c.name,
+          c.title,
+          c.section,
+          `${c.gradeLevel || ""} ${c.section || ""}`
+        ];
+        return candidates.some(cand => cand && normalizeSec(cand) === targetSec);
+      }) || null;
+    }
+
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         location.replace("login.html?next=" + encodeURIComponent(location.pathname + location.search));
@@ -770,11 +794,6 @@
         }
       })();
 
-      if (!CLASS_ID) {
-        $("loading").innerHTML = '<div style="color:#b91c1c;">Missing class ID in URL.</div>';
-        return;
-      }
-
       try {
         ALL_CLASSES = await window.SF1.listClasses();
       } catch (e) {
@@ -782,30 +801,9 @@
         return;
       }
 
-      if (!CLASS_ID) {
-        const normalizeSec = (val = "") =>
-          String(val)
-            .trim()
-            .toLowerCase()
-            .replace(/^grade\s*/i, "")
-            .replace(/[\s_-]+/g, " ");
-
-        const targetSec = normalizeSec(params.get("section") || "");
-
-        if (targetSec) {
-          const matched = ALL_CLASSES.find(c => {
-            const candidates = [
-              c.classLabel,
-              c.sectionName,
-              c.name,
-              c.title,
-              c.section,
-              `${c.gradeLevel || ""} ${c.section || ""}`
-            ];
-            return candidates.some(cand => cand && normalizeSec(cand) === targetSec);
-          });
-          if (matched) CLASS_ID = matched.id;
-        }
+      if (!CLASS_ID || /^<.*>$/.test(CLASS_ID.trim())) {
+        const matchedBySec = findClassBySectionParam(ALL_CLASSES, params.get("section") || "");
+        CLASS_ID = matchedBySec ? matchedBySec.id : "";
       }
 
       if (!CLASS_ID) {
@@ -816,7 +814,19 @@
       try {
         CLASS_INFO = ALL_CLASSES.find(c => c.id === CLASS_ID) || await window.SF1.getClass(CLASS_ID);
       } catch (e) {
-        $("loading").innerHTML = '<div style="color:#b91c1c;">Failed to load class.</div>';
+        CLASS_INFO = null;
+      }
+
+      if (!CLASS_INFO) {
+        const matchedBySec = findClassBySectionParam(ALL_CLASSES, params.get("section") || "");
+        if (matchedBySec) {
+          CLASS_ID = matchedBySec.id;
+          CLASS_INFO = matchedBySec;
+        }
+      }
+
+      if (!CLASS_INFO) {
+        $("loading").innerHTML = '<div style="color:#b91c1c;">Class not found.</div>';
         return;
       }
 
@@ -826,11 +836,6 @@
         document.querySelectorAll(".term-tab").forEach(b => {
           b.classList.toggle("active", parseInt(b.dataset.term, 10) === SELECTED_TERM);
         });
-      }
-
-      if (!CLASS_INFO) {
-        $("loading").innerHTML = '<div style="color:#b91c1c;">Class not found.</div>';
-        return;
       }
 
       const isAdmin = CURRENT_PROFILE?.primaryRole === "admin" || CURRENT_PROFILE?.isSuperAdmin;
