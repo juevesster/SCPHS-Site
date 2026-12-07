@@ -1715,11 +1715,33 @@
       return teacher.terms[term];
     }
 
+    function isDisplayOnlyUnassignedTanzanite(teacherName = "", entry = {}) {
+  const t = String(teacherName || "").toLowerCase();
+  const sec = String(entry.section || "").toLowerCase();
+  const isEphraimOrChester =
+    t.includes("ephraim") ||
+    t.includes("efphraim") ||
+    t.includes("chester");
+
+  // Display entry for staying students during specialization split; not counted in Tanzanite load
+  return isEphraimOrChester && sec.includes("tanzanite");
+}
+
+function getCountedHoursForEntry(teacherName = "", entry = {}) {
+  if (isDisplayOnlyUnassignedTanzanite(teacherName, entry)) {
+    return 0; // Shown for display, but counted under Ametrine (or combined Ametrine+Tanzanite)
+  }
+  return Number(entry.hours || 0);
+}
+
     function getTeacherTotalHours(teacher, term = state.selectedTerm) {
-      const bucket = getTeacherTermBucket(teacher, term);
-      const scheduled = bucket.entries.reduce((sum, e) => sum + Number(e.hours || 0), 0);
-      return Number((Number(bucket.baseHours || 0) + scheduled).toFixed(1));
-    }
+  const bucket = getTeacherTermBucket(teacher, term);
+  const scheduled = bucket.entries.reduce(
+    (sum, e) => sum + getCountedHoursForEntry(teacher.name, e),
+    0
+  );
+  return Number((Number(bucket.baseHours || 0) + scheduled).toFixed(1));
+}
 
     function getEntryConflicts(teacher, term = state.selectedTerm) {
       const bucket = getTeacherTermBucket(teacher, term);
