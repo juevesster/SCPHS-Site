@@ -1105,6 +1105,8 @@
       <div class="summary-banner" id="summaryBanner"></div>
       <div class="alerts-stack" id="alertsStack"></div>
 
+      <div class="subcard" id="auditBar" style="padding:12px 16px;"></div>
+
       <div class="timetable-card">
         <div class="timetable-toolbar">
           <div class="legend">
@@ -1564,6 +1566,135 @@
       }
     };
 
+    function buildProgramUrl(teacher, entry, termNum) {
+      const params = new URLSearchParams({
+        term: String(termNum),
+        section: entry.section || "",
+        teacher: teacher.name || "",
+        day: entry.day || "",
+        period: entry.timeId || "",
+        subject: entry.subject || ""
+      });
+      return `./program.html?${params.toString()}`;
+    }
+
+    function runTermAudit(termNum) {
+      const issues = [];
+      const sectionSlotMap = new Map();
+
+      state.teachers.forEach((teacher) => {
+        const bucket = getTeacherTermBucket(teacher, termNum);
+        const totalHrs = getTeacherTotalHours(teacher, termNum);
+        const teacherSlotMap = new Map();
+
+        if (totalHrs > WEEKLY_CAP) {
+          issues.push({
+            type: "cap",
+            teacherId: teacher.id,
+            text: `${teacher.name}: ${totalHrs.toFixed(1)} hrs/wk exceeds ${WEEKLY_CAP.toFixed(1)}h cap`
+          });
+        }
+
+        bucket.entries.forEach((entry) => {
+          const sec = String(entry.section || "").trim();
+          const subj = String(entry.subject || "").trim();
+          const tName = String(teacher.name || "").trim();
+
+          if (!tName || !sec || !subj) {
+            issues.push({
+              type: "incomplete",
+              teacherId: teacher.id,
+              text: `${tName || "Unassigned"} (${entry.day} ${entry.timeId}): missing teacher, section, or subject`
+            });
+          }
+
+          const tKey = `${entry.day}__${entry.timeId}`;
+          if (!teacherSlotMap.has(tKey)) teacherSlotMap.set(tKey, []);
+          teacherSlotMap.get(tKey).push(entry);
+
+          if (sec) {
+            const sKey = `${sec.toLowerCase()}__${entry.day}__${entry.timeId}`;
+            if (!sectionSlotMap.has(sKey)) sectionSlotMap.set(sKey, []);
+            sectionSlotMap.get(sKey).push({ teacher, entry });
+          }
+        });
+
+        teacherSlotMap.forEach((list, key) => {
+          if (list.length > 1) {
+            const [day, timeId] = key.split("__");
+            issues.push({
+              type: "busy",
+              teacherId: teacher.id,
+              text: `${teacher.name} double-booked on ${day} ${timeId} (${list.map((x) => x.section).join(", ")})`
+            });
+          }
+        });
+      });
+
+      sectionSlotMap.forEach((list, key) => {
+        const uniqueTeachers = new Set(list.map((x) => x.teacher.id));
+        if (uniqueTeachers.size > 1) {
+          const [secLower, day, timeId] = key.split("__");
+          const names = Array.from(new Set(list.map((x) => x.teacher.name))).join(" vs. ");
+          issues.push({
+            type: "section-clash",
+            teacherId: list[0].teacher.id,
+            text: `Section clash on ${list[0].entry.section || secLower} (${day} ${timeId}): ${names}`
+          });
+        }
+      });
+
+      return issues;
+    }
+
+    function renderAuditBar() {
+      const tNum = state.selectedTerm;
+      const issues = runTermAudit(tNum);
+      const auditEl = document.getElementById("auditBar");
+
+      if (issues.length === 0) {
+        auditEl.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div>
+              <strong style="color:var(--ok-text);">Program &amp; Teacher Audit (Term ${tNum}): Passed</strong>
+              <span style="color:var(--text-secondary);font-size:12px;margin-left:8px;">No BUSY overlaps, section clashes, missing assignments, or 30.0h cap violations across ${state.teachers.length} teachers.</span>
+            </div>
+            <span class="hours-pill pill-ok">0 Issues</span>
+          </div>
+        `;
+        return;
+      }
+
+      const topItems = issues.slice(0, 6);
+      auditEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+          <div>
+            <strong style="color:var(--danger-text);">Program &amp; Teacher Audit (Term ${tNum}): ${issues.length} Flag(s) Found</strong>
+            <span style="color:var(--text-muted);font-size:11.5px;margin-left:6px;">Click any flag to inspect that teacher</span>
+          </div>
+          <span class="hours-pill pill-over">${issues.length} Flag${issues.length > 1 ? "s" : ""}</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${topItems
+            .map(
+              (item) => `
+            <button type="button" class="chip" data-audit-tid="${item.teacherId}" style="border-color:var(--danger-border);background:var(--danger-bg);color:var(--danger-text);">
+              ${item.text}
+            </button>
+          `
+            )
+            .join("")}
+        </div>
+      `;
+
+      auditEl.querySelectorAll("[data-audit-tid]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedTeacherId = btn.getAttribute("data-audit-tid");
+          renderAll();
+        });
+      });
+    }
+
     function getTeacherTermBucket(teacher, term = state.selectedTerm) {
       if (!teacher.terms) {
         teacher.terms = { 1: makeTermData(0, []), 2: makeTermData(0, []), 3: makeTermData(0, []) };
@@ -1744,6 +1875,7 @@
       const conflicts = getEntryConflicts(teacher, tNum);
       const isOver = total > WEEKLY_CAP;
 
+      renderAuditBar();
       renderDepEdPrintHeader(teacher);
 
       document.getElementById("summaryBanner").innerHTML = `
