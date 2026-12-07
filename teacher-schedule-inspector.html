@@ -1589,6 +1589,79 @@
       }
     };
 
+
+    const TEACHER_ROLES = new Set([
+      "superadmin",
+      "admin",
+      "head_teacher",
+      "master_teacher",
+      "teacher"
+    ]);
+
+    const EXCLUDED_NAMES = new Set([
+      "visitors",
+      "visitors view",
+      "welcome to scphs"
+    ]);
+
+    function isInspectorTeacher(data = {}) {
+      const role = String(data.primaryRole || data.role || "").trim().toLowerCase();
+      if (!TEACHER_ROLES.has(role)) return false;
+      if (data.active === false || data.disabled === true || data.isPlaceholder === true) return false;
+
+      const displayName = String(
+        data.name || `${data.firstName || ""} ${data.lastName || ""}` || data.email || ""
+      ).trim().toLowerCase();
+
+      if (!displayName || EXCLUDED_NAMES.has(displayName)) return false;
+      if (/^(visitor|visitors|test|demo|guest|welcome)\b/i.test(displayName)) return false;
+
+      return true;
+    }
+
+    async function loadAllTeachersForInspector(firestoreDb) {
+      const { collection, getDocs } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+      const snap = await getDocs(collection(firestoreDb, "users"));
+      const pulled = [];
+
+      snap.forEach((d) => {
+        const data = d.data() || {};
+        if (!isInspectorTeacher(data)) return;
+
+        const fullName =
+          String(data.name || `${data.firstName || ""} ${data.lastName || ""}`).trim() ||
+          data.email ||
+          "Unnamed Teacher";
+
+        const rawLvls = Array.isArray(data.teachingLevels) ? data.teachingLevels : [];
+        const inferred = inferEntryLevel(
+          `${data.level || ""} ${data.department || ""} ${data.gradeLevel || ""} ${rawLvls.join(" ")}`
+        );
+        const levels = Array.from(
+          new Set([
+            ...rawLvls.map((l) => String(l).toUpperCase()).filter((l) => l === "JHS" || l === "SHS"),
+            ...(inferred ? [inferred] : [])
+          ])
+        );
+
+        const roleText =
+          Array.isArray(data.subjectCodes) && data.subjectCodes.length
+            ? data.subjectCodes.join(", ")
+            : data.department || data.position || String(data.primaryRole || data.role || "Teacher").toUpperCase();
+
+        pulled.push({
+          uid: d.id,
+          name: fullName,
+          role: levels.length ? `[${levels.join("/")}] ${roleText}` : roleText,
+          levels,
+          baseHours: Number(data.baseHours || 0)
+        });
+      });
+
+      pulled.sort((a, b) => a.name.localeCompare(b.name));
+      return pulled;
+    }
+
     const SECTION_CLASS_ID_MAP = {
       "grade 11-tanzanite": "eBGm433Z05wasHCp2SsR"
     };
