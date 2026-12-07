@@ -712,7 +712,7 @@
 
     const $ = id => document.getElementById(id);
     const params = new URLSearchParams(location.search);
-    const CLASS_ID = params.get("id");
+    let CLASS_ID = params.get("id");
 
     const ORDINARY_WEEKLY_CAP_MINS = 1800; // 30.00 hrs/week (DO 005, s. 2024)
     const ADVISORY_WEEKLY_CREDIT_MINS = 300; // 5.00 hrs/week equivalent (includes HGP)
@@ -777,10 +777,44 @@
 
       try {
         ALL_CLASSES = await window.SF1.listClasses();
+      } catch (e) {
+        $("loading").innerHTML = '<div style="color:#b91c1c;">Failed to load classes.</div>';
+        return;
+      }
+
+      if (!CLASS_ID) {
+        const sectionParam = (params.get("section") || "").trim().toLowerCase();
+        if (sectionParam) {
+          const matched = ALL_CLASSES.find(c => {
+            const label = `${c.gradeLevel || ""} ${c.section || ""}`.trim().toLowerCase();
+            const fullLabel = String(c.classLabel || c.sectionName || label).trim().toLowerCase();
+            return (
+              fullLabel === sectionParam ||
+              fullLabel.replace(/\s+/g, "-") === sectionParam.replace(/\s+/g, "-")
+            );
+          });
+          if (matched) CLASS_ID = matched.id;
+        }
+      }
+
+      if (!CLASS_ID) {
+        $("loading").innerHTML = '<div style="color:#b91c1c;">Missing class ID in URL.</div>';
+        return;
+      }
+
+      try {
         CLASS_INFO = ALL_CLASSES.find(c => c.id === CLASS_ID) || await window.SF1.getClass(CLASS_ID);
       } catch (e) {
         $("loading").innerHTML = '<div style="color:#b91c1c;">Failed to load class.</div>';
         return;
+      }
+
+      const termParam = parseInt(params.get("term"), 10);
+      if ([1, 2, 3].includes(termParam)) {
+        SELECTED_TERM = termParam;
+        document.querySelectorAll(".term-tab").forEach(b => {
+          b.classList.toggle("active", parseInt(b.dataset.term, 10) === SELECTED_TERM);
+        });
       }
 
       if (!CLASS_INFO) {

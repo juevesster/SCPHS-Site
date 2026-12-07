@@ -1566,15 +1566,26 @@
       }
     };
 
+    const SECTION_CLASS_ID_MAP = {
+      "grade 11-tanzanite": "eBGm433Z05wasHCp2SsR"
+      // Add your Firestore doc IDs for Grade 11-Ametrine, Grade 11-Citrine, Grade 9-Aquamarine, etc.
+    };
+
     function buildProgramUrl(teacher, entry, termNum) {
-      const params = new URLSearchParams({
-        term: String(termNum),
-        section: entry.section || "",
-        teacher: teacher.name || "",
-        day: entry.day || "",
-        period: entry.timeId || "",
-        subject: entry.subject || ""
-      });
+      const secKey = String(entry.section || "").trim().toLowerCase();
+      const resolvedClassId = entry.classId || SECTION_CLASS_ID_MAP[secKey] || "";
+      const params = new URLSearchParams();
+
+      if (resolvedClassId) {
+        params.set("id", resolvedClassId);
+      }
+      params.set("term", String(termNum));
+      params.set("section", entry.section || "");
+      params.set("teacher", teacher.name || "");
+      params.set("day", entry.day || "");
+      params.set("period", entry.timeId || "");
+      params.set("subject", entry.subject || "");
+
       return `./program.html?${params.toString()}`;
     }
 
@@ -2341,12 +2352,13 @@ function getCountedHoursForEntry(teacherName = "", entry = {}) {
               );
               if (!exists) {
                 targetBucket.entries.push({
-                  id: `fs-t${parsedTerm}-${clsDoc.id}-${e.id}`,
-                  day: dayName,
-                  timeId: mappedTimeId,
-                  section: targetSec,
-                  subject: subjName,
-                  hours: hoursVal
+                id: `fs-t${parsedTerm}-${clsDoc.id}-${e.id}`,
+                classId: clsDoc.id,
+                day: dayName,
+                timeId: mappedTimeId,
+                section: targetSec,
+                subject: subjName,
+                hours: hoursVal
                 });
               }
             }
