@@ -104,85 +104,85 @@
     .entry .teacher.missing { color: #b45309; font-weight: 600; }
     .entry .teacher.missing::before { content: "⏳ "; }
 
-
     .entry .teacher.clickable {
-  cursor: pointer;
-  display: inline-block;
-  padding: 2px 5px;
-  border-radius: 4px;
-  transition: background 0.15s;
-}
-.entry .teacher.clickable:hover {
-  background: rgba(30, 107, 184, 0.12);
-  color: #1e3c72;
-  text-decoration: underline;
-}
+      cursor: pointer;
+      display: inline-block;
+      padding: 2px 5px;
+      border-radius: 4px;
+      transition: background 0.15s;
+    }
+    .entry .teacher.clickable:hover {
+      background: rgba(30, 107, 184, 0.12);
+      color: #1e3c72;
+      text-decoration: underline;
+    }
 
-.quick-teacher-popover {
-  position: fixed;
-  z-index: 10001;
-  width: 340px;
-  max-height: 360px;
-  background: #fff;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  font-size: 12px;
-}
-.quick-teacher-popover .qtp-head {
-  background: #1e3c72;
-  color: #fff;
-  padding: 8px 12px;
-  font-weight: 700;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.quick-teacher-popover .qtp-search {
-  padding: 6px 10px;
-  border: none;
-  border-bottom: 1px solid #e5e7eb;
-  font-size: 12px;
-  outline: none;
-}
-.quick-teacher-popover .qtp-list {
-  overflow-y: auto;
-  padding: 6px;
-}
-.quick-teacher-popover .qtp-item {
-  width: 100%;
-  text-align: left;
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  padding: 6px 8px;
-  margin-bottom: 4px;
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-.quick-teacher-popover .qtp-item:hover {
-  border-color: #1e6bb8;
-  background: #eff6ff;
-}
-.quick-teacher-popover .qtp-item.busy {
-  background: #fef2f2;
-  border-color: #fecaca;
-}
-.qtp-badge {
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.qtp-badge.free { background: #dcfce7; color: #166534; }
-.qtp-badge.busy { background: #fee2e2; color: #991b1b; }
+    .quick-teacher-popover {
+      position: fixed;
+      z-index: 10001;
+      width: 340px;
+      max-height: 360px;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-size: 12px;
+    }
+    .quick-teacher-popover .qtp-head {
+      background: #1e3c72;
+      color: #fff;
+      padding: 8px 12px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .quick-teacher-popover .qtp-search {
+      padding: 6px 10px;
+      border: none;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 12px;
+      outline: none;
+    }
+    .quick-teacher-popover .qtp-list {
+      overflow-y: auto;
+      padding: 6px;
+    }
+    .quick-teacher-popover .qtp-item {
+      width: 100%;
+      text-align: left;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 6px 8px;
+      margin-bottom: 4px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .quick-teacher-popover .qtp-item:hover {
+      border-color: #1e6bb8;
+      background: #eff6ff;
+    }
+    .quick-teacher-popover .qtp-item.busy {
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+    .qtp-badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .qtp-badge.free { background: #dcfce7; color: #166534; }
+    .qtp-badge.busy { background: #fee2e2; color: #991b1b; }
+
     .entry .room {
       display: inline-block; background: #d4edda; color: #155724;
       padding: 1px 6px; border-radius: 3px; font-size: 9px; margin-top: 2px;
@@ -272,7 +272,7 @@
       }
       body { background: #fff; margin: 0; }
       .pg-header, .term-tabs, .toolbar, .load-banner, .modal, .toast,
-      .add-btn, .entry .actions, #loading, #toast { display: none !important; }
+      .add-btn, .entry .actions, #loading, #toast, .quick-teacher-popover { display: none !important; }
       #content { display: none !important; }
       #printRoot {
         display: block !important;
@@ -1265,6 +1265,7 @@
     }
 
     async function loadAndRender() {
+      closeQuickTeacherPopover();
       try {
         PROGRAM = await window.ProgramStore.listProgram(CLASS_ID, SELECTED_TERM);
       } catch (e) {
@@ -1364,9 +1365,15 @@
         ? `<span class="spec-badge" style="background:${getSpecializationColor(entry.specialization).border};">${esc(entry.specialization)}</span>`
         : "";
       const roomBadge = entry.room ? `<span class="room">🏠 ${esc(entry.room)}</span>` : "";
+
+      const clickAttr = CAN_EDIT
+        ? `data-pick-teacher="${esc(entry.id)}" title="Click to check FREE/BUSY teachers & reassign"`
+        : "";
+      const clickCls = CAN_EDIT ? " clickable" : "";
+
       const teacherLine = entry.teacherName
-        ? `<div class="teacher">${esc(entry.teacherName)}</div>`
-        : `<div class="teacher missing">Unassigned</div>`;
+        ? `<div class="teacher${clickCls}" ${clickAttr}>${esc(entry.teacherName)}</div>`
+        : `<div class="teacher missing${clickCls}" ${clickAttr}>Unassigned (click to assign)</div>`;
 
       const colors = entry.specialization
         ? getSpecializationColor(entry.specialization)
@@ -1394,6 +1401,84 @@
       `;
     }
 
+    function closeQuickTeacherPopover() {
+      const old = document.getElementById("quickTeacherPopover");
+      if (old) old.remove();
+    }
+
+    function openQuickTeacherPopover(entry, anchorEl) {
+      closeQuickTeacherPopover();
+      const rect = anchorEl.getBoundingClientRect();
+
+      const pop = document.createElement("div");
+      pop.id = "quickTeacherPopover";
+      pop.className = "quick-teacher-popover";
+      pop.style.top = `${Math.min(window.innerHeight - 380, Math.max(12, rect.bottom + 6))}px`;
+      pop.style.left = `${Math.min(window.innerWidth - 355, Math.max(12, rect.left))}px`;
+
+      const teachers = ALL_USERS
+        .filter(u => ["teacher", "admin"].includes(u.primaryRole || u.role || "student"))
+        .map(u => getTeacherSlotAvailability(u, entry.day, entry.timeSlotId, entry.id))
+        .sort((a, b) => Number(a.isBusy) - Number(b.isBusy) || Number(a.hrs) - Number(b.hrs));
+
+      pop.innerHTML = `
+        <div class="qtp-head">
+          <span>${esc(entry.subject)} · ${esc(entry.day)}</span>
+          <button type="button" id="qtpCloseBtn" style="background:none;border:none;color:#fff;cursor:pointer;font-size:15px;">✕</button>
+        </div>
+        <input type="text" class="qtp-search" id="qtpSearch" placeholder="Filter teacher name..." />
+        <div class="qtp-list" id="qtpList"></div>
+      `;
+
+      document.body.appendChild(pop);
+
+      const renderItems = (query = "") => {
+        const q = query.trim().toLowerCase();
+        const filtered = teachers.filter(t => !q || t.name.toLowerCase().includes(q));
+        const listEl = $("qtpList");
+
+        listEl.innerHTML =
+          `<button type="button" class="qtp-item" data-uid="">
+            <div><strong>— Unassigned —</strong><div style="font-size:10.5px;color:#6b7280;">Clear teacher from slot</div></div>
+            <span class="qtp-badge" style="background:#f3f4f6;color:#374151;">CLEAR</span>
+          </button>` +
+          filtered.map(t => `
+            <button type="button" class="qtp-item ${t.isBusy ? "busy" : ""}" data-uid="${esc(t.uid)}">
+              <div>
+                <strong>${esc(t.name)}</strong>
+                <div style="font-size:10.5px;color:#4b5563;">
+                  ${t.hrs}h / 30.0h (${t.roleTag})${t.isBusy ? ` · ${esc(t.conflictText)}` : ""}
+                </div>
+              </div>
+              <span class="qtp-badge ${t.isBusy ? "busy" : "free"}">${t.isBusy ? "BUSY" : "FREE"}</span>
+            </button>
+          `).join("");
+
+        listEl.querySelectorAll(".qtp-item").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const chosenUid = btn.dataset.uid;
+            const chosen = teachers.find(x => x.uid === chosenUid);
+            if (chosen?.isBusy) {
+              const ok = confirm(`⚠️ ${chosen.name} is BUSY in ${chosen.conflictText} at this exact time. Assign anyway?`);
+              if (!ok) return;
+            }
+            closeQuickTeacherPopover();
+            await window.ProgramStore.updateEntry(CLASS_ID, entry.id, {
+              teacherUid: chosen ? chosen.uid : "",
+              teacherName: chosen ? chosen.name : "",
+            });
+            toast(chosen ? `✓ Assigned ${chosen.name}` : "✓ Cleared teacher", "success");
+            await loadAndRender();
+          });
+        });
+      };
+
+      renderItems();
+      $("qtpSearch").focus();
+      $("qtpSearch").addEventListener("input", e => renderItems(e.target.value));
+      $("qtpCloseBtn").addEventListener("click", closeQuickTeacherPopover);
+    }
+
     function attachHandlers() {
       $("termTabs").addEventListener("click", e => {
         const btn = e.target.closest(".term-tab");
@@ -1404,14 +1489,14 @@
         loadAndRender();
       });
 
-
-      const pickTeacherEl = e.target.closest("[data-pick-teacher]");
+      $("scheduleBody").addEventListener("click", async (e) => {
+        const pickTeacherEl = e.target.closest("[data-pick-teacher]");
         if (pickTeacherEl) {
           const entry = PROGRAM.find(p => p.id === pickTeacherEl.dataset.pickTeacher);
           if (entry) openQuickTeacherPopover(entry, pickTeacherEl);
           return;
         }
-      $("scheduleBody").addEventListener("click", async (e) => {
+
         const addBtn = e.target.closest("[data-add-day]");
         if (addBtn) {
           openEntryModal({
@@ -1553,6 +1638,7 @@
     }
 
     function openEntryModal(entry) {
+      closeQuickTeacherPopover();
       $("entryModal").classList.add("show");
       $("modalTitle").textContent = entry.id ? "Edit Schedule Entry" : "Add Schedule Entry";
 
