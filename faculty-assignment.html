@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Faculty Assignment, Load Balancer & Approval Center</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #182230;
+      --muted: #5b687a;
+      --border: #dde3ec;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fef9c3;
+      --warn-text: #854d0e;
+      --bad-bg: #fee2e2;
+      --bad-text: #991b1b;
+      --pill-bg: #eef2ff;
+      --pill-text: #3730a3;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    select, input, button {
+      font: inherit;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    button {
+      cursor: pointer;
+      background: #fff;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    button.primary:hover { background: var(--primary-hover); }
+    button.success {
+      background: #15803d;
+      color: #fff;
+      border-color: #15803d;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .kpi .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.5rem; font-weight: 800; margin-top: 4px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 1050px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .card-header h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      background: #f8fafc;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .b-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .b-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .b-bad { background: var(--bad-bg); color: var(--bad-text); }
+    .b-spec { background: var(--pill-bg); color: var(--pill-text); margin: 1px 2px 1px 0; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .status-bar {
+      font-size: 0.86rem;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #eff6ff;
+      color: #1e3a8a;
+      border: 1px solid #bfdbfe;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Faculty Directory, Balanced Load Distributor & Approval Center</h1>
+      <div style="font-size: 0.8rem; opacity: 0.8;">30.00h/wk Cap · 5.00h Adviser Credit · ≥ 1 Subject Floor for Head Teachers & Staff</div>
+    </div>
+    <div class="toolbar">
+      <select id="termSelect">
+        <option value="Term 1">Term 1</option>
+        <option value="Term 2">Term 2</option>
+        <option value="Term 3" selected>Term 3</option>
+      </select>
+      <button id="refreshBtn">Refresh Load</button>
+      <button id="syncSeedBtn" class="primary">Sync Master Faculty to Firestore</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="statusMsg" class="status-bar">Ready. Connect your Firebase config below to load live Firestore teachers, classes, and proposals.</div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="label">Total Faculty</div><div id="kpiFaculty" class="val">0</div></div>
+      <div class="kpi"><div class="label">Head Teachers < 1 Subject (4h)</div><div id="kpiMinFloor" class="val">0</div></div>
+      <div class="kpi"><div class="label">Near 30.0h (≥ 27.0h)</div><div id="kpiNearCap" class="val">0</div></div>
+      <div class="kpi"><div class="label">Over 30.0h Cap</div><div id="kpiOverCap" class="val">0</div></div>
+      <div class="kpi"><div class="label">Pending Proposals</div><div id="kpiProposals" class="val">0</div></div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Left: Faculty Directory with Specializations & Load -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Faculty Directory & Load Audit</h2>
+          <span style="font-size: 0.8rem; color: var(--muted);">Non-Advisers → Advisers → Head Teachers</span>
+        </div>
+        <div class="filters">
+          <input id="searchInput" type="text" placeholder="Search teacher or subject..." />
+          <select id="roleFilter">
+            <option value="ALL">All Roles</option>
+            <option value="NON_ADVISER">Non-Adviser</option>
+            <option value="ADVISER">Adviser (+5.0h)</option>
+            <option value="HEAD_TEACHER">Head Teacher / Ancillary</option>
+          </select>
+          <select id="specFilter">
+            <option value="ALL">All Specializations</option>
+            <option value="Science">Science / Physical Science</option>
+            <option value="Mathematics">Mathematics</option>
+            <option value="English">English / Communication</option>
+            <option value="Filipino">Filipino / Piling Larang</option>
+            <option value="MAPEH">MAPEH / CPAR / HOPE</option>
+            <option value="TLE">TLE / Agri-OAP / Automotive</option>
+            <option value="EsP">EsP / Values</option>
+            <option value="Social Studies">Social Studies / Kasaysayan / Politics</option>
+          </select>
+        </div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Teacher</th>
+                <th>Role & Advisory</th>
+                <th>Specializations</th>
+                <th>Load / Cap</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="facultyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Right: Manual Reassign + Balanced Auto-Assign & Approval -->
+      <div style="display: grid; gap: 18px;">
+        <div class="card">
+          <div class="card-header">
+            <h2>Manual Subject Reassignment</h2>
+          </div>
+          <div class="form-row">
+            <div>
+              <label style="font-size: 0.78rem; color: var(--muted);">Section</label>
+              <select id="reassignClassSelect" style="width: 100%;"></select>
+            </div>
+            <div>
+              <label style="font-size: 0.78rem; color: var(--muted);">Subject Keyword</label>
+              <input id="reassignSubjectInput" type="text" placeholder="e.g., CPAR, Physical Science, EsP" style="width: 100%;" />
+            </div>
+            <div>
+              <label style="font-size: 0.78rem; color: var(--muted);">Assign To Teacher</label>
+              <select id="reassignTeacherSelect" style="width: 100%;"></select>
+            </div>
+          </div>
+          <button id="manualReassignBtn" class="primary">Apply Manual Reassignment</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Balanced Auto-Assignment & Approval</h2>
+            <button id="generateDraftBtn" class="primary">Generate Balanced Draft</button>
+          </div>
+          <p style="margin: 0 0 12px; font-size: 0.85rem; color: var(--muted);">
+            Fills unassigned slots by specialization while prioritizing <strong>≥ 1 subject (4.0h)</strong> for Head Teachers/Ancillary staff, balancing Non-Advisers and Advisers under <strong>30.00h/wk</strong>, and holding changes for approval before updating live classes.
+          </p>
+          <div id="draftPreviewBox" style="max-height: 240px; overflow-y: auto; margin-bottom: 12px; font-size: 0.84rem;"></div>
+          <button id="submitProposalBtn" class="success" disabled>Submit Draft for Approval</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Pending Approval Queue</h2>
+          </div>
+          <div id="proposalsList" style="font-size: 0.85rem;">No pending proposals loaded.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {
+      getFirestore, collection, getDocs, doc, setDoc, writeBatch
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import {
+      syncMasterFacultyToFirestore,
+      getDirectoryWithLoad,
+      buildBalancedAssignmentDraft,
+      submitProposalForApproval,
+      approveAndCommitProposal
+    } from "./faculty-distributor.js";
+
+    // TODO: Replace with your project's Firebase config object
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let state = {
+      term: "Term 3",
+      directory: [],
+      classes: [],
+      proposals: [],
+      latestDraft: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const setStatus = (msg) => { $("statusMsg").textContent = msg; };
+
+    async function loadAll() {
+      state.term = $("termSelect").value;
+      setStatus(`Loading ${state.term} faculty load, classes, and approval queue...`);
+
+      const [dir, cSnap, pSnap] = await Promise.all([
+        getDirectoryWithLoad(db, state.term),
+        getDocs(collection(db, "classes")),
+        getDocs(collection(db, "scheduleProposals")),
+      ]);
+
+      state.directory = dir;
+      state.classes = cSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((c) => String(c.term || "Term 3") === state.term);
+
+      state.proposals = pSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((p) => String(p.term || "Term 3") === state.term);
+
+      renderKPIs();
+      renderDirectory();
+      renderReassignControls();
+      renderProposals();
+      setStatus(`Loaded ${state.directory.length} faculty records and ${state.classes.length} classes for ${state.term}.`);
+    }
+
+    function renderKPIs() {
+      const htFloorCount = state.directory.filter(
+        (t) => t.roleTier === "HEAD_TEACHER" && t.teachingHours < 4.0
+      ).length;
+      const nearCap = state.directory.filter(
+        (t) => t.totalHours >= 27.0 && t.totalHours <= 30.0
+      ).length;
+      const overCap = state.directory.filter((t) => t.totalHours > 30.0).length;
+      const pending = state.proposals.filter((p) => p.status === "PENDING_APPROVAL").length;
+
+      $("kpiFaculty").textContent = state.directory.length;
+      $("kpiMinFloor").textContent = htFloorCount;
+      $("kpiNearCap").textContent = nearCap;
+      $("kpiOverCap").textContent = overCap;
+      $("kpiProposals").textContent = pending;
+    }
+
+    function renderDirectory() {
+      const q = $("searchInput").value.trim().toLowerCase();
+      const role = $("roleFilter").value;
+      const spec = $("specFilter").value.toLowerCase();
+
+      const filtered = state.directory.filter((t) => {
+        if (role !== "ALL" && t.roleTier !== role) return false;
+        if (spec !== "ALL") {
+          const hasSpec = (t.specializations || []).some((s) => s.toLowerCase().includes(spec));
+          if (!hasSpec) return false;
+        }
+        if (q) {
+          const hay = `${t.fullName} ${(t.specializations || []).join(" ")} ${(t.subjectsTaught || []).join(" ")} ${t.advisedSection || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      $("facultyTableBody").innerHTML = filtered.map((t) => {
+        let badgeClass = "b-ok";
+        let badgeText = "Balanced";
+        if (t.totalHours > 30.0) {
+          badgeClass = "b-bad";
+          badgeText = `Over ${t.totalHours}h`;
+        } else if (t.totalHours >= 27.0) {
+          badgeClass = "b-warn";
+          badgeText = `Near ${t.totalHours}h`;
+        } else if (t.roleTier === "HEAD_TEACHER" && t.teachingHours < 4.0) {
+          badgeClass = "b-warn";
+          badgeText = "Needs ≥ 1 Subj";
+        }
+
+        const specsHtml = (t.specializations || [])
+          .map((s) => `<span class="badge b-spec">${s}</span>`)
+          .join("");
+
+        return `
+          <tr>
+            <td><strong>${t.fullName}</strong><br><span style="font-size:0.78rem;color:var(--muted);">${t.position || ""}</span></td>
+            <td>${t.roleTier}${t.advisedSection ? `<br><span style="font-size:0.78rem;color:var(--muted);">Adv: ${t.advisedSection} (+5h)</span>` : ""}</td>
+            <td>${specsHtml || "<span style='color:var(--muted)'>—</span>"}</td>
+            <td><strong>${t.totalHours.toFixed(1)}h</strong> / 30.0h<br><span style="font-size:0.76rem;color:var(--muted);">Teach: ${t.teachingHours.toFixed(1)}h · Adv: ${t.adviserCredit.toFixed(1)}h</span></td>
+            <td><span class="badge ${badgeClass}">${badgeText}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderReassignControls() {
+      $("reassignClassSelect").innerHTML = state.classes
+        .map((c) => `<option value="${c.id}">${c.sectionName || c.id}</option>`)
+        .join("");
+
+      $("reassignTeacherSelect").innerHTML = state.directory
+        .map((t) => `<option value="${t.fullName}">${t.fullName} (${t.totalHours.toFixed(1)}h / 30.0h)</option>`)
+        .join("");
+    }
+
+    function renderProposals() {
+      if (!state.proposals.length) {
+        $("proposalsList").innerHTML = `<span style="color:var(--muted);">No proposals for ${state.term} yet.</span>`;
+        return;
+      }
+
+      $("proposalsList").innerHTML = state.proposals.map((p) => {
+        const isPending = p.status === "PENDING_APPROVAL";
+        const badge = isPending
+          ? `<span class="badge b-warn">PENDING APPROVAL</span>`
+          : `<span class="badge b-ok">${p.status}</span>`;
+
+        return `
+          <div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div><strong>${p.term}</strong> · ${(p.proposedChanges || []).length} slot change(s) ${badge}</div>
+              ${isPending ? `<button class="success approve-btn" data-id="${p.id}">Approve & Commit</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      document.querySelectorAll(".approve-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const pid = btn.getAttribute("data-id");
+          setStatus(`Approving and committing proposal ${pid}...`);
+          await approveAndCommitProposal(db, pid, "Program Coordinator / Principal");
+          await loadAll();
+          setStatus(`Proposal ${pid} approved and applied to live ${state.term} schedules.`);
+        });
+      });
+    }
+
+    $("syncSeedBtn").addEventListener("click", async () => {
+      const count = await syncMasterFacultyToFirestore(db);
+      setStatus(`Synced ${count} faculty records (with specializations & roles) to Firestore.`);
+      await loadAll();
+    });
+
+    $("refreshBtn").addEventListener("click", loadAll);
+    $("searchInput").addEventListener("input", renderDirectory);
+    $("roleFilter").addEventListener("change", renderDirectory);
+    $("specFilter").addEventListener("change", renderDirectory);
+
+    $("manualReassignBtn").addEventListener("click", async () => {
+      const classId = $("reassignClassSelect").value;
+      const subjQuery = $("reassignSubjectInput").value.trim().toLowerCase();
+      const newTeacher = $("reassignTeacherSelect").value;
+      if (!classId || !subjQuery || !newTeacher) return;
+
+      const cls = state.classes.find((c) => c.id === classId);
+      if (!cls || !cls.schedule) return;
+
+      let updatedSlots = 0;
+      for (const periods of Object.values(cls.schedule)) {
+        for (const cell of Object.values(periods || {})) {
+          const items = Array.isArray(cell) ? cell : cell ? [cell] : [];
+          for (const item of items) {
+            if (String(item.subject || "").toLowerCase().includes(subjQuery)) {
+              item.teacherName = newTeacher;
+              item.teacher = newTeacher;
+              updatedSlots += 1;
+            }
+          }
+        }
+      }
+
+      const batch = writeBatch(db);
+      batch.set(doc(db, "classes", classId), cls, { merge: true });
+      await batch.commit();
+
+      setStatus(`Updated ${updatedSlots} slot(s) matching "${subjQuery}" in ${cls.sectionName || classId} to ${newTeacher}.`);
+      await loadAll();
+    });
+
+    $("generateDraftBtn").addEventListener("click", () => {
+      const draft = buildBalancedAssignmentDraft({
+        directory: state.directory,
+        classes: state.classes,
+        term: state.term
+      });
+      state.latestDraft = draft;
+      $("submitProposalBtn").disabled = draft.proposedChanges.length === 0;
+
+      if (!draft.proposedChanges.length) {
+        $("draftPreviewBox").innerHTML = `<span style="color:var(--muted);">No unassigned slots found in ${state.term}.</span>`;
+        return;
+      }
+
+      $("draftPreviewBox").innerHTML = draft.proposedChanges.map((ch) => `
+        <div style="padding:5px 0;border-bottom:1px solid #f1f5f9;">
+          <strong>${ch.sectionName}</strong> · ${ch.day} ${ch.period} · <em>${ch.subject}</em> →
+          ${ch.proposedTeacher
+            ? `<strong style="color:#166534;">${ch.proposedTeacher}</strong> (${ch.roleTier}, ${ch.projectedTotalHours}h)`
+            : `<span style="color:#991b1b;">Unmatched (needs manual pick)</span>`}
+        </div>
+      `).join("");
+
+      setStatus(`Generated balanced draft with ${draft.proposedChanges.length} slot proposal(s). Review and click "Submit Draft for Approval".`);
+    });
+
+    $("submitProposalBtn").addEventListener("click", async () => {
+      if (!state.latestDraft) return;
+      const id = await submitProposalForApproval(db, {
+        term: state.term,
+        createdBy: "Program Coordinator",
+        proposedChanges: state.latestDraft.proposedChanges
+      });
+      $("submitProposalBtn").disabled = true;
+      setStatus(`Submitted proposal ${id} to Pending Approval Queue.`);
+      await loadAll();
+    });
+
+    // Initial render of directory from seed even before Firebase config is filled
+    loadAll().catch(() => {
+      setStatus("Update firebaseConfig in faculty-assignment.html to connect to Firestore.");
+    });
+  </script>
+</body>
+</html>
