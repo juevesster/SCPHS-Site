@@ -11,7 +11,7 @@
 
     .pg-header { background: linear-gradient(135deg, #1e3c72, #2a5298); color: #fff; padding: 22px 0; }
     .pg-header-inner { max-width: 1600px; margin: 0 auto; padding: 0 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
-    .pg-header h1 { margin: 0 0 4px; font-size: 1.45rem; }
+    .pg-header h1 { margin: 0 0 4px; font-size: 1.45rem; color: #fff !important; }
     .pg-header .meta { margin: 0; opacity: 0.92; font-size: 0.88rem; display: flex; gap: 12px; flex-wrap: wrap; }
     .pg-header a { color: #fff; text-decoration: none; padding: 8px 16px; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; font-size: 13px; font-weight: 600; }
     .pg-header a:hover { background: rgba(255,255,255,0.12); }
@@ -227,6 +227,7 @@
   <script src="assets/js/scphs_firestore_scheduler.js"></script>
   <script type="module">
     import { auth, db } from "./assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { doc, getDoc, setDoc, collection, getDocs, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
     window.SCPHS_FIREBASE = {
@@ -490,7 +491,12 @@
       }
     });
 
-    await window.SCPHS_SCHEDULER.initSchedulerEngine(renderAll);
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        toast("⚠️ Not signed in — running in local mode (sign in via portal to sync Firestore)", "error");
+      }
+      await window.SCPHS_SCHEDULER.initSchedulerEngine(renderAll);
+    });
   </script>
 </body>
 </html>

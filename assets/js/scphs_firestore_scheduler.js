@@ -82,10 +82,13 @@ const DEFAULT_DATA = {
   logs: []
 };
 
-let state = JSON.parse(localStorage.getItem("scphs_auto_scheduler_v1")) || null;
+let state = null;
+try {
+  state = JSON.parse(localStorage.getItem("scphs_auto_scheduler_v1"));
+} catch (e) {
+  state = null;
+}
 
-// Optional Firestore bridge: set window.SCPHS_FIREBASE = { db, auth, fs }
-// where fs = { doc, getDoc, setDoc, collection, getDocs, writeBatch, serverTimestamp }
 function getFb() {
   const fb = window.SCPHS_FIREBASE;
   if (!fb || !fb.db || !fb.fs) return null;
@@ -93,20 +96,22 @@ function getFb() {
 }
 
 function saveLocalState() {
-  localStorage.setItem("scphs_auto_scheduler_v1", JSON.stringify(state));
+  try {
+    localStorage.setItem("scphs_auto_scheduler_v1", JSON.stringify(state));
+  } catch (e) {
+    console.warn("localStorage save skipped:", e);
+  }
 }
 
 function addLog(actor, message) {
+  if (!state) return;
+  if (!Array.isArray(state.logs)) state.logs = [];
   const ts = new Date().toLocaleTimeString();
   state.logs.unshift(`[${ts}] [${actor}] ${message}`);
   if (state.logs.length > 200) state.logs.pop();
   saveLocalState();
 }
 
-// Sync automation config & section programs to Firestore:
-// 1. config/class_program_automation (sections, teachers, schoolYear, logs)
-// 2. classes/{sectionId}/program/{entryId} (matches existing rules!)
-// 3. conflict_resolutions/{docId} (matches existing rules!)
 async function syncToFirestore() {
   saveLocalState();
   const fb = getFb();
@@ -115,6 +120,10 @@ async function syncToFirestore() {
   const { db, auth, fs } = fb;
   const uid = auth && auth.currentUser ? auth.currentUser.uid : null;
   const email = auth && auth.currentUser ? auth.currentUser.email : null;
+
+  if (!uid) {
+    return { ok: false, reason: "Please sign in as Admin/Staff first before syncing to Firestore." };
+  }
 
   try {
     await fs.setDoc(fs.doc(db, "config", "class_program_automation"), {
@@ -127,7 +136,6 @@ async function syncToFirestore() {
       updatedByEmail: email
     }, { merge: true });
 
-    // Sync each section's slots into classes/{sectionId}/program/{slotId}
     const batch = fs.writeBatch(db);
     state.slots.forEach((slot) => {
       const sec = state.sections.find((s) => s.id === slot.sectionId);
@@ -136,6 +144,7 @@ async function syncToFirestore() {
       batch.set(entryRef, {
         entryId: slot.id,
         classId: sec.id,
+        term: slot.term || 1,
         level: sec.level,
         grade: sec.grade,
         section: sec.name,
@@ -143,6 +152,7 @@ async function syncToFirestore() {
         timeSlot: slot.timeSlot,
         subject: slot.subject,
         teacher: slot.teacher,
+        teacherName: slot.teacher === "Unassigned / Open" ? "" : slot.teacher,
         isSplit: !!slot.isSplit,
         locked: !!slot.locked,
         updatedAt: fs.serverTimestamp(),
@@ -150,7 +160,6 @@ async function syncToFirestore() {
       }, { merge: true });
     });
 
-    // Write active conflict summary into conflict_resolutions/latest_scan
     const conflicts = getConflictIds();
     const conflictDetails = state.slots
       .filter((s) => conflicts.has(s.id))
@@ -182,6 +191,102 @@ async function syncToFirestore() {
   }
 }
 
+async function importFromPortalCollections() {
+  const fb = getFb();
+  if (!fb) return false;
+  const { db, fs } = fb;
+
+  try {
+    const [clsSnap, usrSnap] = await Promise.all([
+      fs.getDocs(fs.collection(db, "classes")),
+      fs.getDocs(fs.collection(db, "users"))
+    ]);
+
+    const importedSections = [];
+    clsSnap.forEach((docSnap) => {
+      const c = docSnap.data();
+      const gradeStr = String(c.gradeLevel || "");
+      const isSHS = /grade\s*(11|12)|\bshs\b/i.test(gradeStr);
+      const curr = String(c.curriculum || "");
+      const track = isSHS
+        ? (/techpro|tvl/i.test(curr) ? "SHS_TECHPRO" : "SHS_ACAD")
+        : "JHS_CORE";
+
+      importedSections.push({
+        id: docSnap.id,
+        level: isSHS ? "SHS" : "JHS",
+        grade: gradeStr || (isSHS ? "Grade 11" : "Grade 7"),
+        name: c.classLabel || `${c.gradeLevel || ""} – ${c.section || docSnap.id}`.trim(),
+        track,
+        adviser: c.adviserName || ""
+      });
+    });
+
+    const importedTeachers = [];
+    usrSnap.forEach((docSnap) => {
+      const u = docSnap.data();
+      const role = String(u.primaryRole || u.role || "").toLowerCase();
+      if (!["teacher", "admin"].includes(role)) return;
+      if (u.active === false || u.disabled === true) return;
+      const name = String(u.name || u.email || "").trim();
+      if (!name || /^(visitor|visitors|test|demo|guest|welcome)\b/i.test(name)) return;
+
+      const levels = Array.isArray(u.teachingLevels) && u.teachingLevels.length ? u.teachingLevels : ["Both"];
+      const scope = levels.includes("Both") || (levels.includes("JHS") && levels.includes("SHS"))
+        ? "Both"
+        : (levels[0] || "Both");
+
+      const specs = [
+        ...(Array.isArray(u.subjectCodes) ? u.subjectCodes : []),
+        ...(Array.isArray(u.specializations) ? u.specializations : [])
+      ];
+
+      importedTeachers.push({
+        id: docSnap.id,
+        name,
+        scope,
+        maxHrs: Number(u.maxWeeklyHours) || 24,
+        specs: specs.length ? Array.from(new Set(specs)) : ["General"]
+      });
+    });
+
+    if (importedSections.length > 0 || importedTeachers.length > 0) {
+      state = {
+        schoolYear: "2026-2027",
+        sections: importedSections.length ? importedSections : DEFAULT_DATA.sections,
+        teachers: importedTeachers.length ? importedTeachers : DEFAULT_DATA.teachers,
+        slots: [],
+        logs: []
+      };
+
+      for (const sec of state.sections) {
+        const progSnap = await fs.getDocs(fs.collection(db, "classes", sec.id, "program"));
+        progSnap.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (d.term && Number(d.term) !== 1) return;
+          state.slots.push({
+            id: d.entryId || docSnap.id,
+            sectionId: sec.id,
+            day: d.day || "Monday",
+            timeSlot: d.timeSlot || d.timeSlotId || "7:45 – 8:45",
+            subject: d.subject || d.subjectName || "Subject",
+            teacher: d.teacherName || d.teacher || "Unassigned / Open",
+            isSplit: !!d.isSplit,
+            locked: !!d.locked
+          });
+        });
+      }
+
+      addLog("PORTAL-IMPORT", `Loaded ${state.sections.length} section(s) and ${state.teachers.length} staff from Firestore portal.`);
+      saveLocalState();
+      return true;
+    }
+  } catch (err) {
+    console.warn("Portal collection import skipped:", err);
+  }
+  return false;
+}
+
 async function loadFromFirestore() {
   const fb = getFb();
   if (!fb) return false;
@@ -189,37 +294,39 @@ async function loadFromFirestore() {
 
   try {
     const cfgSnap = await fs.getDoc(fs.doc(db, "config", "class_program_automation"));
-    if (!cfgSnap.exists()) return false;
+    if (cfgSnap.exists()) {
+      const cfg = cfgSnap.data();
+      state = {
+        schoolYear: cfg.schoolYear || "2026-2027",
+        sections: Array.isArray(cfg.sections) && cfg.sections.length ? cfg.sections : DEFAULT_DATA.sections,
+        teachers: Array.isArray(cfg.teachers) && cfg.teachers.length ? cfg.teachers : DEFAULT_DATA.teachers,
+        slots: [],
+        logs: Array.isArray(cfg.recentLogs) ? cfg.recentLogs : []
+      };
 
-    const cfg = cfgSnap.data();
-    state = {
-      schoolYear: cfg.schoolYear || "2026-2027",
-      sections: Array.isArray(cfg.sections) && cfg.sections.length ? cfg.sections : DEFAULT_DATA.sections,
-      teachers: Array.isArray(cfg.teachers) && cfg.teachers.length ? cfg.teachers : DEFAULT_DATA.teachers,
-      slots: [],
-      logs: Array.isArray(cfg.recentLogs) ? cfg.recentLogs : []
-    };
-
-    for (const sec of state.sections) {
-      const progSnap = await fs.getDocs(fs.collection(db, "classes", sec.id, "program"));
-      progSnap.forEach((docSnap) => {
-        const d = docSnap.data();
-        state.slots.push({
-          id: d.entryId || docSnap.id,
-          sectionId: sec.id,
-          day: d.day,
-          timeSlot: d.timeSlot,
-          subject: d.subject,
-          teacher: d.teacher || "Unassigned / Open",
-          isSplit: !!d.isSplit,
-          locked: !!d.locked
+      for (const sec of state.sections) {
+        const progSnap = await fs.getDocs(fs.collection(db, "classes", sec.id, "program"));
+        progSnap.forEach((docSnap) => {
+          const d = docSnap.data();
+          state.slots.push({
+            id: d.entryId || docSnap.id,
+            sectionId: sec.id,
+            day: d.day,
+            timeSlot: d.timeSlot || d.timeSlotId || "7:45 – 8:45",
+            subject: d.subject,
+            teacher: d.teacher || d.teacherName || "Unassigned / Open",
+            isSplit: !!d.isSplit,
+            locked: !!d.locked
+          });
         });
-      });
+      }
+
+      saveLocalState();
+      addLog("FIRESTORE-LOAD", `Loaded ${state.sections.length} sections and ${state.slots.length} slots from Firestore.`);
+      return true;
     }
 
-    saveLocalState();
-    addLog("FIRESTORE-LOAD", `Loaded ${state.sections.length} sections and ${state.slots.length} slots from Firestore.`);
-    return true;
+    return await importFromPortalCollections();
   } catch (err) {
     console.warn("Firestore load fallback to local:", err);
     return false;
@@ -229,6 +336,7 @@ async function loadFromFirestore() {
 function getConflictIds() {
   const map = {};
   const conflicts = new Set();
+  if (!state || !Array.isArray(state.slots)) return conflicts;
   state.slots.forEach((s) => {
     if (!s.teacher || s.teacher === "Unassigned / Open" || s.isSplit) return;
     const key = `${s.teacher}__${s.day}__${s.timeSlot}`;
@@ -242,6 +350,7 @@ function getConflictIds() {
 }
 
 function getTeacherHours(teacherName) {
+  if (!state || !Array.isArray(state.slots)) return 0;
   return state.slots.filter((s) => s.teacher === teacherName).length;
 }
 
@@ -381,7 +490,7 @@ function autoResolveConflicts(silent = false) {
 }
 
 async function initSchedulerEngine(onRender) {
-  if (!state) {
+  if (!state || !Array.isArray(state.sections)) {
     state = JSON.parse(JSON.stringify(DEFAULT_DATA));
   }
   const loadedRemote = await loadFromFirestore();
