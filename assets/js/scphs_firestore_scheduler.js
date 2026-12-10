@@ -1,4 +1,4 @@
-// SCPHS Firestore Adapter + Automated JHS/SHS Class Program Engine
+// SCPHS Firestore Adapter + Automated JHS/SHS Class Program Engine (Multi-Term + Legacy Support)
 // Drop-in module for assets/js/scphs_firestore_scheduler.js
 // Compatible with modular Firebase v10+ SDK passed via window.SCPHS_FIREBASE = { db, auth, fs }
 
@@ -47,6 +47,8 @@ const CURRICULUM_TEMPLATES = {
 
 const DEFAULT_DATA = {
   schoolYear: "2026-2027",
+  activeTerm: 3, // 1, 2, 3, or "legacy"
+  includeLegacyInTerm: true,
   teachers: [
     { id: "t1", name: "Joan B. Dayag", scope: "Both", maxHrs: 24, specs: ["MAPEH", "CPAR", "ARAL Program"] },
     { id: "t2", name: "Airish J. Manuel", scope: "JHS", maxHrs: 24, specs: ["Filipino", "ARAL Program"] },
@@ -82,12 +84,23 @@ const DEFAULT_DATA = {
   logs: []
 };
 
+let ACTIVE_TERM = 3; // 1, 2, 3, or "legacy"
+let INCLUDE_LEGACY = true;
 let state = null;
-try {
-  state = JSON.parse(localStorage.getItem("scphs_auto_scheduler_v1"));
-} catch (e) {
-  state = null;
+
+function storageKey(term = ACTIVE_TERM) {
+  return `scphs_auto_scheduler_term_${term}_v2`;
 }
+
+function loadLocalState(term = ACTIVE_TERM) {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey(term)));
+  } catch (e) {
+    return null;
+  }
+}
+
+state = loadLocalState(ACTIVE_TERM);
 
 function getFb() {
   const fb = window.SCPHS_FIREBASE;
@@ -96,20 +109,40 @@ function getFb() {
 }
 
 function saveLocalState() {
+  if (!state) return;
   try {
-    localStorage.setItem("scphs_auto_scheduler_v1", JSON.stringify(state));
+    state.activeTerm = ACTIVE_TERM;
+    state.includeLegacyInTerm = INCLUDE_LEGACY;
+    localStorage.setItem(storageKey(ACTIVE_TERM), JSON.stringify(state));
   } catch (e) {
     console.warn("localStorage save skipped:", e);
   }
+}
+
+function formatTermLabel(term = ACTIVE_TERM) {
+  return term === "legacy" ? "Legacy / Untagged" : `Term ${term}`;
 }
 
 function addLog(actor, message) {
   if (!state) return;
   if (!Array.isArray(state.logs)) state.logs = [];
   const ts = new Date().toLocaleTimeString();
-  state.logs.unshift(`[${ts}] [${actor}] ${message}`);
+  state.logs.unshift(`[${ts}] [${formatTermLabel()}] [${actor}] ${message}`);
   if (state.logs.length > 200) state.logs.pop();
   saveLocalState();
+}
+
+function matchesSelectedTerm(docData, term = ACTIVE_TERM, includeLegacy = INCLUDE_LEGACY) {
+  const rawTerm = docData.term;
+  const isLegacy = rawTerm === undefined || rawTerm === null || rawTerm === "" || Number(rawTerm) === 0 || String(rawTerm).toLowerCase() === "legacy";
+
+  if (term === "legacy") {
+    return isLegacy;
+  }
+  if (isLegacy) {
+    return Boolean(includeLegacy);
+  }
+  return Number(rawTerm) === Number(term);
 }
 
 async function syncToFirestore() {
@@ -125,9 +158,12 @@ async function syncToFirestore() {
     return { ok: false, reason: "Please sign in as Admin/Staff first before syncing to Firestore." };
   }
 
+  const targetTermValue = ACTIVE_TERM === "legacy" ? 3 : Number(ACTIVE_TERM);
+
   try {
     await fs.setDoc(fs.doc(db, "config", "class_program_automation"), {
       schoolYear: state.schoolYear || "2026-2027",
+      lastSyncedTerm: ACTIVE_TERM,
       sections: state.sections,
       teachers: state.teachers,
       recentLogs: state.logs.slice(0, 50),
@@ -144,7 +180,7 @@ async function syncToFirestore() {
       batch.set(entryRef, {
         entryId: slot.id,
         classId: sec.id,
-        term: slot.term || 1,
+        term: targetTermValue,
         level: sec.level,
         grade: sec.grade,
         section: sec.name,
@@ -167,6 +203,7 @@ async function syncToFirestore() {
         const sec = state.sections.find((x) => x.id === s.sectionId);
         return {
           slotId: s.id,
+          term: targetTermValue,
           section: sec ? sec.name : s.sectionId,
           day: s.day,
           timeSlot: s.timeSlot,
@@ -175,7 +212,8 @@ async function syncToFirestore() {
         };
       });
 
-    batch.set(fs.doc(db, "conflict_resolutions", "latest_scan"), {
+    batch.set(fs.doc(db, "conflict_resolutions", `latest_scan_term_${targetTermValue}`), {
+      term: targetTermValue,
       conflictCount: conflictDetails.length,
       conflicts: conflictDetails,
       scannedAt: fs.serverTimestamp(),
@@ -183,7 +221,7 @@ async function syncToFirestore() {
     }, { merge: true });
 
     await batch.commit();
-    addLog("FIRESTORE-SYNC", `Synced ${state.sections.length} sections & ${state.slots.length} program entries to Firestore.`);
+    addLog("FIRESTORE-SYNC", `Synced ${state.sections.length} sections & ${state.slots.length} entries to Firestore (${formatTermLabel()} → term ${targetTermValue}).`);
     return { ok: true };
   } catch (err) {
     addLog("FIRESTORE-ERR", err.message || String(err));
@@ -191,7 +229,7 @@ async function syncToFirestore() {
   }
 }
 
-async function importFromPortalCollections() {
+async function importFromPortalCollections(existingConfig = null) {
   const fb = getFb();
   if (!fb) return false;
   const { db, fs } = fb;
@@ -250,23 +288,34 @@ async function importFromPortalCollections() {
       });
     });
 
-    if (importedSections.length > 0 || importedTeachers.length > 0) {
+    const sectionsList = (existingConfig && Array.isArray(existingConfig.sections) && existingConfig.sections.length)
+      ? existingConfig.sections
+      : (importedSections.length ? importedSections : DEFAULT_DATA.sections);
+
+    const teachersList = (existingConfig && Array.isArray(existingConfig.teachers) && existingConfig.teachers.length)
+      ? existingConfig.teachers
+      : (importedTeachers.length ? importedTeachers : DEFAULT_DATA.teachers);
+
+    if (sectionsList.length > 0) {
       state = {
-        schoolYear: "2026-2027",
-        sections: importedSections.length ? importedSections : DEFAULT_DATA.sections,
-        teachers: importedTeachers.length ? importedTeachers : DEFAULT_DATA.teachers,
+        schoolYear: (existingConfig && existingConfig.schoolYear) || "2026-2027",
+        activeTerm: ACTIVE_TERM,
+        includeLegacyInTerm: INCLUDE_LEGACY,
+        sections: sectionsList,
+        teachers: teachersList,
         slots: [],
-        logs: []
+        logs: (existingConfig && Array.isArray(existingConfig.recentLogs)) ? existingConfig.recentLogs : []
       };
 
       for (const sec of state.sections) {
         const progSnap = await fs.getDocs(fs.collection(db, "classes", sec.id, "program"));
         progSnap.forEach((docSnap) => {
           const d = docSnap.data();
-          if (d.term && Number(d.term) !== 1) return;
+          if (!matchesSelectedTerm(d, ACTIVE_TERM, INCLUDE_LEGACY)) return;
           state.slots.push({
             id: d.entryId || docSnap.id,
             sectionId: sec.id,
+            term: d.term ?? null,
             day: d.day || "Monday",
             timeSlot: d.timeSlot || d.timeSlotId || "7:45 – 8:45",
             subject: d.subject || d.subjectName || "Subject",
@@ -277,7 +326,7 @@ async function importFromPortalCollections() {
         });
       }
 
-      addLog("PORTAL-IMPORT", `Loaded ${state.sections.length} section(s) and ${state.teachers.length} staff from Firestore portal.`);
+      addLog("PORTAL-LOAD", `Loaded ${state.sections.length} section(s) and ${state.slots.length} slot(s) for ${formatTermLabel()}${INCLUDE_LEGACY && ACTIVE_TERM !== "legacy" ? " (+ legacy)" : ""}.`);
       saveLocalState();
       return true;
     }
@@ -294,39 +343,8 @@ async function loadFromFirestore() {
 
   try {
     const cfgSnap = await fs.getDoc(fs.doc(db, "config", "class_program_automation"));
-    if (cfgSnap.exists()) {
-      const cfg = cfgSnap.data();
-      state = {
-        schoolYear: cfg.schoolYear || "2026-2027",
-        sections: Array.isArray(cfg.sections) && cfg.sections.length ? cfg.sections : DEFAULT_DATA.sections,
-        teachers: Array.isArray(cfg.teachers) && cfg.teachers.length ? cfg.teachers : DEFAULT_DATA.teachers,
-        slots: [],
-        logs: Array.isArray(cfg.recentLogs) ? cfg.recentLogs : []
-      };
-
-      for (const sec of state.sections) {
-        const progSnap = await fs.getDocs(fs.collection(db, "classes", sec.id, "program"));
-        progSnap.forEach((docSnap) => {
-          const d = docSnap.data();
-          state.slots.push({
-            id: d.entryId || docSnap.id,
-            sectionId: sec.id,
-            day: d.day,
-            timeSlot: d.timeSlot || d.timeSlotId || "7:45 – 8:45",
-            subject: d.subject,
-            teacher: d.teacher || d.teacherName || "Unassigned / Open",
-            isSplit: !!d.isSplit,
-            locked: !!d.locked
-          });
-        });
-      }
-
-      saveLocalState();
-      addLog("FIRESTORE-LOAD", `Loaded ${state.sections.length} sections and ${state.slots.length} slots from Firestore.`);
-      return true;
-    }
-
-    return await importFromPortalCollections();
+    const cfgData = cfgSnap.exists() ? cfgSnap.data() : null;
+    return await importFromPortalCollections(cfgData);
   } catch (err) {
     console.warn("Firestore load fallback to local:", err);
     return false;
@@ -368,6 +386,7 @@ function autoGenerateSectionById(sectionId, silent = false) {
   const sec = state.sections.find((x) => x.id === sectionId);
   if (!sec) return;
 
+  const termVal = ACTIVE_TERM === "legacy" ? 3 : Number(ACTIVE_TERM);
   state.slots = state.slots.filter((s) => !(s.sectionId === sectionId && !s.locked));
   const occupiedCells = new Set(
     state.slots.filter((s) => s.sectionId === sectionId).map((s) => `${s.day}__${s.timeSlot}`)
@@ -377,6 +396,7 @@ function autoGenerateSectionById(sectionId, silent = false) {
     state.slots.push({
       id: "slot_" + Math.random().toString(36).slice(2, 9),
       sectionId: sec.id,
+      term: termVal,
       day: "Monday",
       timeSlot: "7:45 – 8:45",
       subject: "HGP",
@@ -425,6 +445,7 @@ function autoGenerateSectionById(sectionId, silent = false) {
           state.slots.push({
             id: "slot_" + Math.random().toString(36).slice(2, 9),
             sectionId: sec.id,
+            term: termVal,
             day,
             timeSlot: ts,
             subject: req.subject,
@@ -489,7 +510,34 @@ function autoResolveConflicts(silent = false) {
   }
 }
 
-async function initSchedulerEngine(onRender) {
+async function setTerm(term, includeLegacy = INCLUDE_LEGACY, onRender = null, forceRemote = true) {
+  ACTIVE_TERM = term === "legacy" ? "legacy" : Number(term);
+  INCLUDE_LEGACY = Boolean(includeLegacy);
+  state = loadLocalState(ACTIVE_TERM);
+
+  if (!state || !Array.isArray(state.sections)) {
+    state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    state.activeTerm = ACTIVE_TERM;
+    state.includeLegacyInTerm = INCLUDE_LEGACY;
+  }
+
+  if (forceRemote) {
+    await loadFromFirestore();
+  }
+
+  saveLocalState();
+  if (typeof onRender === "function") onRender(state);
+}
+
+async function initSchedulerEngine(onRender, options = {}) {
+  if (options.term !== undefined) {
+    ACTIVE_TERM = options.term === "legacy" ? "legacy" : Number(options.term);
+  }
+  if (options.includeLegacy !== undefined) {
+    INCLUDE_LEGACY = Boolean(options.includeLegacy);
+  }
+
+  state = loadLocalState(ACTIVE_TERM);
   if (!state || !Array.isArray(state.sections)) {
     state = JSON.parse(JSON.stringify(DEFAULT_DATA));
   }
@@ -497,7 +545,7 @@ async function initSchedulerEngine(onRender) {
   if (!loadedRemote && state.slots.length === 0) {
     state.sections.forEach((sec) => autoGenerateSectionById(sec.id, true));
     autoResolveConflicts(true);
-    addLog("SYSTEM", "Initialized default JHS/SHS schedule.");
+    addLog("SYSTEM", `Initialized default JHS/SHS schedule for ${formatTermLabel()}.`);
   }
   saveLocalState();
   if (typeof onRender === "function") onRender(state);
@@ -507,6 +555,9 @@ window.SCPHS_SCHEDULER = {
   DAYS,
   TIME_SLOTS,
   CURRICULUM_TEMPLATES,
+  getActiveTerm: () => ACTIVE_TERM,
+  getIncludeLegacy: () => INCLUDE_LEGACY,
+  setTerm,
   getState: () => state,
   initSchedulerEngine,
   autoGenerateSectionById,

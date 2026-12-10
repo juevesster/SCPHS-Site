@@ -18,6 +18,13 @@
 
     .pg-container { max-width: 1600px; margin: 0 auto; padding: 24px; }
 
+    .term-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 16px; }
+    .term-pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .term-pill { padding: 8px 16px; border-radius: 999px; border: 1px solid #d1d5db; background: #f9fafb; color: #374151; font-weight: 700; font-size: 13px; cursor: pointer; transition: all .15s; }
+    .term-pill:hover { border-color: #1e3c72; color: #1e3c72; }
+    .term-pill.active { background: #1e3c72; color: #fff; border-color: #1e3c72; }
+    .legacy-toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #374151; cursor: pointer; }
+
     .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
     .stat-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
     .stat-box .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #6b7280; letter-spacing: 0.04em; }
@@ -89,7 +96,7 @@
           <span>•</span>
           <span>Cross-Level Conflict Resolver</span>
           <span>•</span>
-          <span>Admin Override &amp; Firestore Sync</span>
+          <span>Multi-Term &amp; Legacy Sync</span>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -101,6 +108,23 @@
   </header>
 
   <div class="pg-container">
+    <div class="term-bar">
+      <div class="term-pills" id="termPills">
+        <span style="font-size:12px;font-weight:800;color:#4b5563;text-transform:uppercase;margin-right:4px;">Active Term:</span>
+        <button type="button" class="term-pill" data-term="1">Term 1</button>
+        <button type="button" class="term-pill" data-term="2">Term 2</button>
+        <button type="button" class="term-pill active" data-term="3">Term 3</button>
+        <button type="button" class="term-pill" data-term="legacy">Legacy / Untagged</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <label class="legacy-toggle" id="legacyIncludeWrap">
+          <input type="checkbox" id="chkIncludeLegacy" checked />
+          Include legacy/untagged entries when loading term
+        </label>
+        <button type="button" class="btn small outline" id="btnReloadFirestore" title="Discard local test changes and reload from Firestore">🔄 Reload from Firestore</button>
+      </div>
+    </div>
+
     <div class="stats-grid">
       <div class="stat-box"><div class="lbl">JHS / SHS Sections</div><div class="num" id="mStatSections">0</div></div>
       <div class="stat-box"><div class="lbl">Faculty Pool</div><div class="num" id="mStatTeachers">0</div></div>
@@ -156,7 +180,7 @@
       </div>
       <table class="data-table">
         <thead>
-          <tr><th>Level</th><th>Section</th><th>Day</th><th>Time Slot</th><th>Subject</th><th>Teacher</th><th>Status</th><th>Action</th></tr>
+          <tr><th>Level</th><th>Section</th><th>Day</th><th>Time Slot</th><th>Subject</th><th>Teacher</th><th>Term</th><th>Status</th><th>Action</th></tr>
         </thead>
         <tbody id="slotsTbody"></tbody>
       </table>
@@ -246,7 +270,17 @@
       setTimeout(() => { t.className = "toast"; }, 2800);
     }
 
+    function syncTermUI() {
+      const active = String(window.SCPHS_SCHEDULER.getActiveTerm());
+      document.querySelectorAll(".term-pill").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.term === active);
+      });
+      $("legacyIncludeWrap").style.display = active === "legacy" ? "none" : "inline-flex";
+      $("chkIncludeLegacy").checked = window.SCPHS_SCHEDULER.getIncludeLegacy();
+    }
+
     function renderAll() {
+      syncTermUI();
       const st = window.SCPHS_SCHEDULER.getState();
       if (!st) return;
       const conflicts = window.SCPHS_SCHEDULER.getConflictIds();
@@ -290,13 +324,14 @@
         </tr>`;
       }).join("");
 
-      $("slotsTbody").innerHTML = st.slots.slice(0, 250).map(s => {
+      $("slotsTbody").innerHTML = st.slots.slice(0, 300).map(s => {
         const sec = st.sections.find(x => x.id === s.sectionId) || { level: "—", name: s.sectionId };
         const isConf = conflicts.has(s.id);
         const rowCls = isConf ? "conflict-row" : (s.locked ? "locked-row" : "");
         const stBadge = isConf
           ? `<span class="badge badge-bad">CONFLICT</span>`
           : (s.locked ? `<span class="badge badge-lock">LOCKED</span>` : `<span class="badge badge-ok">AUTO</span>`);
+        const termTag = s.term ? `Term ${esc(s.term)}` : "Legacy";
         return `<tr class="${rowCls}">
           <td>${esc(sec.level)}</td>
           <td>${esc(sec.name)}</td>
@@ -304,6 +339,7 @@
           <td>${esc(s.timeSlot)}</td>
           <td><strong>${esc(s.subject)}</strong></td>
           <td>${esc(s.teacher)}</td>
+          <td>${termTag}</td>
           <td>${stBadge}</td>
           <td><button class="btn small outline" data-toggle-lock="${esc(s.id)}">${s.locked ? "Unlock" : "Lock"}</button></td>
         </tr>`;
@@ -311,6 +347,27 @@
 
       $("logBox").innerHTML = (st.logs || []).map(l => `<div class="log-line">${esc(l)}</div>`).join("");
     }
+
+    $("termPills").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".term-pill");
+      if (!btn) return;
+      const raw = btn.dataset.term;
+      const termVal = raw === "legacy" ? "legacy" : Number(raw);
+      await window.SCPHS_SCHEDULER.setTerm(termVal, $("chkIncludeLegacy").checked, renderAll, true);
+      toast(`✓ Switched to ${raw === "legacy" ? "Legacy / Untagged" : "Term " + raw}`, "success");
+    });
+
+    $("chkIncludeLegacy").addEventListener("change", async (e) => {
+      const cur = window.SCPHS_SCHEDULER.getActiveTerm();
+      await window.SCPHS_SCHEDULER.setTerm(cur, e.target.checked, renderAll, true);
+    });
+
+    $("btnReloadFirestore").addEventListener("click", async () => {
+      const cur = window.SCPHS_SCHEDULER.getActiveTerm();
+      localStorage.removeItem(`scphs_auto_scheduler_term_${cur}_v2`);
+      await window.SCPHS_SCHEDULER.setTerm(cur, $("chkIncludeLegacy").checked, renderAll, true);
+      toast("✓ Reloaded fresh data from Firestore", "success");
+    });
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -345,16 +402,17 @@
     $("btnDownloadCsv").addEventListener("click", () => {
       const st = window.SCPHS_SCHEDULER.getState();
       const conflicts = window.SCPHS_SCHEDULER.getConflictIds();
-      const lines = [["Level","Grade","Section","Day","Time_Slot","Subject","Teacher","Status"].join(",")];
+      const activeTerm = window.SCPHS_SCHEDULER.getActiveTerm();
+      const lines = [["Term","Level","Grade","Section","Day","Time_Slot","Subject","Teacher","Status"].join(",")];
       st.slots.forEach(s => {
         const sec = st.sections.find(x => x.id === s.sectionId) || { level: "", grade: "", name: "" };
-        lines.push([sec.level, sec.grade, sec.name, s.day, s.timeSlot, s.subject, s.teacher, conflicts.has(s.id) ? "CONFLICT" : "OK"]
+        lines.push([s.term || activeTerm, sec.level, sec.grade, sec.name, s.day, s.timeSlot, s.subject, s.teacher, conflicts.has(s.id) ? "CONFLICT" : "OK"]
           .map(v => `"${String(v).replace(/"/g,'""')}"`).join(","));
       });
       const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "SCPHS_JHS_SHS_Program.csv";
+      a.download = `SCPHS_JHS_SHS_Program_${activeTerm === "legacy" ? "Legacy" : "Term" + activeTerm}.csv`;
       a.click();
       toast("✓ CSV exported", "success");
     });
@@ -495,7 +553,7 @@
       if (!user) {
         toast("⚠️ Not signed in — running in local mode (sign in via portal to sync Firestore)", "error");
       }
-      await window.SCPHS_SCHEDULER.initSchedulerEngine(renderAll);
+      await window.SCPHS_SCHEDULER.initSchedulerEngine(renderAll, { term: 3, includeLegacy: true });
     });
   </script>
 </body>
