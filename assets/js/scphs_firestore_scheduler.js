@@ -1,0 +1,410 @@
+// SCPHS Firestore Adapter + Automated JHS/SHS Class Program Engine
+// Drop-in module for assets/js/scphs_firestore_scheduler.js
+// Compatible with modular Firebase v10+ SDK passed via window.SCPHS_FIREBASE = { db, auth, fs }
+
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const TIME_SLOTS = [
+  "7:45 – 8:45",
+  "8:45 – 9:45",
+  "10:00 – 11:00",
+  "11:00 – 12:00",
+  "1:00 – 2:00",
+  "2:00 – 3:00",
+  "3:00 – 4:00"
+];
+
+const CURRICULUM_TEMPLATES = {
+  JHS_CORE: [
+    { subject: "Filipino", hours: 4 },
+    { subject: "English", hours: 4 },
+    { subject: "Mathematics", hours: 4 },
+    { subject: "Science", hours: 4 },
+    { subject: "Araling Panlipunan", hours: 4 },
+    { subject: "MAPEH", hours: 4 },
+    { subject: "ESP", hours: 4 },
+    { subject: "TLE", hours: 4 },
+    { subject: "ARAL Program", hours: 2, isSplit: true }
+  ],
+  SHS_TECHPRO: [
+    { subject: "General Mathematics", hours: 5 },
+    { subject: "General Science", hours: 5 },
+    { subject: "Effective Communication", hours: 4 },
+    { subject: "Mabisang Komunikasyon", hours: 4 },
+    { subject: "Life and Career Skills", hours: 4 },
+    { subject: "Pag-aaral ng Kasaysayan at Lipunang Pilipino", hours: 4 },
+    { subject: "TechPro Specialization", hours: 8, isSplit: true }
+  ],
+  SHS_ACAD: [
+    { subject: "General Mathematics", hours: 5 },
+    { subject: "General Science", hours: 5 },
+    { subject: "Effective Communication", hours: 4 },
+    { subject: "Mabisang Komunikasyon", hours: 4 },
+    { subject: "Life and Career Skills", hours: 4 },
+    { subject: "Pag-aaral ng Kasaysayan at Lipunang Pilipino", hours: 4 },
+    { subject: "Academic Track Elective", hours: 8 }
+  ]
+};
+
+const DEFAULT_DATA = {
+  schoolYear: "2026-2027",
+  teachers: [
+    { id: "t1", name: "Joan B. Dayag", scope: "Both", maxHrs: 24, specs: ["MAPEH", "CPAR", "ARAL Program"] },
+    { id: "t2", name: "Airish J. Manuel", scope: "JHS", maxHrs: 24, specs: ["Filipino", "ARAL Program"] },
+    { id: "t3", name: "Arman P. Puyao", scope: "JHS", maxHrs: 24, specs: ["Mathematics", "TLE", "ARAL Program"] },
+    { id: "t4", name: "Glyzle M. Anquiliano", scope: "Both", maxHrs: 24, specs: ["Science", "General Physics 2"] },
+    { id: "t5", name: "Risa M. Himson", scope: "JHS", maxHrs: 24, specs: ["Araling Panlipunan"] },
+    { id: "t6", name: "Riza S. Arellano", scope: "Both", maxHrs: 24, specs: ["English", "ESP", "Effective Communication", "ARAL Program"] },
+    { id: "t7", name: "Shallon H. Pugong", scope: "JHS", maxHrs: 24, specs: ["TLE", "ESP"] },
+    { id: "t8", name: "Nover D. Paclit", scope: "Both", maxHrs: 24, specs: ["Mathematics", "General Mathematics", "ARAL Program"] },
+    { id: "t9", name: "Apple W. Velasco", scope: "Both", maxHrs: 24, specs: ["Science", "Chemistry 2", "Academic Track Elective"] },
+    { id: "t10", name: "Emmarie M. Dapig", scope: "JHS", maxHrs: 24, specs: ["English", "ESP", "ARAL Program"] },
+    { id: "t11", name: "Norberta B. Jomocan", scope: "JHS", maxHrs: 24, specs: ["TLE"] },
+    { id: "t12", name: "Wilfredo C. Ligmayo", scope: "JHS", maxHrs: 24, specs: ["TLE"] },
+    { id: "t13", name: "Rodelio B. Dela Cruz", scope: "JHS", maxHrs: 24, specs: ["TLE"] },
+    { id: "t14", name: "Norbin B. Cangsan", scope: "Both", maxHrs: 24, specs: ["MAPEH", "Life and Career Skills"] },
+    { id: "t15", name: "Ephraim V. Carino", scope: "JHS", maxHrs: 24, specs: ["ESP", "Araling Panlipunan"] },
+    { id: "t16", name: "Tim M. Luyaman", scope: "JHS", maxHrs: 24, specs: ["Araling Panlipunan"] },
+    { id: "t17", name: "Kathlyn B. Danghale", scope: "Both", maxHrs: 24, specs: ["Filipino", "Mabisang Komunikasyon", "CPAR"] },
+    { id: "t18", name: "Girly Fin B. Cumilang", scope: "SHS", maxHrs: 24, specs: ["General Science"] },
+    { id: "t19", name: "Daisy Ann C. Balasya", scope: "SHS", maxHrs: 24, specs: ["Effective Communication", "Academic Track Elective"] },
+    { id: "t20", name: "Chester C. Boliquen", scope: "SHS", maxHrs: 28, specs: ["Pag-aaral ng Kasaysayan at Lipunang Pilipino", "TechPro Specialization"] },
+    { id: "t21", name: "Ricardo E. Jueves Jr.", scope: "SHS", maxHrs: 24, specs: ["TechPro Specialization", "Work Immersion"] },
+    { id: "t22", name: "Bilenia A. Aladog", scope: "SHS", maxHrs: 24, specs: ["TechPro Specialization", "CPAR"] }
+  ],
+  sections: [
+    { id: "s1", level: "JHS", grade: "Grade 7", name: "Grade 7 – Diamond", track: "JHS_CORE", adviser: "Joan B. Dayag" },
+    { id: "s2", level: "JHS", grade: "Grade 9", name: "Grade 9 – Pearl", track: "JHS_CORE", adviser: "Airish J. Manuel" },
+    { id: "s3", level: "JHS", grade: "Grade 9", name: "Grade 9 – Ruby", track: "JHS_CORE", adviser: "Norberta B. Jomocan" },
+    { id: "s4", level: "SHS", grade: "Grade 11", name: "Grade 11 – CITRINE (TechPro)", track: "SHS_TECHPRO", adviser: "Nover D. Paclit" },
+    { id: "s5", level: "SHS", grade: "Grade 11", name: "Grade 11 – AZURITE (ACAD)", track: "SHS_ACAD", adviser: "Apple W. Velasco" }
+  ],
+  slots: [],
+  logs: []
+};
+
+let state = JSON.parse(localStorage.getItem("scphs_auto_scheduler_v1")) || null;
+
+// Optional Firestore bridge: set window.SCPHS_FIREBASE = { db, auth, fs }
+// where fs = { doc, getDoc, setDoc, collection, getDocs, writeBatch, serverTimestamp }
+function getFb() {
+  const fb = window.SCPHS_FIREBASE;
+  if (!fb || !fb.db || !fb.fs) return null;
+  return fb;
+}
+
+function saveLocalState() {
+  localStorage.setItem("scphs_auto_scheduler_v1", JSON.stringify(state));
+}
+
+function addLog(actor, message) {
+  const ts = new Date().toLocaleTimeString();
+  state.logs.unshift(`[${ts}] [${actor}] ${message}`);
+  if (state.logs.length > 200) state.logs.pop();
+  saveLocalState();
+}
+
+// Sync automation config & section programs to Firestore:
+// 1. config/class_program_automation (sections, teachers, schoolYear, logs)
+// 2. classes/{sectionId}/program/{entryId} (matches existing rules!)
+// 3. conflict_resolutions/{docId} (matches existing rules!)
+async function syncToFirestore() {
+  saveLocalState();
+  const fb = getFb();
+  if (!fb) return { ok: false, reason: "Firestore not bound (localStorage active)" };
+
+  const { db, auth, fs } = fb;
+  const uid = auth && auth.currentUser ? auth.currentUser.uid : null;
+  const email = auth && auth.currentUser ? auth.currentUser.email : null;
+
+  try {
+    await fs.setDoc(fs.doc(db, "config", "class_program_automation"), {
+      schoolYear: state.schoolYear || "2026-2027",
+      sections: state.sections,
+      teachers: state.teachers,
+      recentLogs: state.logs.slice(0, 50),
+      updatedAt: fs.serverTimestamp(),
+      updatedByUid: uid,
+      updatedByEmail: email
+    }, { merge: true });
+
+    // Sync each section's slots into classes/{sectionId}/program/{slotId}
+    const batch = fs.writeBatch(db);
+    state.slots.forEach((slot) => {
+      const sec = state.sections.find((s) => s.id === slot.sectionId);
+      if (!sec) return;
+      const entryRef = fs.doc(db, "classes", sec.id, "program", slot.id);
+      batch.set(entryRef, {
+        entryId: slot.id,
+        classId: sec.id,
+        level: sec.level,
+        grade: sec.grade,
+        section: sec.name,
+        day: slot.day,
+        timeSlot: slot.timeSlot,
+        subject: slot.subject,
+        teacher: slot.teacher,
+        isSplit: !!slot.isSplit,
+        locked: !!slot.locked,
+        updatedAt: fs.serverTimestamp(),
+        updatedByUid: uid
+      }, { merge: true });
+    });
+
+    // Write active conflict summary into conflict_resolutions/latest_scan
+    const conflicts = getConflictIds();
+    const conflictDetails = state.slots
+      .filter((s) => conflicts.has(s.id))
+      .map((s) => {
+        const sec = state.sections.find((x) => x.id === s.sectionId);
+        return {
+          slotId: s.id,
+          section: sec ? sec.name : s.sectionId,
+          day: s.day,
+          timeSlot: s.timeSlot,
+          subject: s.subject,
+          teacher: s.teacher
+        };
+      });
+
+    batch.set(fs.doc(db, "conflict_resolutions", "latest_scan"), {
+      conflictCount: conflictDetails.length,
+      conflicts: conflictDetails,
+      scannedAt: fs.serverTimestamp(),
+      scannedByUid: uid
+    }, { merge: true });
+
+    await batch.commit();
+    addLog("FIRESTORE-SYNC", `Synced ${state.sections.length} sections & ${state.slots.length} program entries to Firestore.`);
+    return { ok: true };
+  } catch (err) {
+    addLog("FIRESTORE-ERR", err.message || String(err));
+    return { ok: false, reason: err.message || String(err) };
+  }
+}
+
+async function loadFromFirestore() {
+  const fb = getFb();
+  if (!fb) return false;
+  const { db, fs } = fb;
+
+  try {
+    const cfgSnap = await fs.getDoc(fs.doc(db, "config", "class_program_automation"));
+    if (!cfgSnap.exists()) return false;
+
+    const cfg = cfgSnap.data();
+    state = {
+      schoolYear: cfg.schoolYear || "2026-2027",
+      sections: Array.isArray(cfg.sections) && cfg.sections.length ? cfg.sections : DEFAULT_DATA.sections,
+      teachers: Array.isArray(cfg.teachers) && cfg.teachers.length ? cfg.teachers : DEFAULT_DATA.teachers,
+      slots: [],
+      logs: Array.isArray(cfg.recentLogs) ? cfg.recentLogs : []
+    };
+
+    for (const sec of state.sections) {
+      const progSnap = await fs.getDocs(fs.collection(db, "classes", sec.id, "program"));
+      progSnap.forEach((docSnap) => {
+        const d = docSnap.data();
+        state.slots.push({
+          id: d.entryId || docSnap.id,
+          sectionId: sec.id,
+          day: d.day,
+          timeSlot: d.timeSlot,
+          subject: d.subject,
+          teacher: d.teacher || "Unassigned / Open",
+          isSplit: !!d.isSplit,
+          locked: !!d.locked
+        });
+      });
+    }
+
+    saveLocalState();
+    addLog("FIRESTORE-LOAD", `Loaded ${state.sections.length} sections and ${state.slots.length} slots from Firestore.`);
+    return true;
+  } catch (err) {
+    console.warn("Firestore load fallback to local:", err);
+    return false;
+  }
+}
+
+function getConflictIds() {
+  const map = {};
+  const conflicts = new Set();
+  state.slots.forEach((s) => {
+    if (!s.teacher || s.teacher === "Unassigned / Open" || s.isSplit) return;
+    const key = `${s.teacher}__${s.day}__${s.timeSlot}`;
+    if (!map[key]) map[key] = [];
+    map[key].push(s.id);
+  });
+  Object.values(map).forEach((ids) => {
+    if (ids.length > 1) ids.forEach((id) => conflicts.add(id));
+  });
+  return conflicts;
+}
+
+function getTeacherHours(teacherName) {
+  return state.slots.filter((s) => s.teacher === teacherName).length;
+}
+
+function isTeacherFree(teacherName, day, timeSlot, ignoreSlotId = null) {
+  return !state.slots.some(
+    (s) =>
+      s.id !== ignoreSlotId &&
+      s.teacher === teacherName &&
+      s.day === day &&
+      s.timeSlot === timeSlot
+  );
+}
+
+function autoGenerateSectionById(sectionId, silent = false) {
+  const sec = state.sections.find((x) => x.id === sectionId);
+  if (!sec) return;
+
+  state.slots = state.slots.filter((s) => !(s.sectionId === sectionId && !s.locked));
+  const occupiedCells = new Set(
+    state.slots.filter((s) => s.sectionId === sectionId).map((s) => `${s.day}__${s.timeSlot}`)
+  );
+
+  if (!occupiedCells.has("Monday__7:45 – 8:45")) {
+    state.slots.push({
+      id: "slot_" + Math.random().toString(36).slice(2, 9),
+      sectionId: sec.id,
+      day: "Monday",
+      timeSlot: "7:45 – 8:45",
+      subject: "HGP",
+      teacher: sec.adviser || "Unassigned / Open",
+      isSplit: false,
+      locked: false
+    });
+    occupiedCells.add("Monday__7:45 – 8:45");
+  }
+
+  const template = CURRICULUM_TEMPLATES[sec.track] || CURRICULUM_TEMPLATES.JHS_CORE;
+  template.forEach((req) => {
+    const existingCount = state.slots.filter(
+      (s) => s.sectionId === sec.id && s.subject === req.subject
+    ).length;
+    let needed = Math.max(0, req.hours - existingCount);
+
+    const eligibleTeachers = state.teachers.filter(
+      (t) =>
+        (t.scope === "Both" || t.scope === sec.level) &&
+        t.specs.some((sp) => sp.toLowerCase() === req.subject.toLowerCase())
+    );
+
+    for (let pass = 0; pass < 2 && needed > 0; pass++) {
+      for (const day of DAYS) {
+        if (needed <= 0) break;
+        const alreadyOnDay = state.slots.some(
+          (s) => s.sectionId === sec.id && s.day === day && s.subject === req.subject
+        );
+        if (pass === 0 && alreadyOnDay) continue;
+
+        for (const ts of TIME_SLOTS) {
+          if (needed <= 0) break;
+          const cellKey = `${day}__${ts}`;
+          if (occupiedCells.has(cellKey)) continue;
+
+          const candidates = eligibleTeachers
+            .filter(
+              (t) =>
+                getTeacherHours(t.name) < t.maxHrs &&
+                (req.isSplit || isTeacherFree(t.name, day, ts))
+            )
+            .sort((a, b) => getTeacherHours(a.name) - getTeacherHours(b.name));
+
+          const chosenTeacher = candidates.length > 0 ? candidates[0].name : "Unassigned / Open";
+          state.slots.push({
+            id: "slot_" + Math.random().toString(36).slice(2, 9),
+            sectionId: sec.id,
+            day,
+            timeSlot: ts,
+            subject: req.subject,
+            teacher: chosenTeacher,
+            isSplit: !!req.isSplit,
+            locked: false
+          });
+          occupiedCells.add(cellKey);
+          needed--;
+        }
+      }
+    }
+  });
+
+  if (!silent) {
+    addLog("AUTO-ENGINE", `Auto-assigned ${sec.name} from teacher specializations.`);
+  }
+}
+
+function autoResolveConflicts(silent = false) {
+  let resolvedCount = 0;
+  let conflicts = getConflictIds();
+
+  for (let iter = 0; iter < 5 && conflicts.size > 0; iter++) {
+    for (const slotId of Array.from(conflicts)) {
+      const slot = state.slots.find((s) => s.id === slotId);
+      if (!slot || slot.locked || slot.subject === "HGP") continue;
+
+      const peerSlots = state.slots.filter(
+        (p) =>
+          p.sectionId === slot.sectionId &&
+          p.id !== slot.id &&
+          !p.locked &&
+          p.subject !== "HGP"
+      );
+
+      for (const peer of peerSlots) {
+        const slotOk =
+          slot.teacher === "Unassigned / Open" ||
+          isTeacherFree(slot.teacher, peer.day, peer.timeSlot, slot.id);
+        const peerOk =
+          peer.teacher === "Unassigned / Open" ||
+          isTeacherFree(peer.teacher, slot.day, slot.timeSlot, peer.id);
+
+        if (slotOk && peerOk) {
+          const tmpDay = slot.day;
+          const tmpTs = slot.timeSlot;
+          slot.day = peer.day;
+          slot.timeSlot = peer.timeSlot;
+          peer.day = tmpDay;
+          peer.timeSlot = tmpTs;
+          resolvedCount++;
+          break;
+        }
+      }
+    }
+    conflicts = getConflictIds();
+  }
+
+  if (!silent) {
+    addLog("AUTO-RESOLVER", `Resolved ${resolvedCount} conflict(s); ${conflicts.size} remaining.`);
+  }
+}
+
+async function initSchedulerEngine(onRender) {
+  if (!state) {
+    state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  }
+  const loadedRemote = await loadFromFirestore();
+  if (!loadedRemote && state.slots.length === 0) {
+    state.sections.forEach((sec) => autoGenerateSectionById(sec.id, true));
+    autoResolveConflicts(true);
+    addLog("SYSTEM", "Initialized default JHS/SHS schedule.");
+  }
+  saveLocalState();
+  if (typeof onRender === "function") onRender(state);
+}
+
+window.SCPHS_SCHEDULER = {
+  DAYS,
+  TIME_SLOTS,
+  CURRICULUM_TEMPLATES,
+  getState: () => state,
+  initSchedulerEngine,
+  autoGenerateSectionById,
+  autoResolveConflicts,
+  getConflictIds,
+  getTeacherHours,
+  addLog,
+  syncToFirestore,
+  loadFromFirestore
+};

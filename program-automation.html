@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Class Program Automation Console — SCPHS</title>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; margin: 0; color: #111827; }
+
+    .pg-header { background: linear-gradient(135deg, #1e3c72, #2a5298); color: #fff; padding: 22px 0; }
+    .pg-header-inner { max-width: 1600px; margin: 0 auto; padding: 0 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+    .pg-header h1 { margin: 0 0 4px; font-size: 1.45rem; }
+    .pg-header .meta { margin: 0; opacity: 0.92; font-size: 0.88rem; display: flex; gap: 12px; flex-wrap: wrap; }
+    .pg-header a { color: #fff; text-decoration: none; padding: 8px 16px; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; font-size: 13px; font-weight: 600; }
+    .pg-header a:hover { background: rgba(255,255,255,0.12); }
+
+    .pg-container { max-width: 1600px; margin: 0 auto; padding: 24px; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stat-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    .stat-box .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #6b7280; letter-spacing: 0.04em; }
+    .stat-box .num { font-size: 1.5rem; font-weight: 800; color: #1e3c72; margin-top: 4px; }
+    .stat-box.ok .num { color: #059669; }
+    .stat-box.bad .num { color: #dc2626; }
+
+    .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .btn { padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn.primary { background: #1e3c72; color: #fff; }
+    .btn.success { background: #059669; color: #fff; }
+    .btn.warning { background: #d97706; color: #fff; }
+    .btn.danger { background: #dc2626; color: #fff; }
+    .btn.outline { background: #fff; color: #1e3c72; border: 1px solid #1e3c72; }
+    .btn.small { padding: 6px 11px; font-size: 12px; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn { padding: 9px 18px; background: #fff; border: 1px solid #d1d5db; border-radius: 999px; font-weight: 700; font-size: 13px; color: #374151; cursor: pointer; }
+    .tab-btn.active { background: #1e3c72; color: #fff; border-color: #1e3c72; }
+
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); display: none; }
+    .card.active { display: block; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .card-top h2 { margin: 0; font-size: 1.05rem; color: #0f2b4f; }
+
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.data-table th { background: #1e3c72; color: #fff; padding: 10px 12px; text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+    table.data-table td { padding: 9px 12px; border-bottom: 1px solid #e5e7eb; vertical-align: middle; }
+    table.data-table tr:nth-child(even) td { background: #f9fafb; }
+    table.data-table tr.conflict-row td { background: #fef2f2 !important; }
+    table.data-table tr.locked-row td { background: #fffbeb !important; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-bad { background: #fee2e2; color: #991b1b; }
+    .badge-lock { background: #fef3c7; color: #92400e; }
+    .badge-jhs { background: #dbeafe; color: #1e40af; }
+    .badge-shs { background: #f3e8ff; color: #6b21a8; }
+
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 20px; }
+    .modal.show { display: flex; }
+    .modal-panel { background: #fff; border-radius: 12px; max-width: 540px; width: 100%; overflow: hidden; box-shadow: 0 24px 48px rgba(0,0,0,.22); }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h3 { margin: 0; font-size: 1rem; color: #0f2b4f; }
+    .modal-body { padding: 18px 20px; display: grid; gap: 12px; }
+    .modal-foot { padding: 12px 20px; border-top: 1px solid #e5e7eb; display: flex; justify-content: flex-end; gap: 8px; background: #fafbfc; }
+    .form-group label { display: block; font-size: 11.5px; font-weight: 700; color: #374151; text-transform: uppercase; margin-bottom: 5px; }
+    .form-group input, .form-group select { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13.5px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .log-box { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 12px; font-family: monospace; font-size: 12px; max-height: 360px; overflow-y: auto; }
+    .log-line { padding: 4px 0; border-bottom: 1px solid #1e293b; }
+
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: #111827; color: #fff; padding: 11px 20px; border-radius: 8px; font-size: 13.5px; font-weight: 600; opacity: 0; transition: all .25s; z-index: 10000; pointer-events: none; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.success { background: #059669; }
+    .toast.error { background: #b91c1c; }
+  </style>
+</head>
+<body>
+  <header class="pg-header">
+    <div class="pg-header-inner">
+      <div>
+        <h1>⚡ Class Program Automation Console</h1>
+        <div class="meta">
+          <span>JHS &amp; SHS Specialization Auto-Assign</span>
+          <span>•</span>
+          <span>Cross-Level Conflict Resolver</span>
+          <span>•</span>
+          <span>Admin Override &amp; Firestore Sync</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="program.html">📅 Section Program View</a>
+        <a href="admin-bulk.html">🚀 Bulk Tools</a>
+        <a href="sf1.html">← SF1</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="pg-container">
+    <div class="stats-grid">
+      <div class="stat-box"><div class="lbl">JHS / SHS Sections</div><div class="num" id="mStatSections">0</div></div>
+      <div class="stat-box"><div class="lbl">Faculty Pool</div><div class="num" id="mStatTeachers">0</div></div>
+      <div class="stat-box"><div class="lbl">Scheduled Slots</div><div class="num" id="mStatSlots">0</div></div>
+      <div class="stat-box"><div class="lbl">Locked Slots</div><div class="num" id="mStatLocked">0</div></div>
+      <div class="stat-box ok" id="mStatConflictBox"><div class="lbl">Cross-Level Conflicts</div><div class="num" id="mStatConflicts">0</div></div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn success" id="btnRunAutoAll">✨ One-Click Auto-Assign (JHS &amp; SHS)</button>
+      <button class="btn warning" id="btnRunAutoResolve">🛠️ Auto-Resolve Conflicts</button>
+      <button class="btn primary" id="btnSyncCloud">☁️ Sync to Firestore</button>
+      <button class="btn outline" id="btnDownloadCsv">📥 Export Portal CSV</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="sections">🏫 Grade Sections (Add/Edit/Delete)</button>
+      <button class="tab-btn" data-tab="teachers">👩‍🏫 Teachers &amp; Specializations</button>
+      <button class="tab-btn" data-tab="slots">📋 Schedule Slots &amp; Locks</button>
+      <button class="tab-btn" data-tab="logs">🧾 Audit Log</button>
+    </div>
+
+    <div id="tab-sections" class="card active">
+      <div class="card-top">
+        <h2>Grade Sections (JHS &amp; SHS)</h2>
+        <button class="btn primary small" id="btnNewSection">+ Add Grade Section</button>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr><th>Level</th><th>Grade</th><th>Section</th><th>Curriculum / Track</th><th>Adviser</th><th>Slots</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="secTbody"></tbody>
+      </table>
+    </div>
+
+    <div id="tab-teachers" class="card">
+      <div class="card-top">
+        <h2>Faculty Specializations &amp; Load Caps</h2>
+        <button class="btn primary small" id="btnNewTeacher">+ Add Teacher</button>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr><th>Teacher</th><th>Scope</th><th>Specializations</th><th>Max Hrs</th><th>Assigned</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="teachTbody"></tbody>
+      </table>
+    </div>
+
+    <div id="tab-slots" class="card">
+      <div class="card-top">
+        <h2>Generated &amp; Manual Schedule Slots</h2>
+        <span style="font-size:12px;color:#6b7280;">Lock any slot so Auto-Assign leaves your manual override untouched.</span>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr><th>Level</th><th>Section</th><th>Day</th><th>Time Slot</th><th>Subject</th><th>Teacher</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody id="slotsTbody"></tbody>
+      </table>
+    </div>
+
+    <div id="tab-logs" class="card">
+      <div class="card-top"><h2>Automation &amp; Admin Audit Log</h2></div>
+      <div class="log-box" id="logBox"></div>
+    </div>
+  </div>
+
+  <!-- Section Modal -->
+  <div class="modal" id="secModal">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="secModalTitle">Add Grade Section</h3>
+        <button class="btn small outline" data-close-sec>✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="secId" />
+        <div class="form-row">
+          <div class="form-group"><label>Level</label><select id="secLevel"><option value="JHS">JHS</option><option value="SHS">SHS</option></select></div>
+          <div class="form-group"><label>Grade</label><input type="text" id="secGrade" value="Grade 9" /></div>
+        </div>
+        <div class="form-group"><label>Section Name</label><input type="text" id="secName" placeholder="e.g., Grade 9 – Pearl" /></div>
+        <div class="form-group">
+          <label>Curriculum Template</label>
+          <select id="secTrack">
+            <option value="JHS_CORE">JHS Standard Curriculum</option>
+            <option value="SHS_TECHPRO">SHS TechPro / TVL Track</option>
+            <option value="SHS_ACAD">SHS Academic Track</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Class Adviser</label><select id="secAdviser"></select></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn outline" data-close-sec>Cancel</button>
+        <button class="btn success" id="btnSaveSec">Save Section</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Teacher Modal -->
+  <div class="modal" id="teachModal">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="teachModalTitle">Add Teacher</h3>
+        <button class="btn small outline" data-close-teach>✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="teachId" />
+        <div class="form-group"><label>Full Name</label><input type="text" id="teachName" /></div>
+        <div class="form-row">
+          <div class="form-group"><label>Scope</label><select id="teachScope"><option value="JHS">JHS</option><option value="SHS">SHS</option><option value="Both">Both</option></select></div>
+          <div class="form-group"><label>Max Weekly Hrs</label><input type="number" id="teachMaxHrs" value="24" min="1" max="40" /></div>
+        </div>
+        <div class="form-group"><label>Specializations (comma-separated)</label><input type="text" id="teachSpecs" placeholder="Mathematics, TLE, ARAL Program" /></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn outline" data-close-teach>Cancel</button>
+        <button class="btn success" id="btnSaveTeach">Save Teacher</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="assets/js/scphs_firestore_scheduler.js"></script>
+  <script type="module">
+    import { auth, db } from "./assets/js/firebase-config.js";
+    import { doc, getDoc, setDoc, collection, getDocs, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    window.SCPHS_FIREBASE = {
+      db,
+      auth,
+      fs: { doc, getDoc, setDoc, collection, getDocs, writeBatch, serverTimestamp }
+    };
+
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+    function toast(msg, type = "") {
+      const t = $("toast");
+      t.textContent = msg;
+      t.className = "toast show " + type;
+      setTimeout(() => { t.className = "toast"; }, 2800);
+    }
+
+    function renderAll() {
+      const st = window.SCPHS_SCHEDULER.getState();
+      if (!st) return;
+      const conflicts = window.SCPHS_SCHEDULER.getConflictIds();
+
+      $("mStatSections").textContent = st.sections.length;
+      $("mStatTeachers").textContent = st.teachers.length;
+      $("mStatSlots").textContent = st.slots.filter(s => s.teacher !== "Unassigned / Open").length;
+      $("mStatLocked").textContent = st.slots.filter(s => s.locked).length;
+      $("mStatConflicts").textContent = conflicts.size;
+      $("mStatConflictBox").className = "stat-box " + (conflicts.size === 0 ? "ok" : "bad");
+
+      $("secTbody").innerHTML = st.sections.map(sec => {
+        const cnt = st.slots.filter(s => s.sectionId === sec.id && s.teacher !== "Unassigned / Open").length;
+        return `<tr>
+          <td><span class="badge ${sec.level === "JHS" ? "badge-jhs" : "badge-shs"}">${esc(sec.level)}</span></td>
+          <td>${esc(sec.grade)}</td>
+          <td><strong>${esc(sec.name)}</strong></td>
+          <td>${esc(sec.track)}</td>
+          <td>${esc(sec.adviser || "—")}</td>
+          <td>${cnt}</td>
+          <td>
+            <button class="btn small primary" data-fill-sec="${esc(sec.id)}">⚡ Auto-Fill</button>
+            <button class="btn small outline" data-edit-sec="${esc(sec.id)}">Edit</button>
+            <button class="btn small danger" data-del-sec="${esc(sec.id)}">Delete</button>
+          </td>
+        </tr>`;
+      }).join("");
+
+      $("teachTbody").innerHTML = st.teachers.map(t => {
+        const hrs = window.SCPHS_SCHEDULER.getTeacherHours(t.name);
+        return `<tr>
+          <td><strong>${esc(t.name)}</strong></td>
+          <td>${esc(t.scope)}</td>
+          <td>${esc(t.specs.join(", "))}</td>
+          <td>${t.maxHrs}</td>
+          <td><strong>${hrs}</strong></td>
+          <td>
+            <button class="btn small outline" data-edit-teach="${esc(t.id)}">Edit</button>
+            <button class="btn small danger" data-del-teach="${esc(t.id)}">Delete</button>
+          </td>
+        </tr>`;
+      }).join("");
+
+      $("slotsTbody").innerHTML = st.slots.slice(0, 250).map(s => {
+        const sec = st.sections.find(x => x.id === s.sectionId) || { level: "—", name: s.sectionId };
+        const isConf = conflicts.has(s.id);
+        const rowCls = isConf ? "conflict-row" : (s.locked ? "locked-row" : "");
+        const stBadge = isConf
+          ? `<span class="badge badge-bad">CONFLICT</span>`
+          : (s.locked ? `<span class="badge badge-lock">LOCKED</span>` : `<span class="badge badge-ok">AUTO</span>`);
+        return `<tr class="${rowCls}">
+          <td>${esc(sec.level)}</td>
+          <td>${esc(sec.name)}</td>
+          <td>${esc(s.day)}</td>
+          <td>${esc(s.timeSlot)}</td>
+          <td><strong>${esc(s.subject)}</strong></td>
+          <td>${esc(s.teacher)}</td>
+          <td>${stBadge}</td>
+          <td><button class="btn small outline" data-toggle-lock="${esc(s.id)}">${s.locked ? "Unlock" : "Lock"}</button></td>
+        </tr>`;
+      }).join("");
+
+      $("logBox").innerHTML = (st.logs || []).map(l => `<div class="log-line">${esc(l)}</div>`).join("");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".card").forEach(c => c.classList.remove("active"));
+        btn.classList.add("active");
+        $("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    $("btnRunAutoAll").addEventListener("click", async () => {
+      const st = window.SCPHS_SCHEDULER.getState();
+      st.sections.forEach(sec => window.SCPHS_SCHEDULER.autoGenerateSectionById(sec.id, true));
+      window.SCPHS_SCHEDULER.autoResolveConflicts(false);
+      window.SCPHS_SCHEDULER.addLog("ADMIN-ONECLICK", `Auto-assigned all ${st.sections.length} JHS/SHS sections.`);
+      renderAll();
+      toast("✓ Auto-assigned JHS & SHS schedules", "success");
+    });
+
+    $("btnRunAutoResolve").addEventListener("click", () => {
+      window.SCPHS_SCHEDULER.autoResolveConflicts(false);
+      renderAll();
+      toast("✓ Conflict resolver finished", "success");
+    });
+
+    $("btnSyncCloud").addEventListener("click", async () => {
+      const res = await window.SCPHS_SCHEDULER.syncToFirestore();
+      renderAll();
+      toast(res.ok ? "✓ Synced to Firestore" : "⚠️ " + res.reason, res.ok ? "success" : "error");
+    });
+
+    $("btnDownloadCsv").addEventListener("click", () => {
+      const st = window.SCPHS_SCHEDULER.getState();
+      const conflicts = window.SCPHS_SCHEDULER.getConflictIds();
+      const lines = [["Level","Grade","Section","Day","Time_Slot","Subject","Teacher","Status"].join(",")];
+      st.slots.forEach(s => {
+        const sec = st.sections.find(x => x.id === s.sectionId) || { level: "", grade: "", name: "" };
+        lines.push([sec.level, sec.grade, sec.name, s.day, s.timeSlot, s.subject, s.teacher, conflicts.has(s.id) ? "CONFLICT" : "OK"]
+          .map(v => `"${String(v).replace(/"/g,'""')}"`).join(","));
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "SCPHS_JHS_SHS_Program.csv";
+      a.click();
+      toast("✓ CSV exported", "success");
+    });
+
+    function openSecModal(sec = null) {
+      const st = window.SCPHS_SCHEDULER.getState();
+      $("secAdviser").innerHTML = `<option value="">— None —</option>` +
+        st.teachers.map(t => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join("");
+      $("secModalTitle").textContent = sec ? "Edit Grade Section" : "Add Grade Section";
+      $("secId").value = sec ? sec.id : "";
+      $("secLevel").value = sec ? sec.level : "JHS";
+      $("secGrade").value = sec ? sec.grade : "Grade 9";
+      $("secName").value = sec ? sec.name : "";
+      $("secTrack").value = sec ? sec.track : "JHS_CORE";
+      $("secAdviser").value = sec ? (sec.adviser || "") : "";
+      $("secModal").classList.add("show");
+    }
+
+    $("btnNewSection").addEventListener("click", () => openSecModal(null));
+    document.querySelectorAll("[data-close-sec]").forEach(b => b.addEventListener("click", () => $("secModal").classList.remove("show")));
+
+    $("btnSaveSec").addEventListener("click", () => {
+      const st = window.SCPHS_SCHEDULER.getState();
+      const id = $("secId").value;
+      const payload = {
+        level: $("secLevel").value,
+        grade: $("secGrade").value.trim(),
+        name: $("secName").value.trim(),
+        track: $("secTrack").value,
+        adviser: $("secAdviser").value
+      };
+      if (!payload.name) return toast("⚠️ Section name required", "error");
+      let targetId = id;
+      if (id) {
+        const idx = st.sections.findIndex(s => s.id === id);
+        if (idx >= 0) st.sections[idx] = { ...st.sections[idx], ...payload };
+        window.SCPHS_SCHEDULER.addLog("ADMIN-SEC", `Updated section ${payload.name}`);
+      } else {
+        targetId = "sec_" + Math.random().toString(36).slice(2, 8);
+        st.sections.push({ id: targetId, ...payload });
+        window.SCPHS_SCHEDULER.addLog("ADMIN-SEC", `Added section ${payload.name}`);
+      }
+      window.SCPHS_SCHEDULER.autoGenerateSectionById(targetId, true);
+      $("secModal").classList.remove("show");
+      renderAll();
+      toast("✓ Section saved & auto-filled", "success");
+    });
+
+    function openTeachModal(t = null) {
+      $("teachModalTitle").textContent = t ? "Edit Teacher" : "Add Teacher";
+      $("teachId").value = t ? t.id : "";
+      $("teachName").value = t ? t.name : "";
+      $("teachScope").value = t ? t.scope : "Both";
+      $("teachMaxHrs").value = t ? t.maxHrs : 24;
+      $("teachSpecs").value = t ? t.specs.join(", ") : "";
+      $("teachModal").classList.add("show");
+    }
+
+    $("btnNewTeacher").addEventListener("click", () => openTeachModal(null));
+    document.querySelectorAll("[data-close-teach]").forEach(b => b.addEventListener("click", () => $("teachModal").classList.remove("show")));
+
+    $("btnSaveTeach").addEventListener("click", () => {
+      const st = window.SCPHS_SCHEDULER.getState();
+      const id = $("teachId").value;
+      const payload = {
+        name: $("teachName").value.trim(),
+        scope: $("teachScope").value,
+        maxHrs: Number($("teachMaxHrs").value) || 24,
+        specs: $("teachSpecs").value.split(",").map(x => x.trim()).filter(Boolean)
+      };
+      if (!payload.name) return toast("⚠️ Teacher name required", "error");
+      if (id) {
+        const idx = st.teachers.findIndex(x => x.id === id);
+        if (idx >= 0) st.teachers[idx] = { ...st.teachers[idx], ...payload };
+      } else {
+        st.teachers.push({ id: "t_" + Math.random().toString(36).slice(2, 8), ...payload });
+      }
+      window.SCPHS_SCHEDULER.addLog("ADMIN-TEACH", `Saved teacher ${payload.name}`);
+      $("teachModal").classList.remove("show");
+      renderAll();
+      toast("✓ Teacher saved", "success");
+    });
+
+    document.addEventListener("click", (e) => {
+      const st = window.SCPHS_SCHEDULER.getState();
+      if (!st) return;
+
+      const fillBtn = e.target.closest("[data-fill-sec]");
+      if (fillBtn) {
+        window.SCPHS_SCHEDULER.autoGenerateSectionById(fillBtn.dataset.fillSec, false);
+        renderAll();
+        toast("✓ Section auto-filled", "success");
+      }
+
+      const editSecBtn = e.target.closest("[data-edit-sec]");
+      if (editSecBtn) {
+        const sec = st.sections.find(s => s.id === editSecBtn.dataset.editSec);
+        if (sec) openSecModal(sec);
+      }
+
+      const delSecBtn = e.target.closest("[data-del-sec]");
+      if (delSecBtn) {
+        const secId = delSecBtn.dataset.delSec;
+        st.sections = st.sections.filter(s => s.id !== secId);
+        st.slots = st.slots.filter(s => s.sectionId !== secId);
+        window.SCPHS_SCHEDULER.addLog("ADMIN-DEL", `Deleted section ${secId}`);
+        renderAll();
+        toast("✓ Section deleted", "success");
+      }
+
+      const editTeachBtn = e.target.closest("[data-edit-teach]");
+      if (editTeachBtn) {
+        const t = st.teachers.find(x => x.id === editTeachBtn.dataset.editTeach);
+        if (t) openTeachModal(t);
+      }
+
+      const delTeachBtn = e.target.closest("[data-del-teach]");
+      if (delTeachBtn) {
+        const tId = delTeachBtn.dataset.delTeach;
+        const t = st.teachers.find(x => x.id === tId);
+        st.teachers = st.teachers.filter(x => x.id !== tId);
+        if (t) st.slots.forEach(s => { if (s.teacher === t.name) s.teacher = "Unassigned / Open"; });
+        renderAll();
+        toast("✓ Teacher removed", "success");
+      }
+
+      const lockBtn = e.target.closest("[data-toggle-lock]");
+      if (lockBtn) {
+        const slot = st.slots.find(s => s.id === lockBtn.dataset.toggleLock);
+        if (slot) {
+          slot.locked = !slot.locked;
+          renderAll();
+        }
+      }
+    });
+
+    await window.SCPHS_SCHEDULER.initSchedulerEngine(renderAll);
+  </script>
+</body>
+</html>
