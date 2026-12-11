@@ -356,7 +356,9 @@ function getConflictIds() {
   const conflicts = new Set();
   if (!state || !Array.isArray(state.slots)) return conflicts;
   state.slots.forEach((s) => {
-    if (!s.teacher || s.teacher === "Unassigned / Open" || s.isSplit) return;
+    const slotText = `${s.timeSlot || ""} ${s.subject || ""}`.toLowerCase();
+    const isSplitBlock = Boolean(s.isSplit) || /\b(aral|split|team)\b/.test(slotText);
+    if (!s.teacher || s.teacher === "Unassigned / Open" || isSplitBlock) return;
     const key = `${s.teacher}__${s.day}__${s.timeSlot}`;
     if (!map[key]) map[key] = [];
     map[key].push(s.id);
