@@ -193,6 +193,10 @@
       color: #1e3a8a;
       border: 1px solid #bfdbfe;
     }
+
+    /* 👇 SECURITY CSS 👇 */
+    .super-admin-only { display: none !important; }
+    body.is-super-admin .super-admin-only { display: inline-flex !important; }
   </style>
 </head>
 <body>
@@ -208,7 +212,7 @@
         <option value="Term 3" selected>Term 3</option>
       </select>
       <button id="refreshBtn">Refresh Load</button>
-      <button id="syncSeedBtn" class="primary">Sync Master Faculty to Firestore</button>
+      <button id="syncSeedBtn" class="primary super-admin-only">Sync Master Faculty to Firestore</button>
     </div>
   </header>
 
@@ -268,7 +272,7 @@
 
       <!-- Right: Manual Reassign + Balanced Auto-Assign & Approval -->
       <div style="display: grid; gap: 18px;">
-        <div class="card">
+        <div class="card super-admin-only" style="display: block;">
           <div class="card-header">
             <h2>Manual Subject Reassignment</h2>
           </div>
@@ -289,7 +293,7 @@
           <button id="manualReassignBtn" class="primary">Apply Manual Reassignment</button>
         </div>
 
-        <div class="card">
+        <div class="card super-admin-only" style="display: block;">
           <div class="card-header">
             <h2>Balanced Auto-Assignment & Approval</h2>
             <button id="generateDraftBtn" class="primary">Generate Balanced Draft</button>
@@ -301,7 +305,7 @@
           <button id="submitProposalBtn" class="success" disabled>Submit Draft for Approval</button>
         </div>
 
-        <div class="card">
+        <div class="card super-admin-only" style="display: block;">
           <div class="card-header">
             <h2>Pending Approval Queue</h2>
           </div>
@@ -323,6 +327,11 @@
       submitProposalForApproval,
       approveAndCommitProposal
     } from "./faculty-distributor.js";
+    
+    // 👇 IMPORTED ROLES FOR SECURITY 👇
+    import { auth } from "./assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getCurrentUserProfile } from "./assets/js/roles.js";
 
     // TODO: Replace with your project's Firebase config object
     const firebaseConfig = {
@@ -562,9 +571,28 @@
       await loadAll();
     });
 
-    // Initial render of directory from seed even before Firebase config is filled
-    loadAll().catch(() => {
-      setStatus("Update firebaseConfig in faculty-assignment.html to connect to Firestore.");
+    // 👇 SECURITY LOCK FOR FACULTY ASSIGNMENT CONSOLE 👇
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        setStatus("⚠️ Not signed in — please log in.");
+        setTimeout(() => { location.replace("login.html"); }, 1500);
+        return;
+      }
+
+      const profile = await getCurrentUserProfile();
+      const isSuperAdmin = profile?.isSuperAdmin === true;
+
+      if (isSuperAdmin) {
+        document.body.classList.add("is-super-admin");
+        // Initial render of directory from seed even before Firebase config is filled
+        loadAll().catch(() => {
+          setStatus("Update firebaseConfig in faculty-assignment.html to connect to Firestore.");
+        });
+      } else {
+        alert("Access Denied: This page is restricted to the Super Admin.");
+        location.replace("program.html");
+        return;
+      }
     });
   </script>
 </body>
