@@ -368,8 +368,12 @@
     .editor-only { display: none !important; }
     body.can-edit .editor-only { display: inline-flex !important; }
 
-    .admin-only { display: none !important; }
+        .admin-only { display: none !important; }
     body.is-admin .admin-only { display: inline-flex !important; }
+    
+    /* 👇 ADD THESE TWO LINES 👇 */
+    .super-admin-only { display: none !important; }
+    body.is-super-admin .super-admin-only { display: inline-flex !important; }
 
     @media (max-width: 640px) {
       .form-row { grid-template-columns: 1fr; }
@@ -690,7 +694,10 @@
     <div class="pg-header-inner">
       <div>
         <h1 id="pageTitle">📅 Class Program</h1>
-        <div class="meta" id="pageMeta"></div>
+          <div class="meta" id="pageMeta"></div>
+        <div id="readOnlyBadge" style="display:none; background:#fef2f2; color:#991b1b; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:bold; margin-top:8px; border:1px solid #fecaca;">
+          🔒 READ-ONLY (Super Admin access required to edit)
+        </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <a href="admin-bulk.html">🚀 Bulk Tools</a>
@@ -718,9 +725,9 @@
         <button class="btn primary" id="btnPrint">🖨 Print / Save as PDF</button>
         <button class="btn outline" id="btnExport">📥 Export to Excel</button>
         <button class="btn outline" id="btnRefresh">🔄 Refresh</button>
-        <button class="btn success editor-only" id="btnAutoAssign">✨ Auto-Assign Teachers</button>
-        <button class="btn warning admin-only" id="btnCopyTerm">📋 Copy from Term</button>
-        <button class="btn danger admin-only" id="btnClearTerm">🗑 Clear Term</button>
+        <button class="btn success super-admin-only" id="btnAutoAssign">✨ Auto-Assign Teachers</button>
+        <button class="btn warning super-admin-only" id="btnCopyTerm">📋 Copy from Term</button>
+        <button class="btn danger super-admin-only" id="btnClearTerm">🗑 Clear Term</button>
         <span id="entryCount" style="margin-left:auto;font-size:13px;color:#6b7280;align-self:center;"></span>
       </div>
 
@@ -1162,13 +1169,23 @@
         });
       }
 
-      const isAdmin = CURRENT_PROFILE?.primaryRole === "admin" || CURRENT_PROFILE?.isSuperAdmin;
-      const isAdviser = CLASS_INFO.adviserUid === CURRENT_USER.uid;
-      const canManageRoster = CURRENT_PROFILE?.permissions?.canManageRoster === true;
-      CAN_EDIT = isAdmin || isAdviser || (canManageRoster && (CLASS_INFO.teacherUids || []).includes(CURRENT_USER.uid));
+            // --- SECURITY LOCK: ONLY SUPER ADMIN CAN EDIT ---
+      const isSuperAdmin = CURRENT_PROFILE?.isSuperAdmin === true;
+      const isAdmin = CURRENT_PROFILE?.primaryRole === "admin" || isSuperAdmin; 
+      
+      // CAN_EDIT is now strictly locked to Super Admin
+      CAN_EDIT = isSuperAdmin; 
 
       if (CAN_EDIT) document.body.classList.add("can-edit");
       if (isAdmin) document.body.classList.add("is-admin");
+      if (isSuperAdmin) document.body.classList.add("is-super-admin");
+      
+      if (isAdmin && !isSuperAdmin) {
+        document.getElementById("readOnlyBadge").style.display = "inline-block"; // 👈 ADD THIS
+        setTimeout(() => {
+          toast("🔒 Read-Only Mode: Only the Super Admin can edit class programs.", "error");
+        }, 1000);
+      }
 
       try { TIME_SLOTS = await ensureTimeSlotsExist(); }
       catch { TIME_SLOTS = await loadTimeSlots() || []; }
