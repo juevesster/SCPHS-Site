@@ -187,6 +187,58 @@
     let ACTIVE_TIER = "ALL";
     let PLOT_ROWS = [];
 
+    const EXCLUDED_TEACHER_NAMES = new Set([
+      "visitors",
+      "visitors view",
+      "welcome to scphs",
+      "renee aleman",
+      "renee frances dela cruz aleman",
+    ]);
+
+    const NON_TEACHING_KEYWORDS = [
+      "guidance",
+      "counselor",
+      "counsellor",
+      "non-teaching",
+      "nonteaching",
+      "librarian",
+      "nurse",
+      "registrar",
+      "administrative officer",
+      "utility",
+      "guard",
+    ];
+
+    function isRealTeacherAccount(u) {
+      if (!u) return false;
+      const role = String(u.primaryRole || u.role || "student").toLowerCase();
+      if (!["teacher", "admin"].includes(role)) return false;
+      if (u.active === false || u.disabled === true || u.isPlaceholder === true) return false;
+      if (u.isTeacher === false || u.excludeFromSchedule === true || u.nonTeaching === true) return false;
+
+      const displayName = String(u.name || u.email || "").trim().toLowerCase();
+      if (!displayName || EXCLUDED_TEACHER_NAMES.has(displayName)) return false;
+      if (/^(visitor|visitors|test|demo|guest|welcome)\b/i.test(displayName)) return false;
+
+      const metaBlob = [
+        u.designation,
+        u.position,
+        u.title,
+        u.department,
+        u.staffType,
+        u.roleLabel,
+        ...(Array.isArray(u.roles) ? u.roles : []),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      if (NON_TEACHING_KEYWORDS.some(kw => metaBlob.includes(kw))) return false;
+      return true;
+    }
+
+    window.bkIsRealTeacher = isRealTeacherAccount;
+
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -202,7 +254,7 @@
       toastTimer = setTimeout(() => t.className = "bk-toast", 3000);
     }
 
-    window.bkHelpers = { $, esc, toast };
+    window.bkHelpers = { $, esc, toast, isRealTeacherAccount };
     window.bkToast = toast;
 
     function classifyTier(cls) {
@@ -411,9 +463,10 @@
 
       try {
         const userSnap = await getDocs(collection(db, "users"));
-        USERS = userSnap.docs
+        const allDocs = userSnap.docs
           .map(d => ({ uid: d.id, ...d.data() }))
           .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+        USERS = allDocs.filter(isRealTeacherAccount);
       } catch (e) {
         console.warn("[bulk-tools] Failed to load users:", e);
         USERS = [];
@@ -421,8 +474,9 @@
 
       window.bkClasses = CLASSES;
       window.bkUsers = USERS;
+      window.bkTeachers = USERS;
       buildMasterPlotData();
-      return { classes: CLASSES, users: USERS };
+      return { classes: CLASSES, users: USERS, teachers: USERS };
     }
 
     window.bkRefreshClasses = refreshWorkspaceData;
