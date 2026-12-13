@@ -1,5 +1,5 @@
 // ============================================================
-// program-parser.js — v4 (preserves cell newlines, clean TLE/subject splits, no false teacher extraction)
+// program-parser.js — v5 (table-scoped, colspan/rowspan-aware, time-anchored, multi-entry cell splits)
 // ============================================================
 
 (function () {
@@ -111,26 +111,38 @@
   }
 
   // ------------------------------------------------------------
-  // EXCEL
+  // EXCEL (prefers the sheet containing Monday–Friday schedule)
   // ------------------------------------------------------------
   async function extractExcelRows(file) {
     await ensureSheetJS();
     const buf = await file.arrayBuffer();
     const wb = window.XLSX.read(buf, { type: "array" });
-    const allRows = [];
-    wb.SheetNames.forEach(sheetName => {
+
+    const dayHeaderRx = /\b(MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|MON|TUE|WED|THU|FRI)\b/i;
+
+    for (const sheetName of wb.SheetNames) {
       const sheet = wb.Sheets[sheetName];
       const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false });
-      rows.forEach(row => {
-        const cleaned = row.map(c => c == null ? "" : String(c).replace(/\r\n/g, "\n").trim());
-        if (cleaned.some(c => c)) allRows.push(cleaned);
-      });
-    });
-    return allRows;
+      const cleanedRows = rows
+        .map(row => row.map(c => c == null ? "" : String(c).replace(/\r\n/g, "\n").trim()))
+        .filter(r => r.some(c => c));
+
+      const hasScheduleHeader = cleanedRows.some(r =>
+        r.filter(c => dayHeaderRx.test(c)).length >= 3
+      );
+      if (hasScheduleHeader) return cleanedRows;
+    }
+
+    // Fallback: first non-empty sheet
+    const firstSheet = wb.Sheets[wb.SheetNames[0]];
+    const rows = window.XLSX.utils.sheet_to_json(firstSheet, { header: 1, blankrows: false });
+    return rows
+      .map(row => row.map(c => c == null ? "" : String(c).replace(/\r\n/g, "\n").trim()))
+      .filter(r => r.some(c => c));
   }
 
   // ------------------------------------------------------------
-  // WORD → TABLE ROWS
+  // WORD → TABLE ROWS (expands colspan & rowspan accurately)
   // ------------------------------------------------------------
   async function extractWordTableRows(file) {
     await ensureMammoth();
@@ -138,40 +150,85 @@
     const result = await window.mammoth.convertToHtml({ arrayBuffer: buf });
     const html = result.value || "";
 
-    const tables = html.match(/<table[\s\S]*?<\/table>/gi) || [];
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const tables = Array.from(doc.querySelectorAll("table"));
     if (!tables.length) return null;
 
-    let biggest = "", maxCells = 0;
-    for (const t of tables) {
-      const cellCount = (t.match(/<td|<th/gi) || []).length;
-      if (cellCount > maxCells) { maxCells = cellCount; biggest = t; }
+    const dayHeaderRx = /\b(MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|MON|TUE|WED|THU|FRI)\b/i;
+
+    // Pick the table that actually holds the Monday–Friday day headers (and most cells if multiple)
+    let bestTable = null;
+    let bestScore = -1;
+
+    for (const tbl of tables) {
+      const text = tbl.textContent || "";
+      const dayMatches = (text.match(new RegExp(dayHeaderRx.source, "gi")) || []).length;
+      const cellCount = tbl.querySelectorAll("td, th").length;
+      const score = (dayMatches >= 3 ? 10000 : 0) + cellCount;
+      if (score > bestScore) {
+        bestScore = score;
+        bestTable = tbl;
+      }
     }
 
-    const rows = [];
-    const trMatches = biggest.match(/<tr[\s\S]*?<\/tr>/gi) || [];
-    for (const tr of trMatches) {
-      const cells = [];
-      const cellMatches = tr.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) || [];
-      for (const cell of cellMatches) {
-        const content = cell
-          .replace(/<\/t[dh]>/i, "")
-          .replace(/<t[dh][^>]*>/i, "")
+    if (!bestTable) return null;
+
+    // Expand colspan and rowspan into a true 2D grid so column indices never shift
+    const grid = [];
+    const spanMap = {}; // "r,c" -> text
+
+    const trs = Array.from(bestTable.querySelectorAll("tr"));
+    trs.forEach((tr, rIdx) => {
+      if (!grid[rIdx]) grid[rIdx] = [];
+      let cIdx = 0;
+
+      const cells = Array.from(tr.querySelectorAll("td, th"));
+      for (const cell of cells) {
+        while (spanMap[`${rIdx},${cIdx}`] !== undefined) {
+          grid[rIdx][cIdx] = spanMap[`${rIdx},${cIdx}`];
+          cIdx++;
+        }
+
+        const rawHtml = cell.innerHTML
           .replace(/<\/p>\s*<p[^>]*>/gi, "\n")
           .replace(/<br\s*\/?>/gi, "\n")
-          .replace(/<[^>]+>/g, " ")
-          .replace(/&nbsp;/g, " ")
-          .replace(/&amp;/g, "&")
-          .replace(/&lt;/g, "<")
-          .replace(/&gt;/g, ">")
+          .replace(/<[^>]+>/g, " ");
+
+        const tmp = document.createElement("textarea");
+        tmp.innerHTML = rawHtml;
+        const text = tmp.value
+          .replace(/\u00A0/g, " ")
           .replace(/\r\n/g, "\n")
           .replace(/[ \t]*\n[ \t]*/g, "\n")
           .replace(/[ \t]+/g, " ")
           .trim();
-        cells.push(content);
+
+        const colspan = Math.max(1, parseInt(cell.getAttribute("colspan") || "1", 10));
+        const rowspan = Math.max(1, parseInt(cell.getAttribute("rowspan") || "1", 10));
+
+        for (let dr = 0; dr < rowspan; dr++) {
+          for (let dc = 0; dc < colspan; dc++) {
+            const rr = rIdx + dr;
+            const cc = cIdx + dc;
+            if (dr === 0 && dc === 0) {
+              grid[rr][cc] = text;
+            } else {
+              // Keep merged horizontal break banners readable, avoid duplicating subject cells vertically
+              spanMap[`${rr},${cc}`] = dr === 0 ? text : "";
+            }
+          }
+        }
+
+        cIdx += colspan;
       }
-      if (cells.length) rows.push(cells);
-    }
-    return rows;
+
+      while (spanMap[`${rIdx},${cIdx}`] !== undefined) {
+        grid[rIdx][cIdx] = spanMap[`${rIdx},${cIdx}`];
+        cIdx++;
+      }
+    });
+
+    return grid.filter(r => r && r.some(c => c && c.trim()));
   }
 
   async function extractWordText(file) {
@@ -212,7 +269,7 @@
   }
 
   // ============================================================
-  // PARSE ROWS
+  // PARSE ROWS (Strictly anchored to each row's own time cell)
   // ============================================================
   function parseRows(rows, opts = {}) {
     const result = {
@@ -222,7 +279,13 @@
     };
 
     const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-    const DAY_RE = [/\bMONDAY\b|\bMON\b/i, /\bTUESDAY\b|\bTUE\b/i, /\bWEDNESDAY\b|\bWED\b/i, /\bTHURSDAY\b|\bTHU\b/i, /\bFRIDAY\b|\bFRI\b/i];
+    const DAY_RE = [
+      /\bMONDAY\b|\bMON\b/i,
+      /\bTUESDAY\b|\bTUE\b/i,
+      /\bWEDNESDAY\b|\bWED\b/i,
+      /\bTHURSDAY\b|\bTHU\b/i,
+      /\bFRIDAY\b|\bFRI\b/i,
+    ];
 
     let headerRowIdx = -1;
     let dayColumnMap = {};
@@ -233,10 +296,17 @@
       const map = {};
       for (let c = 0; c < row.length; c++) {
         for (let d = 0; d < DAY_RE.length; d++) {
-          if (DAY_RE[d].test(row[c])) { found++; map[DAY_NAMES[d]] = c; }
+          if (DAY_RE[d].test(row[c]) && map[DAY_NAMES[d]] === undefined) {
+            found++;
+            map[DAY_NAMES[d]] = c;
+          }
         }
       }
-      if (found >= 3) { headerRowIdx = r; dayColumnMap = map; break; }
+      if (found >= 3) {
+        headerRowIdx = r;
+        dayColumnMap = map;
+        break;
+      }
     }
 
     if (headerRowIdx === -1) {
@@ -248,10 +318,13 @@
 
     const timeRxScan = /(\d{1,2}):(\d{2})\s*(?:AM|PM)?\s*[-–—]\s*(\d{1,2}):(\d{2})/i;
     let timeCol = -1;
-    for (let r = headerRowIdx + 1; r < Math.min(rows.length, headerRowIdx + 5); r++) {
+    for (let r = headerRowIdx + 1; r < Math.min(rows.length, headerRowIdx + 6); r++) {
       const row = rows[r];
       for (let c = 0; c < row.length; c++) {
-        if (timeRxScan.test(row[c] || "")) { timeCol = c; break; }
+        if (timeRxScan.test(row[c] || "")) {
+          timeCol = c;
+          break;
+        }
       }
       if (timeCol >= 0) break;
     }
@@ -271,7 +344,14 @@
       const row = rows[r];
       if (!row || !row.length) continue;
 
-      const timeCell = row[timeCol] || row[0] || "";
+      // Stop if we hit a summary table or signatory block below the schedule grid
+      const rowJoined = row.join(" ");
+      if (/^(prepared by|reviewed by|approved|subject\s+teacher\s+hrs|weekly\s+subject)/i.test(rowJoined.trim())) {
+        break;
+      }
+
+      // Only read the time from the dedicated time column (or col 0 if timeCol is 0)
+      const timeCell = String(row[timeCol] || "").trim();
       const timeMatch = timeCell.match(timeRx);
       if (!timeMatch) continue;
 
@@ -283,6 +363,9 @@
         slotsSeen.set(slotKey, { start, end, label: guessSlotLabel(start, end) });
       }
 
+      // Skip non-teaching time windows even if merged banner text sits in day columns
+      if (isNonTeachingWindow(start, end)) continue;
+
       for (const [day, col] of Object.entries(dayColumnMap)) {
         const cell = row[col] || "";
         if (!cell || !cell.trim()) continue;
@@ -292,17 +375,18 @@
         const upper = cell.toUpperCase().trim();
         if (/^(FLAG|HEALTH BREAK|LUNCH BREAK|RECESS|CLASSROOM|ZONE|CLEANING)/i.test(upper)) continue;
 
-        const parsed = parseCellContent(cell);
-        if (!parsed) continue;
-
-        result.entries.push({
-          day,
-          slotStart: start,
-          slotEnd: end,
-          subject: parsed.subject,
-          teacher: parsed.teacher,
-          specialization: parsed.specialization,
-        });
+        const parsedList = parseCellEntries(cell);
+        for (const parsed of parsedList) {
+          result.entries.push({
+            day,
+            slotStart: start,
+            slotEnd: end,
+            timeKey: slotKey,
+            subject: parsed.subject,
+            teacher: parsed.teacher,
+            specialization: parsed.specialization,
+          });
+        }
       }
     }
 
@@ -336,7 +420,13 @@
     };
 
     const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-    const DAY_RE = [/\bMONDAY\b|\bMON\b/i, /\bTUESDAY\b|\bTUE\b/i, /\bWEDNESDAY\b|\bWED\b/i, /\bTHURSDAY\b|\bTHU\b/i, /\bFRIDAY\b|\bFRI\b/i];
+    const DAY_RE = [
+      /\bMONDAY\b|\bMON\b/i,
+      /\bTUESDAY\b|\bTUE\b/i,
+      /\bWEDNESDAY\b|\bWED\b/i,
+      /\bTHURSDAY\b|\bTHU\b/i,
+      /\bFRIDAY\b|\bFRI\b/i,
+    ];
 
     let dayRowIndex = -1, dayMap = {};
     for (let i = 0; i < lines.length; i++) {
@@ -370,6 +460,8 @@
         slotsSeen.set(slotKey, { start, end, label: guessSlotLabel(start, end) });
       }
 
+      if (isNonTeachingWindow(start, end)) continue;
+
       const rest = line.replace(timeRx, "").trim();
       const cells = rest.split(/\t|\s{3,}/).filter(c => c.trim());
       if (!cells.length) continue;
@@ -378,17 +470,18 @@
       for (let d = 0; d < days.length; d++) {
         const cell = cells[d] || "";
         if (!cell.trim()) continue;
-        const parsed = parseCellContent(cell);
-        if (!parsed) continue;
-
-        result.entries.push({
-          day: days[d],
-          slotStart: start,
-          slotEnd: end,
-          subject: parsed.subject,
-          teacher: parsed.teacher,
-          specialization: parsed.specialization,
-        });
+        const parsedList = parseCellEntries(cell);
+        for (const parsed of parsedList) {
+          result.entries.push({
+            day: days[d],
+            slotStart: start,
+            slotEnd: end,
+            timeKey: slotKey,
+            subject: parsed.subject,
+            teacher: parsed.teacher,
+            specialization: parsed.specialization,
+          });
+        }
       }
     }
 
@@ -396,6 +489,14 @@
     result.stats.slotsFound = result.timeSlots.length;
     result.stats.entriesFound = result.entries.length;
     return result;
+  }
+
+  function isNonTeachingWindow(start, end) {
+    return (
+      (start === "07:20" && end === "07:45") ||
+      (start === "09:45" && end === "10:00") ||
+      (start === "12:00" && end === "13:00")
+    );
   }
 
   // Non-teacher phrases that appear inside schedule cells (activities, tracks, labels)
@@ -409,15 +510,19 @@
 
     if (!t) return "";
     if (NON_TEACHER_PHRASE_RX.test(t)) return "";
-    // Must contain at least two words (e.g., "Juan Dela Cruz" or "A. Manuel") to be a person's name
     if (t.split(/\s+/).length < 2) return "";
     return t;
+  }
+
+  // Supports 1 or multiple subject+teacher blocks inside a single cell (e.g., TLE Team Split + English)
+  function parseCellEntries(cell) {
+    const single = parseCellContent(cell);
+    return single ? [single] : [];
   }
 
   function parseCellContent(cell) {
     if (!cell || !cell.trim()) return null;
 
-    // Preserve line breaks while normalizing horizontal whitespace per line
     const rawLines = String(cell)
       .replace(/\r\n/g, "\n")
       .split("\n")
@@ -432,7 +537,6 @@
     let subject = "";
     let teacher = "";
 
-    // Method 1: Multi-line cell (line 1 = subject, line 2+ = teacher unless it's a sub-label/activity)
     if (rawLines.length >= 2) {
       subject = rawLines[0];
       const rest = rawLines.slice(1).join(" ").trim();
@@ -448,12 +552,10 @@
     } else {
       const s = rawLines[0];
 
-      // Full-cell standalone activities/subjects with no teacher
       if (/^(Collaborative\s+Expertise\s+Session|Homeroom\s+Guidance\s+Program|ARAL\s+Program|Sports\s+Facilitators?|Scouting|Scouts)$/i.test(s)) {
         subject = s;
         teacher = "";
       } else {
-        // Longer/qualified subjects MUST come before short prefixes like "TLE" or "AP"
         const KNOWN_SUBJECTS = [
           "Collaborative Expertise Session",
           "Homeroom Guidance Program",
@@ -463,6 +565,7 @@
           "Sports Facilitators",
           "Values Education",
           "Journalism/DFOT",
+          "TLE Team Split",
           "ARAL Program",
           "Mathematics",
           "Filipino",
@@ -482,6 +585,7 @@
           "Scouts",
           "DFOT",
           "ARAL",
+          "HGP",
           "TLE",
           "ESP",
           "AP",
@@ -489,7 +593,6 @@
 
         let matched = false;
         for (const subj of KNOWN_SUBJECTS) {
-          // Match subject optionally followed by specialization qualifier like "TLE - Cookery" or "TLE (IA)"
           const re = new RegExp(
             "^(" + escapeRx(subj) + "(?:\\s*[-–—\\/]\\s*(?:Cookery|Dressmaking|Electronics|Carpentry|ICT|Automotive|Welding|Plumbing|Masonry|AFA|FCS|IA)|\\s*\\([^)]+\\))?)(?:\\s+(.+))?$",
             "i"
@@ -503,9 +606,8 @@
           }
         }
 
-        // Fallback: split before trailing proper name (e.g., "Airish J. Manuel" or "Joan B. Dayag")
         if (!matched) {
-          const nameRx = /\s+([A-Z][a-z]+(?:\s+[A-Z]\.?)+\s+[A-Z][a-z]+)\s*$/;
+          const nameRx = /\s+\(?([A-Z][a-z]+(?:\s+[A-Z]\.?)+\s+[A-Z][a-z]+)\)?\s*$/;
           const m = s.match(nameRx);
           if (m) {
             subject = s.slice(0, m.index).trim();
