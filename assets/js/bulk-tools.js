@@ -19,6 +19,24 @@
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
 
+  const NON_TEACHER_PHRASE_RX = /^(?:expertise\s+session|collaborative\s+expertise(?:\s+session)?|sports\s+facilitators?|homeroom\s+guidance(?:\s+program)?|guidance\s+program|aral\s+program|health\s+break|lunch\s+break|flag\s+ceremony|cookery|dressmaking|electronics|carpentry|ict|automotive|welding|plumbing|masonry|afa|fcs|ia|tba|tbd|unassigned|none|n\/a|-+|–+|—+)$/i;
+
+  function sanitizeTeacherCandidate(rawTeacher) {
+    const t = String(rawTeacher || "")
+      .replace(/^(Teacher|Tchr)[:\s]+/i, "")
+      .replace(/^[\-\–\—:\/\(\)\[\]]+|[\-\–\—:\/\(\)\[\]]+$/g, "")
+      .trim();
+
+    if (!t) return "";
+    if (NON_TEACHER_PHRASE_RX.test(t)) return "";
+    if (t.split(/\s+/).length < 2) return "";
+    return t;
+  }
+
+  function escapeRx(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
   // ============================================================
   // LIBRARY LOADERS
   // ============================================================
@@ -50,13 +68,13 @@
     if (!main) return;
 
     const classes = window.bkClasses || [];
-    const users = window.bkUsers || [];
+    const teachers = window.bkTeachers || window.bkUsers || [];
 
     main.innerHTML = `
       <div class="bk-status-strip">
         <div class="bk-status-pills">
           <span class="bk-pill">🏫 ${classes.length} Classes</span>
-          <span class="bk-pill">👥 ${users.length} Users</span>
+          <span class="bk-pill">👩‍🏫 ${teachers.length} Teachers</span>
         </div>
         <span>DepEd DO No. 005, s. 2024 &amp; DO No. 009 / 17, s. 2026</span>
       </div>
@@ -271,13 +289,15 @@
         const content = cell
           .replace(/<\/t[dh]>/i, "")
           .replace(/<t[dh][^>]*>/i, "")
+          .replace(/<\/p>\s*<p[^>]*>/gi, "\n")
           .replace(/<br\s*\/?>/gi, "\n")
           .replace(/<[^>]+>/g, " ")
           .replace(/&nbsp;/g, " ")
           .replace(/&amp;/g, "&")
           .replace(/&lt;/g, "<")
           .replace(/&gt;/g, ">")
-          .replace(/\s*\n\s*/g, "\n")
+          .replace(/\r\n/g, "\n")
+          .replace(/[ \t]*\n[ \t]*/g, "\n")
           .replace(/[ \t]+/g, " ")
           .trim();
         cells.push(content);
@@ -393,7 +413,7 @@
         parsedSheets = wb.SheetNames.map(name => {
           const sheet = wb.Sheets[name];
           const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false })
-            .map(row => row.map(c => (c == null ? "" : String(c).trim())));
+            .map(row => row.map(c => (c == null ? "" : String(c).replace(/\r\n/g, "\n").trim())));
           const matched = matchSheetToClass(name, classes);
           const { entries, warnings } = extractEntriesFromRows(rows);
           return {
@@ -616,28 +636,98 @@
   }
 
   function parseCell(cell) {
-    const s = String(cell || "").replace(/\s+/g, " ").trim();
-    if (!s || /^(FLAG|HEALTH BREAK|LUNCH|RECESS|CLASSROOM|ZONE|CLEANING)/i.test(s)) return null;
+    const rawLines = String(cell || "")
+      .replace(/\r\n/g, "\n")
+      .split("\n")
+      .map(line => line.replace(/[ \t]+/g, " ").trim())
+      .filter(Boolean);
+
+    if (!rawLines.length) return null;
+    const joined = rawLines.join(" ");
+    if (/^(FLAG|HEALTH BREAK|LUNCH|RECESS|CLASSROOM|ZONE|CLEANING)/i.test(joined)) return null;
 
     let subject = "";
     let teacher = "";
 
-    if (String(cell).includes("\n")) {
-      const parts = String(cell).split("\n").map(x => x.trim()).filter(Boolean);
-      subject = parts[0] || "";
-      teacher = parts.slice(1).join(" ");
-    } else {
-      const parts = s.split(/\s{2,}/).map(x => x.trim()).filter(Boolean);
-      if (parts.length >= 2) {
-        subject = parts[0];
-        teacher = parts.slice(1).join(" ");
+    if (rawLines.length >= 2) {
+      subject = rawLines[0];
+      const rest = rawLines.slice(1).join(" ").trim();
+      if (NON_TEACHER_PHRASE_RX.test(rest)) {
+        subject = `${subject} — ${rest}`;
+        teacher = "";
       } else {
+        teacher = sanitizeTeacherCandidate(rest);
+        if (!teacher && rest) {
+          subject = `${subject} (${rest})`;
+        }
+      }
+    } else {
+      const s = rawLines[0];
+      if (/^(Collaborative\s+Expertise\s+Session|Homeroom\s+Guidance\s+Program|ARAL\s+Program|Sports\s+Facilitators?|Scouting|Scouts)$/i.test(s)) {
         subject = s;
+        teacher = "";
+      } else {
+        const KNOWN_SUBJECTS = [
+          "Collaborative Expertise Session",
+          "Homeroom Guidance Program",
+          "Edukasyon sa Pagpapakatao",
+          "Araling Panlipunan",
+          "Physical Education",
+          "Sports Facilitators",
+          "Values Education",
+          "Journalism/DFOT",
+          "ARAL Program",
+          "Mathematics",
+          "Filipino",
+          "English",
+          "Science",
+          "Journalism",
+          "Makabayan",
+          "Scouting",
+          "Reading",
+          "Writing",
+          "Health",
+          "MAPEH",
+          "Music",
+          "Arts",
+          "SPORTS",
+          "Sports",
+          "Scouts",
+          "DFOT",
+          "ARAL",
+          "TLE",
+          "ESP",
+          "AP",
+        ];
+
+        let matched = false;
+        for (const subj of KNOWN_SUBJECTS) {
+          const re = new RegExp(
+            "^(" + escapeRx(subj) + "(?:\\s*[-–—\\/]\\s*(?:Cookery|Dressmaking|Electronics|Carpentry|ICT|Automotive|Welding|Plumbing|Masonry|AFA|FCS|IA)|\\s*\\([^)]+\\))?)(?:\\s+(.+))?$",
+            "i"
+          );
+          const m = s.match(re);
+          if (m) {
+            subject = m[1].trim();
+            teacher = sanitizeTeacherCandidate(m[2] || "");
+            matched = true;
+            break;
+          }
+        }
+
+        if (!matched) {
+          const parts = s.split(/\s{2,}/).map(x => x.trim()).filter(Boolean);
+          if (parts.length >= 2) {
+            subject = parts[0];
+            teacher = sanitizeTeacherCandidate(parts.slice(1).join(" "));
+          } else {
+            subject = s;
+          }
+        }
       }
     }
 
     subject = subject.replace(/^[●○•\-\*]\s*/, "").trim();
-    teacher = teacher.replace(/^(Teacher|Tchr)[:\s]+/i, "").trim();
 
     const specMatch = subject.match(
       /(Cookery|Dressmaking|Electronics|Carpentry|ICT|Automotive|Welding|Plumbing|Masonry|AFA|FCS|IA)/i

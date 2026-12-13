@@ -13,6 +13,59 @@
     MAX_OVERLOAD_WEEKLY_MINS: 600,  // +10.00 hrs/week (+2.00 hrs/day) overload ceiling
   };
 
+  const EXCLUDED_TEACHER_NAMES = new Set([
+    "visitors",
+    "visitors view",
+    "welcome to scphs",
+    "renee aleman",
+    "renee frances dela cruz aleman",
+  ]);
+
+  const NON_TEACHING_KEYWORDS = [
+    "guidance",
+    "counselor",
+    "counsellor",
+    "non-teaching",
+    "nonteaching",
+    "librarian",
+    "nurse",
+    "registrar",
+    "administrative officer",
+    "utility",
+    "guard",
+  ];
+
+  function isRealTeacherAccount(u) {
+    if (typeof window.bkIsRealTeacher === "function") {
+      return window.bkIsRealTeacher(u);
+    }
+    if (!u) return false;
+    const role = String(u.primaryRole || u.role || "student").toLowerCase();
+    if (!["teacher", "admin"].includes(role)) return false;
+    if (u.active === false || u.disabled === true || u.isPlaceholder === true) return false;
+    if (u.isTeacher === false || u.excludeFromSchedule === true || u.nonTeaching === true) return false;
+
+    const displayName = String(u.name || u.email || "").trim().toLowerCase();
+    if (!displayName || EXCLUDED_TEACHER_NAMES.has(displayName)) return false;
+    if (/^(visitor|visitors|test|demo|guest|welcome)\b/i.test(displayName)) return false;
+
+    const metaBlob = [
+      u.designation,
+      u.position,
+      u.title,
+      u.department,
+      u.staffType,
+      u.roleLabel,
+      ...(Array.isArray(u.roles) ? u.roles : []),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    if (NON_TEACHING_KEYWORDS.some(kw => metaBlob.includes(kw))) return false;
+    return true;
+  }
+
   async function getFirestoreDeps() {
     const { db } = await import("./firebase-config.js");
     const fs = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
@@ -38,7 +91,9 @@
     ]);
 
     const subjects = subjSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-    const users = userSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
+    const users = userSnap.docs
+      .map(d => ({ uid: d.id, ...d.data() }))
+      .filter(isRealTeacherAccount);
 
     return { slots, subjects, users };
   }
@@ -84,11 +139,31 @@
     if (!clean) return { uid: "", name: "" };
 
     const lower = clean.toLowerCase();
-    const hit = users.find(
+    if (EXCLUDED_TEACHER_NAMES.has(lower)) {
+      return { uid: "", name: clean };
+    }
+
+    const eligibleUsers = (users || []).filter(isRealTeacherAccount);
+
+    // 1. Exact full name or email match
+    let hit = eligibleUsers.find(
       u =>
-        String(u.name || "").toLowerCase() === lower ||
-        String(u.email || "").toLowerCase() === lower
+        String(u.name || "").toLowerCase().trim() === lower ||
+        String(u.email || "").toLowerCase().trim() === lower
     );
+
+    // 2. Unambiguous exact last-name token match
+    if (!hit) {
+      const parts = lower.split(/\s+/).filter(Boolean);
+      const last = parts[parts.length - 1];
+      if (last && last.length > 2) {
+        const candidates = eligibleUsers.filter(u => {
+          const uTokens = String(u.name || "").toLowerCase().trim().split(/\s+/);
+          return uTokens.includes(last);
+        });
+        if (candidates.length === 1) hit = candidates[0];
+      }
+    }
 
     return hit ? { uid: hit.uid, name: hit.name || clean } : { uid: "", name: clean };
   }
@@ -297,7 +372,7 @@
 
     const teacherLoads = new Map();
     users
-      .filter(u => ["teacher", "admin"].includes(u.primaryRole || u.role))
+      .filter(isRealTeacherAccount)
       .forEach(u => {
         const isAdviser = allClasses.some(c => c.adviserUid === u.uid);
         teacherLoads.set(u.uid, {
@@ -377,7 +452,7 @@
         let chosenName = "";
         let source = "unassigned";
 
-        const prevTeacher = e.teacherUid
+        const prevTeacher = e.teacherUid && teacherLoads.has(e.teacherUid)
           ? { uid: e.teacherUid, name: e.teacherName }
           : resolveTeacher(e.teacherName, users);
 

@@ -1,5 +1,5 @@
 // ============================================================
-// program-parser.js — v3 (with diagnostics)
+// program-parser.js — v4 (preserves cell newlines, clean TLE/subject splits, no false teacher extraction)
 // ============================================================
 
 (function () {
@@ -56,7 +56,7 @@
         diag.rowsFound = rows.length;
         diag.first5Rows = rows.slice(0, 5);
         const result = parseRows(rows, opts);
-        result.diagnostics = diag;
+        result.diagnostics = { ...diag, ...(result.diagnostics || {}) };
         return result;
       }
 
@@ -67,14 +67,13 @@
         diag.first5Rows = rows ? rows.slice(0, 5) : [];
         if (rows && rows.length) {
           const result = parseRows(rows, opts);
-          result.diagnostics = diag;
+          result.diagnostics = { ...diag, ...(result.diagnostics || {}) };
           return result;
         }
-        // fallback to plain text
         diag.extractMethod = "word-text-fallback";
         const text = await extractWordText(source);
         const result = parseText(text, opts);
-        result.diagnostics = diag;
+        result.diagnostics = { ...diag, ...(result.diagnostics || {}) };
         return result;
       }
 
@@ -84,7 +83,7 @@
         diag.rowsFound = lines.length;
         diag.first5Rows = lines.slice(0, 5).map(l => [l]);
         const result = parseLines(lines, opts);
-        result.diagnostics = diag;
+        result.diagnostics = { ...diag, ...(result.diagnostics || {}) };
         return result;
       }
 
@@ -92,7 +91,7 @@
         diag.extractMethod = "text";
         const text = await source.text();
         const result = parseText(text, opts);
-        result.diagnostics = diag;
+        result.diagnostics = { ...diag, ...(result.diagnostics || {}) };
         return result;
       }
 
@@ -104,7 +103,7 @@
       diag.extractMethod = "paste";
       diag.fileType = "pasted-text";
       const result = parseText(source, opts);
-      result.diagnostics = diag;
+      result.diagnostics = { ...diag, ...(result.diagnostics || {}) };
       return result;
     }
 
@@ -123,7 +122,7 @@
       const sheet = wb.Sheets[sheetName];
       const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false });
       rows.forEach(row => {
-        const cleaned = row.map(c => c == null ? "" : String(c).trim());
+        const cleaned = row.map(c => c == null ? "" : String(c).replace(/\r\n/g, "\n").trim());
         if (cleaned.some(c => c)) allRows.push(cleaned);
       });
     });
@@ -154,16 +153,18 @@
       const cells = [];
       const cellMatches = tr.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) || [];
       for (const cell of cellMatches) {
-        let content = cell
+        const content = cell
           .replace(/<\/t[dh]>/i, "")
           .replace(/<t[dh][^>]*>/i, "")
+          .replace(/<\/p>\s*<p[^>]*>/gi, "\n")
           .replace(/<br\s*\/?>/gi, "\n")
           .replace(/<[^>]+>/g, " ")
           .replace(/&nbsp;/g, " ")
           .replace(/&amp;/g, "&")
           .replace(/&lt;/g, "<")
           .replace(/&gt;/g, ">")
-          .replace(/\s*\n\s*/g, "\n")
+          .replace(/\r\n/g, "\n")
+          .replace(/[ \t]*\n[ \t]*/g, "\n")
           .replace(/[ \t]+/g, " ")
           .trim();
         cells.push(content);
@@ -207,7 +208,7 @@
   }
 
   function cleanLine(line) {
-    return String(line || "").replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
+    return String(line || "").replace(/\u00A0/g, " ").replace(/[ \t]+/g, " ").trim();
   }
 
   // ============================================================
@@ -245,7 +246,6 @@
 
     result.stats.daysFound = Object.keys(dayColumnMap).length;
 
-    // Detect time column by content
     const timeRxScan = /(\d{1,2}):(\d{2})\s*(?:AM|PM)?\s*[-–—]\s*(\d{1,2}):(\d{2})/i;
     let timeCol = -1;
     for (let r = headerRowIdx + 1; r < Math.min(rows.length, headerRowIdx + 5); r++) {
@@ -284,7 +284,7 @@
       }
 
       for (const [day, col] of Object.entries(dayColumnMap)) {
-        let cell = row[col] || "";
+        const cell = row[col] || "";
         if (!cell || !cell.trim()) continue;
         if (col === minColIdx) continue;
         if (/^\d+\s*(min|minutes?|mins?)\b/i.test(cell.trim())) continue;
@@ -310,7 +310,6 @@
     result.stats.slotsFound = result.timeSlots.length;
     result.stats.entriesFound = result.entries.length;
 
-    // Attach diagnostic info to result
     result.diagnostics = {
       headerRowIdx,
       timeColIdx: timeCol,
@@ -399,107 +398,159 @@
     return result;
   }
 
+  // Non-teacher phrases that appear inside schedule cells (activities, tracks, labels)
+  const NON_TEACHER_PHRASE_RX = /^(?:expertise\s+session|collaborative\s+expertise(?:\s+session)?|sports\s+facilitators?|homeroom\s+guidance(?:\s+program)?|guidance\s+program|aral\s+program|health\s+break|lunch\s+break|flag\s+ceremony|cookery|dressmaking|electronics|carpentry|ict|automotive|welding|plumbing|masonry|afa|fcs|ia|tba|tbd|unassigned|none|n\/a|-+|–+|—+)$/i;
+
+  function sanitizeTeacherCandidate(rawTeacher) {
+    let t = String(rawTeacher || "")
+      .replace(/^(Teacher|Tchr)[:\s]+/i, "")
+      .replace(/^[\-\–\—:\/\(\)\[\]]+|[\-\–\—:\/\(\)\[\]]+$/g, "")
+      .trim();
+
+    if (!t) return "";
+    if (NON_TEACHER_PHRASE_RX.test(t)) return "";
+    // Must contain at least two words (e.g., "Juan Dela Cruz" or "A. Manuel") to be a person's name
+    if (t.split(/\s+/).length < 2) return "";
+    return t;
+  }
+
   function parseCellContent(cell) {
-  if (!cell || !cell.trim()) return null;
-  let s = String(cell).replace(/\s+/g, " ").trim();
-  if (/^(FLAG|HEALTH BREAK|LUNCH|RECESS|CLASSROOM|ZONE|CLEANING)/i.test(s)) return null;
+    if (!cell || !cell.trim()) return null;
 
-  let subject = "", teacher = "";
+    // Preserve line breaks while normalizing horizontal whitespace per line
+    const rawLines = String(cell)
+      .replace(/\r\n/g, "\n")
+      .split("\n")
+      .map(line => line.replace(/[ \t]+/g, " ").trim())
+      .filter(Boolean);
 
-  // Method 1: newline-split (ideal — from proper <br>)
-  if (s.includes("\n")) {
-    const parts = s.split("\n").map(x => x.trim()).filter(Boolean);
-    subject = parts[0] || "";
-    teacher = parts.slice(1).join(" ");
-  } else {
-    // Method 2: split on "Subject TeacherName" pattern
-    // Subjects typically end when a capitalized name with a period follows
-    // e.g., "Filipino Airish J. Manuel" → ["Filipino", "Airish J. Manuel"]
+    if (!rawLines.length) return null;
 
-    // Known subject names (add more as needed)
-    const KNOWN_SUBJECTS = [
-      "Homeroom Guidance Program", "Araling Panlipunan",
-      "Mathematics", "English", "Filipino", "Science",
-      "ESP", "Edukasyon sa Pagpapakatao", "MAPEH", "TLE", "AP",
-      "ARAL Program", "ARAL", "SPORTS", "Scouts", "Scouting",
-      "Journalism", "Journalism/DFOT", "DFOT",
-      "Collaborative Expertise Session",
-      "Reading", "Writing", "Values Education",
-      "Makabayan", "Music", "Arts", "Physical Education", "Health",
-      "Sports Facilitators", "Sports"
-    ];
+    const joined = rawLines.join(" ");
+    if (/^(FLAG|HEALTH BREAK|LUNCH|RECESS|CLASSROOM|ZONE|CLEANING)/i.test(joined)) return null;
 
-    // Try matching a known subject at the start
-    let matched = false;
-    for (const subj of KNOWN_SUBJECTS) {
-      const re = new RegExp("^" + escapeRx(subj) + "\\s+(.+)$", "i");
-      const m = s.match(re);
-      if (m) {
-        subject = subj;
-        teacher = m[1].trim();
-        matched = true;
-        break;
-      }
-    }
+    let subject = "";
+    let teacher = "";
 
-    // Fallback: split before first capital-name pattern (X. Yyyyy)
-    if (!matched) {
-      const nameRx = /\s+([A-Z][a-z]+(?:\s+[A-Z]\.?)?\s+[A-Z][a-z]+)\s*$/;
-      const m = s.match(nameRx);
-      if (m) {
-        subject = s.slice(0, m.index).trim();
-        teacher = m[1].trim();
+    // Method 1: Multi-line cell (line 1 = subject, line 2+ = teacher unless it's a sub-label/activity)
+    if (rawLines.length >= 2) {
+      subject = rawLines[0];
+      const rest = rawLines.slice(1).join(" ").trim();
+      if (NON_TEACHER_PHRASE_RX.test(rest)) {
+        subject = `${subject} — ${rest}`;
+        teacher = "";
       } else {
-        // Last resort: 2+ spaces split
-        const parts = s.split(/\s{2,}/).map(x => x.trim()).filter(Boolean);
-        if (parts.length >= 2) {
-          subject = parts[0];
-          teacher = parts.slice(1).join(" ");
-        } else {
-          subject = s;
+        teacher = sanitizeTeacherCandidate(rest);
+        if (!teacher && rest) {
+          subject = `${subject} (${rest})`;
+        }
+      }
+    } else {
+      const s = rawLines[0];
+
+      // Full-cell standalone activities/subjects with no teacher
+      if (/^(Collaborative\s+Expertise\s+Session|Homeroom\s+Guidance\s+Program|ARAL\s+Program|Sports\s+Facilitators?|Scouting|Scouts)$/i.test(s)) {
+        subject = s;
+        teacher = "";
+      } else {
+        // Longer/qualified subjects MUST come before short prefixes like "TLE" or "AP"
+        const KNOWN_SUBJECTS = [
+          "Collaborative Expertise Session",
+          "Homeroom Guidance Program",
+          "Edukasyon sa Pagpapakatao",
+          "Araling Panlipunan",
+          "Physical Education",
+          "Sports Facilitators",
+          "Values Education",
+          "Journalism/DFOT",
+          "ARAL Program",
+          "Mathematics",
+          "Filipino",
+          "English",
+          "Science",
+          "Journalism",
+          "Makabayan",
+          "Scouting",
+          "Reading",
+          "Writing",
+          "Health",
+          "MAPEH",
+          "Music",
+          "Arts",
+          "SPORTS",
+          "Sports",
+          "Scouts",
+          "DFOT",
+          "ARAL",
+          "TLE",
+          "ESP",
+          "AP",
+        ];
+
+        let matched = false;
+        for (const subj of KNOWN_SUBJECTS) {
+          // Match subject optionally followed by specialization qualifier like "TLE - Cookery" or "TLE (IA)"
+          const re = new RegExp(
+            "^(" + escapeRx(subj) + "(?:\\s*[-–—\\/]\\s*(?:Cookery|Dressmaking|Electronics|Carpentry|ICT|Automotive|Welding|Plumbing|Masonry|AFA|FCS|IA)|\\s*\\([^)]+\\))?)(?:\\s+(.+))?$",
+            "i"
+          );
+          const m = s.match(re);
+          if (m) {
+            subject = m[1].trim();
+            teacher = sanitizeTeacherCandidate(m[2] || "");
+            matched = true;
+            break;
+          }
+        }
+
+        // Fallback: split before trailing proper name (e.g., "Airish J. Manuel" or "Joan B. Dayag")
+        if (!matched) {
+          const nameRx = /\s+([A-Z][a-z]+(?:\s+[A-Z]\.?)+\s+[A-Z][a-z]+)\s*$/;
+          const m = s.match(nameRx);
+          if (m) {
+            subject = s.slice(0, m.index).trim();
+            teacher = sanitizeTeacherCandidate(m[1]);
+          } else {
+            const parts = s.split(/\s{2,}/).map(x => x.trim()).filter(Boolean);
+            if (parts.length >= 2) {
+              subject = parts[0];
+              teacher = sanitizeTeacherCandidate(parts.slice(1).join(" "));
+            } else {
+              subject = s;
+            }
+          }
         }
       }
     }
+
+    subject = subject.replace(/^[●○•\-\*]\s*/, "").trim();
+
+    let spec = "";
+    const specMatch = subject.match(/(Cookery|Dressmaking|Electronics|Carpentry|ICT|Automotive|Welding|Plumbing|Masonry|AFA|FCS|IA)/i);
+    if (specMatch) spec = specMatch[1];
+
+    return { subject, teacher, specialization: spec };
   }
 
-  subject = subject.replace(/^[●○•\-\*]\s*/, "").trim();
-  teacher = teacher.replace(/^(Teacher|Tchr)[:\s]+/i, "").trim();
-
-  let spec = "";
-  const specMatch = subject.match(/(Cookery|Dressmaking|Electronics|Carpentry|ICT|Automotive|Welding|Plumbing|Masonry|AFA|FCS|IA)/i);
-  if (specMatch) spec = specMatch[1];
-
-  return { subject, teacher, specialization: spec };
-}
-
-function escapeRx(s) {
-  return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+  function escapeRx(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
 
   function to24h(h, m, context) {
-  const lower = context.toLowerCase();
+    const lower = context.toLowerCase();
+    const isPm = /\bpm\b/.test(lower);
+    const isAm = /\bam\b/.test(lower);
 
-  // If context explicitly says AM or PM, honor it
-  const isPm = /\bpm\b/.test(lower);
-  const isAm = /\bam\b/.test(lower);
+    let hours = h;
 
-  let hours = h;
+    if (isPm && hours < 12) {
+      hours += 12;
+    } else if (!isAm && !isPm) {
+      if (hours >= 1 && hours <= 6) hours += 12;
+    }
 
-  if (isPm && hours < 12) {
-    hours += 12;
-  } else if (!isAm && !isPm) {
-    // No marker — use a simple rule:
-    // 7:00-7:59 → 7 (morning — Flag Ceremony, Period 1)
-    // 8:00-11:59 → AM (morning periods)
-    // 12:00 → noon (12)
-    // 1:00-6:59 → PM (afternoon periods, add 12)
-    if (hours >= 1 && hours <= 6) hours += 12;  // PM
-    // hours 7-11 stay as AM
-    // hours 12 stays as 12 (noon)
+    return `${String(hours).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   }
-
-  return `${String(hours).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
 
   function guessSlotLabel(start, end) {
     if (start === "07:20" && end === "07:45") return "Flag Ceremony";
