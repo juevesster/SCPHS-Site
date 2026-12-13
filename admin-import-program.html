@@ -40,7 +40,7 @@
     .ip-tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
     .ip-tab { padding: 10px 20px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #333; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; transition: all .15s; }
     .ip-tab:hover { border-color: #1e6bb8; color: #1e6bb8; }
-    .ip-tab.active { background: #1e3c72; color: #fff; border-color: #1e3c72; }
+    .ip-tab.active { background: #1e3c72; color: #fff; border-color: #1e6bb8; }
 
     /* Preview */
     .ip-preview { display: grid; gap: 6px; margin-top: 16px; max-height: 500px; overflow-y: auto; padding: 4px; }
@@ -217,7 +217,12 @@
     import "./assets/js/program-templates.js";
     import "./assets/js/schedule-presets.js";
     import "./assets/js/program-parser.js";
-    import { saveTimeSlots as saveSlots, loadTimeSlots, ensureTimeSlotsExist } from "./assets/js/schedule-config.js";
+    import {
+      saveTimeSlots as saveSlots,
+      loadTimeSlots,
+      ensureTimeSlotsExist,
+      normalizeTime24,
+    } from "./assets/js/schedule-config.js";
 
     // ============================================================
     // STATE
@@ -341,11 +346,9 @@
       const n = String(name || "").toLowerCase().trim();
       if (!n || EXCLUDED_TEACHER_NAMES.has(n)) return null;
 
-      // Exact full name match
       let match = USERS.find(u => (u.name || "").toLowerCase().trim() === n);
       if (match) return match;
 
-      // Exact last-name token match (only when unambiguous)
       const parts = n.split(/\s+/).filter(Boolean);
       const last = parts[parts.length - 1];
       if (last && last.length > 2) {
@@ -367,7 +370,6 @@
     // INIT FORM
     // ============================================================
     function initForm() {
-      // Class dropdown
       const classSel = $("ipClass");
       classSel.innerHTML = '<option value="">-- Select Class --</option>';
       CLASSES.forEach(c => {
@@ -377,7 +379,6 @@
         classSel.appendChild(opt);
       });
 
-      // Template dropdown (grouped)
       const tplSel = $("ipTemplate");
       tplSel.innerHTML = '<option value="">-- Select Template --</option>';
       const grouped = window.ProgramTemplates.getGrouped();
@@ -393,12 +394,10 @@
         tplSel.appendChild(optgroup);
       });
 
-      // Source tabs
       document.querySelectorAll(".ip-tab").forEach(tab => {
         tab.addEventListener("click", () => switchSource(tab.dataset.source));
       });
 
-      // Buttons
       $("btnPreview").addEventListener("click", previewTemplate);
       $("btnParsePaste").addEventListener("click", () => parseText($("pasteText").value));
       $("btnParseUpload").addEventListener("click", parseUpload);
@@ -573,25 +572,21 @@
     // MAP ENTRIES TO TIME SLOT IDs
     // ============================================================
     function mapToSlots(rawEntries) {
-      const byRange = {};
-      (CURRENT_SLOTS || []).forEach(s => {
-        const key = `${s.start}-${s.end}`;
-        byRange[key] = s.id;
-      });
+      const norm = t => normalizeTime24(t) || String(t || "").trim();
 
       return rawEntries.map(e => {
-        const rangeKey = `${e.slotStart}-${e.slotEnd}`;
-        let slotId = byRange[rangeKey];
+        const eStart = norm(e.slotStart);
+        const eEnd = norm(e.slotEnd);
 
-        if (!slotId) {
-          const match = (CURRENT_SLOTS || []).find(s =>
-            String(s.start).padStart(5, "0") === String(e.slotStart).padStart(5, "0")
-          );
-          if (match) slotId = match.id;
+        let matchedSlot = (CURRENT_SLOTS || []).find(
+          s => norm(s.start) === eStart && norm(s.end) === eEnd
+        );
+
+        if (!matchedSlot && eStart) {
+          matchedSlot = (CURRENT_SLOTS || []).find(s => norm(s.start) === eStart);
         }
 
-        if (!slotId) slotId = "auto-" + e.slotStart;
-
+        const slotId = matchedSlot ? matchedSlot.id : ("auto-" + (eStart || "unknown"));
         const user = e.teacher ? userByName(e.teacher) : null;
 
         return {
