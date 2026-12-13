@@ -211,7 +211,7 @@
     import { auth, db } from "./assets/js/firebase-config.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import {
-      collection, getDocs, addDoc, doc, serverTimestamp,
+      collection, getDocs, addDoc, serverTimestamp,
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getCurrentUserProfile } from "./assets/js/roles.js";
     import "./assets/js/program-templates.js";
@@ -223,12 +223,66 @@
     // STATE
     // ============================================================
     const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
     let CURRENT_USER = null;
     let CLASSES = [];
     let USERS = [];
     let CURRENT_SLOTS = [];
     let SOURCE = "template";
     let PENDING = null;
+
+    const EXCLUDED_TEACHER_NAMES = new Set([
+      "visitors",
+      "visitors view",
+      "welcome to scphs",
+      "renee aleman",
+      "renee frances dela cruz aleman",
+    ]);
+
+    const NON_TEACHING_KEYWORDS = [
+      "guidance",
+      "counselor",
+      "counsellor",
+      "non-teaching",
+      "nonteaching",
+      "librarian",
+      "nurse",
+      "registrar",
+      "administrative officer",
+      "utility",
+      "guard",
+    ];
+
+    function isRealTeacherAccount(u) {
+      if (!u) return false;
+      const role = String(u.primaryRole || u.role || "student").toLowerCase();
+      if (!["teacher", "admin"].includes(role)) return false;
+      if (u.active === false || u.disabled === true || u.isPlaceholder === true) return false;
+      if (u.isTeacher === false || u.excludeFromSchedule === true || u.nonTeaching === true) return false;
+
+      const displayName = String(u.name || u.email || "").trim().toLowerCase();
+      if (!displayName || EXCLUDED_TEACHER_NAMES.has(displayName)) return false;
+      if (/^(visitor|visitors|test|demo|guest|welcome)\b/i.test(displayName)) return false;
+
+      const metaBlob = [
+        u.designation,
+        u.position,
+        u.title,
+        u.department,
+        u.staffType,
+        u.roleLabel,
+        ...(Array.isArray(u.roles) ? u.roles : []),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      if (NON_TEACHING_KEYWORDS.some(kw => metaBlob.includes(kw))) return false;
+      return true;
+    }
 
     // ============================================================
     // AUTH
@@ -272,27 +326,41 @@
 
     async function loadUsers() {
       const snap = await getDocs(collection(db, "users"));
-      USERS = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+      USERS = snap.docs
+        .map(d => ({ uid: d.id, ...d.data() }))
+        .filter(isRealTeacherAccount);
     }
 
     function userByEmail(email) {
       const e = String(email || "").toLowerCase().trim();
+      if (!e) return null;
       return USERS.find(u => (u.email || "").toLowerCase().trim() === e) || null;
     }
 
     function userByName(name) {
       const n = String(name || "").toLowerCase().trim();
-      if (!n) return null;
-      // Exact first
+      if (!n || EXCLUDED_TEACHER_NAMES.has(n)) return null;
+
+      // Exact full name match
       let match = USERS.find(u => (u.name || "").toLowerCase().trim() === n);
       if (match) return match;
-      // Last-name-only fallback
-      const parts = n.split(/\s+/);
+
+      // Exact last-name token match (only when unambiguous)
+      const parts = n.split(/\s+/).filter(Boolean);
       const last = parts[parts.length - 1];
-      if (last && last.length > 3) {
-        match = USERS.find(u => (u.name || "").toLowerCase().includes(last));
+      if (last && last.length > 2) {
+        const candidates = USERS.filter(u => {
+          const uTokens = (u.name || "").toLowerCase().trim().split(/\s+/);
+          return uTokens.includes(last);
+        });
+        if (candidates.length === 1) return candidates[0];
       }
-      return match || null;
+      return null;
+    }
+
+    function clearParseDebug() {
+      const existing = $("ipParseDebug");
+      if (existing) existing.remove();
     }
 
     // ============================================================
@@ -344,6 +412,7 @@
 
     function switchSource(source) {
       SOURCE = source;
+      clearParseDebug();
       document.querySelectorAll(".ip-tab").forEach(t => {
         t.classList.toggle("active", t.dataset.source === source);
       });
@@ -356,6 +425,7 @@
     // TEMPLATE PREVIEW
     // ============================================================
     function previewTemplate() {
+      clearParseDebug();
       const classId = $("ipClass").value;
       const tplKey = $("ipTemplate").value;
       const term = parseInt($("ipTerm").value, 10);
@@ -366,10 +436,6 @@
       const cls = CLASSES.find(c => c.id === classId);
       const tpl = window.ProgramTemplates.get(tplKey);
       if (!cls || !tpl) return;
-
-      // Build entries from template
-      const slotMap = {};
-      (CURRENT_SLOTS || []).forEach(s => { slotMap[s.id] = s; });
 
       const entries = tpl.entries.map(e => {
         const u = e.teacher ? userByEmail(e.teacher) : null;
@@ -403,6 +469,7 @@
     // PASTE PARSE
     // ============================================================
     function parseText(text) {
+      clearParseDebug();
       const classId = $("ipClass").value;
       const term = parseInt($("ipTerm").value, 10);
 
@@ -415,37 +482,33 @@
           { term }
         );
 
-                if (!parsed.entries.length) {
-          // Show debug info instead of just erroring
+        if (!parsed.entries.length) {
           const d = parsed.diagnostics || {};
           const debugHtml = `
-            <div class="ip-warn" style="display:block;">
+            <div id="ipParseDebug" class="ip-warn" style="display:block;">
               <strong>⚠️ No entries detected.</strong> Here's what the parser saw:
               <ul style="margin:8px 0 0 20px;font-size:12px;">
-                <li><strong>File type:</strong> ${d.fileType || "unknown"}</li>
-                <li><strong>Extraction method:</strong> ${d.extractMethod || "unknown"}</li>
-                <li><strong>Rows found:</strong> ${d.rowsFound || 0}</li>
-                <li><strong>Header row index:</strong> ${d.headerRowIdx != null ? d.headerRowIdx : "—"}</li>
-                <li><strong>Time column:</strong> ${d.timeColIdx != null ? d.timeColIdx : "—"}</li>
-                <li><strong>Day columns:</strong> ${JSON.stringify(d.dayColumns || {})}</li>
+                <li><strong>File type:</strong> ${esc(d.fileType || "unknown")}</li>
+                <li><strong>Extraction method:</strong> ${esc(d.extractMethod || "unknown")}</li>
+                <li><strong>Rows found:</strong> ${esc(d.rowsFound || 0)}</li>
+                <li><strong>Header row index:</strong> ${esc(d.headerRowIdx != null ? d.headerRowIdx : "—")}</li>
+                <li><strong>Time column:</strong> ${esc(d.timeColIdx != null ? d.timeColIdx : "—")}</li>
+                <li><strong>Day columns:</strong> ${esc(JSON.stringify(d.dayColumns || {}))}</li>
               </ul>
               <details style="margin-top:8px;">
                 <summary style="cursor:pointer;font-weight:700;">📄 First 5 rows as parsed</summary>
                 <pre style="background:#fff;border:1px solid #e5e7eb;border-radius:6px;padding:8px;font-size:10px;overflow:auto;max-height:240px;margin-top:6px;white-space:pre-wrap;">${
-                  (d.first5Rows || []).map((r, i) => `Row ${i}:\n  ${JSON.stringify(r)}`).join("\n")
+                  esc((d.first5Rows || []).map((r, i) => `Row ${i}:\n  ${JSON.stringify(r)}`).join("\n"))
                 }</pre>
               </details>
             </div>
           `;
-          // Insert before config card and show
           $("configCard").insertAdjacentHTML("afterend", debugHtml);
           toast("⚠️ No entries detected — see debug info below", "error");
           return;
         }
 
-        // Match to time slots
         const entries = mapToSlots(parsed.entries);
-
         const cls = CLASSES.find(c => c.id === classId);
 
         PENDING = {
@@ -456,7 +519,6 @@
         };
 
         renderPreview();
-
       } catch (e) {
         console.error(e);
         toast("⚠️ Parse failed: " + (e.message || "Unknown error"), "error");
@@ -467,6 +529,7 @@
     // UPLOAD PARSE
     // ============================================================
     async function parseUpload() {
+      clearParseDebug();
       const file = $("fileInput").files[0];
       const classId = $("ipClass").value;
       const term = parseInt($("ipTerm").value, 10);
@@ -497,7 +560,6 @@
         };
 
         renderPreview();
-
       } catch (e) {
         console.error(e);
         toast("⚠️ Parse failed: " + (e.message || "Unknown error"), "error");
@@ -511,7 +573,6 @@
     // MAP ENTRIES TO TIME SLOT IDs
     // ============================================================
     function mapToSlots(rawEntries) {
-      // Build index of existing slots by time range
       const byRange = {};
       (CURRENT_SLOTS || []).forEach(s => {
         const key = `${s.start}-${s.end}`;
@@ -522,7 +583,6 @@
         const rangeKey = `${e.slotStart}-${e.slotEnd}`;
         let slotId = byRange[rangeKey];
 
-        // Fallback: try matching by time only
         if (!slotId) {
           const match = (CURRENT_SLOTS || []).find(s =>
             String(s.start).padStart(5, "0") === String(e.slotStart).padStart(5, "0")
@@ -530,10 +590,8 @@
           if (match) slotId = match.id;
         }
 
-        // Last resort: auto-generate a slot id
         if (!slotId) slotId = "auto-" + e.slotStart;
 
-        // Match teacher
         const user = e.teacher ? userByName(e.teacher) : null;
 
         return {
@@ -558,9 +616,8 @@
     // ============================================================
     function renderPreview() {
       if (!PENDING) return;
-      const { entries, cls, term, tpl, source } = PENDING;
+      const { entries, tpl, source } = PENDING;
 
-      // Stats
       const byDay = {};
       entries.forEach(e => { byDay[e.day] = (byDay[e.day] || 0) + 1; });
 
@@ -574,7 +631,6 @@
         ${unmatched ? `<div style="color:#b91c1c;"><strong>${unmatched}</strong> unmatched teachers</div>` : ""}
       `;
 
-      // Slot preset check (for template source)
       const slotCheck = $("ipSlotCheck");
       if (source === "template" && tpl?.slotPreset) {
         const missing = window.SchedulePresets.missingCount(tpl.slotPreset, CURRENT_SLOTS);
@@ -588,7 +644,6 @@
         slotCheck.style.display = "none";
       }
 
-      // Teacher warnings
       const warn = $("ipWarn");
       const unmatchedNames = entries.filter(e => !e.matched && e.teacherInput).map(e => e.teacherInput);
       const uniqueUnmatched = [...new Set(unmatchedNames)];
@@ -596,28 +651,27 @@
         warn.style.display = "block";
         warn.innerHTML = `
           <strong>⚠️ ${uniqueUnmatched.length} teacher${uniqueUnmatched.length > 1 ? "s" : ""} not matched:</strong><br>
-          ${uniqueUnmatched.map(t => `<code>${t}</code>`).join(", ")}<br>
+          ${uniqueUnmatched.map(t => `<code>${esc(t)}</code>`).join(", ")}<br>
           <em>These entries will import with the raw teacher name. Match them later in program.html.</em>
         `;
       } else {
         warn.style.display = "none";
       }
 
-      // Preview list
       const previewHost = $("ipPreview");
       const shown = entries.slice(0, 100);
 
       previewHost.innerHTML = shown.map(e => {
         const teacherClass = !e.teacherInput ? "" : (e.matched ? "matched" : "unmatched");
         const teacherIcon = !e.teacherInput ? "" : (e.matched ? "✅" : "⚠️");
-        const spec = e.specialization ? `<span class="spec">${e.specialization}</span>` : "";
+        const spec = e.specialization ? `<span class="spec">${esc(e.specialization)}</span>` : "";
 
         return `
           <div class="ip-preview-row">
-            <span class="day">${e.day}</span>
-            <span class="slot">${e.timeSlotId}</span>
-            <span class="subject">${e.subject}${spec}</span>
-            <span class="teacher ${teacherClass}">${teacherIcon} ${e.teacherName || e.teacherInput || "— no teacher —"}</span>
+            <span class="day">${esc(e.day)}</span>
+            <span class="slot">${esc(e.timeSlotId)}</span>
+            <span class="subject">${esc(e.subject)}${spec}</span>
+            <span class="teacher ${teacherClass}">${teacherIcon} ${esc(e.teacherName || e.teacherInput || "— no teacher —")}</span>
           </div>
         `;
       }).join("") + (entries.length > 100 ? `<div style="text-align:center;color:#6b7280;font-size:12px;padding:8px;">… and ${entries.length - 100} more</div>` : "");
@@ -640,7 +694,6 @@
       const { classId, cls, entries, term, tpl, source } = PENDING;
 
       try {
-        // 1. Ensure slot preset (template source only)
         if (source === "template" && tpl?.slotPreset) {
           const result = await window.SchedulePresets.ensurePreset(
             tpl.slotPreset, CURRENT_SLOTS, saveSlots
@@ -651,7 +704,6 @@
           }
         }
 
-        // 2. Import entries
         const colRef = collection(db, "classes", classId, "program");
         const existingSnap = await getDocs(colRef);
         const existingKeys = new Set();
@@ -694,12 +746,12 @@
         }
 
         $("doneBox").innerHTML = `
-          ✓ <strong>Import complete for ${cls.classLabel} — Term ${term}</strong><br><br>
+          ✓ <strong>Import complete for ${esc(cls.classLabel)} — Term ${term}</strong><br><br>
           ✅ Inserted: <strong>${inserted}</strong><br>
           ⏭️ Skipped (already existed): <strong>${skipped}</strong><br>
           ${errors ? `❌ Errors: <strong>${errors}</strong><br>` : ""}
         `;
-        $("btnViewProgram").href = "program.html?id=" + classId;
+        $("btnViewProgram").href = `program.html?id=${encodeURIComponent(classId)}&term=${term}`;
 
         $("configCard").style.display = "none";
         $("previewCard").style.display = "none";
@@ -715,6 +767,7 @@
 
     function cancelPreview() {
       PENDING = null;
+      clearParseDebug();
       $("configCard").style.display = "block";
       $("previewCard").style.display = "none";
       $("doneCard").style.display = "none";
@@ -722,6 +775,7 @@
 
     function resetAll() {
       PENDING = null;
+      clearParseDebug();
       $("ipClass").value = "";
       $("ipTerm").value = "1";
       $("pasteText").value = "";
