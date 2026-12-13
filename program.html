@@ -45,6 +45,12 @@
     .load-pill.warn { background: #fef3c7; color: #92400e; }
     .load-pill.over { background: #fee2e2; color: #991b1b; }
 
+    .orphan-banner {
+      background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+      border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; font-size: 13px;
+      display: none;
+    }
+
     .grid-wrap { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.06); overflow-x: auto; }
 
     table.schedule { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 1200px; }
@@ -384,7 +390,7 @@
         margin: 8mm 10mm 12mm 10mm;
       }
       body { background: #fff; margin: 0; }
-      .pg-header, .term-tabs, .toolbar, .load-banner, .modal, .toast,
+      .pg-header, .term-tabs, .toolbar, .load-banner, .orphan-banner, .modal, .toast,
       .add-btn, .entry .actions, #loading, #toast, .quick-teacher-popover, .alloc-card { display: none !important; }
       #content { display: none !important; }
       #printRoot {
@@ -735,6 +741,8 @@
         <div id="loadPills" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
       </div>
 
+      <div class="orphan-banner" id="orphanBanner"></div>
+
       <div class="grid-wrap">
         <table class="schedule" id="scheduleTable">
           <thead>
@@ -1016,7 +1024,7 @@
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getCurrentUserProfile } from "./assets/js/roles.js";
-    import { loadTimeSlots, ensureTimeSlotsExist, formatTime, slotTypeClass } from "./assets/js/schedule-config.js";
+    import { loadTimeSlots, ensureTimeSlotsExist, formatTime, normalizeTime24, slotTypeClass } from "./assets/js/schedule-config.js";
     import { getSpecializationColor } from "./assets/js/specializations.js";
     import "./assets/js/program-store.js";
     import "./assets/js/sf1-store.js";
@@ -1132,6 +1140,47 @@
         ];
         return candidates.some(cand => cand && normalizeSec(cand) === targetSec);
       }) || null;
+    }
+
+    // Resolve an entry to its configured TIME_SLOT by ID first, then exact start/end time
+    function resolveEntrySlot(entry) {
+      if (!entry) return null;
+      const byId = TIME_SLOTS.find(s => s.id === entry.timeSlotId);
+      if (byId) return byId;
+
+      const start = normalizeTime24(entry.slotStart || entry.start || "");
+      const end = normalizeTime24(entry.slotEnd || entry.end || "");
+      if (start && end) {
+        const byTime = TIME_SLOTS.find(s => normalizeTime24(s.start) === start && normalizeTime24(s.end) === end);
+        if (byTime) return byTime;
+      }
+      return null;
+    }
+
+    function buildEntryGridAndOrphans() {
+      const grid = {};
+      const orphans = [];
+
+      PROGRAM.forEach(entry => {
+        const matchedSlot = resolveEntrySlot(entry);
+        if (!matchedSlot) {
+          orphans.push(entry);
+          return;
+        }
+        const key = `${entry.day}|${matchedSlot.id}`;
+        if (!grid[key]) grid[key] = [];
+        grid[key].push(entry);
+      });
+
+      Object.values(grid).forEach(arr => {
+        arr.sort((a, b) => {
+          if (a.entryType === "primary" && b.entryType !== "primary") return -1;
+          if (b.entryType === "primary" && a.entryType !== "primary") return 1;
+          return (a.groupIndex || 0) - (b.groupIndex || 0);
+        });
+      });
+
+      return { grid, orphans };
     }
 
     onAuthStateChanged(auth, async (user) => {
@@ -1472,7 +1521,6 @@
     }
 
     async function computeCrossLevelLoads() {
-      const slotMap = new Map(TIME_SLOTS.map(s => [s.id, s]));
       const loads = new Map();
 
       ALL_USERS
@@ -1495,13 +1543,21 @@
           });
         });
 
-      const combined = [];
-      for (const cls of ALL_CLASSES) {
-        const entries = cls.id === CLASS_ID
-          ? PROGRAM
-          : await window.ProgramStore.listProgram(cls.id, SELECTED_TERM);
-        entries.forEach(e => combined.push({ ...e, classId: cls.id, classLabel: cls.classLabel }));
-      }
+      const classProgramLists = await Promise.all(
+        ALL_CLASSES.map(async (cls) => {
+          try {
+            const entries = cls.id === CLASS_ID
+              ? PROGRAM
+              : await window.ProgramStore.listProgram(cls.id, SELECTED_TERM);
+            return entries.map(e => ({ ...e, classId: cls.id, classLabel: cls.classLabel }));
+          } catch (err) {
+            console.warn(`[program] failed to load cross-level entries for ${cls.id}:`, err);
+            return [];
+          }
+        })
+      );
+
+      const combined = classProgramLists.flat();
       CROSS_LEVEL_ENTRIES = combined;
 
       for (const e of combined) {
@@ -1516,10 +1572,10 @@
         if (!uid || !loads.has(uid)) continue;
 
         const t = loads.get(uid);
-        const slot = slotMap.get(e.timeSlotId);
+        const slot = resolveEntrySlot(e);
         if (!slot || slot.type === "break" || slot.type === "ceremony") continue;
 
-        t.busySlots.add(`${e.day}|${e.timeSlotId}`);
+        t.busySlots.add(`${e.day}|${slot.id}`);
         const isHGP = /homeroom/i.test(e.subject || "") || /homeroom/i.test(e.subjectName || "");
         if (!(isHGP && t.isAdviser)) {
           t.teachingMins += Number(slot.minutes) || 60;
@@ -1560,7 +1616,6 @@
     }
 
     function computeSubjectAllocationSummary() {
-      const slotMap = new Map(TIME_SLOTS.map(s => [s.id, s]));
       const teachingSlots = TIME_SLOTS.filter(s =>
         s.type !== "break" && s.type !== "ceremony" && !/aral/i.test(s.label || "")
       );
@@ -1570,7 +1625,7 @@
       let scheduledMins = 0;
 
       PROGRAM.forEach(e => {
-        const slot = slotMap.get(e.timeSlotId);
+        const slot = resolveEntrySlot(e);
         if (!slot || slot.type === "break" || slot.type === "ceremony" || /aral/i.test(slot.label || "")) return;
         const mins = Number(slot.minutes) || 60;
         scheduledMins += mins;
@@ -1678,9 +1733,14 @@
       } catch (e) {
         PROGRAM = [];
       }
-      await computeCrossLevelLoads();
-      $("loading").style.display = "none";
-      $("content").style.display = "block";
+      try {
+        await computeCrossLevelLoads();
+      } catch (e) {
+        console.warn("[program] cross-level load check failed:", e);
+      } finally {
+        $("loading").style.display = "none";
+        $("content").style.display = "block";
+      }
       renderGrid();
       renderAllocationSummaryUI();
       renderCount();
@@ -1695,22 +1755,24 @@
 
     function renderGrid() {
       const tbody = $("scheduleBody");
+      const orphanBanner = $("orphanBanner");
       const sorted = [...TIME_SLOTS].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
 
-      const grid = {};
-      PROGRAM.forEach(entry => {
-        const key = `${entry.day}|${entry.timeSlotId}`;
-        if (!grid[key]) grid[key] = [];
-        grid[key].push(entry);
-      });
+      const { grid, orphans } = buildEntryGridAndOrphans();
 
-      Object.values(grid).forEach(arr => {
-        arr.sort((a, b) => {
-          if (a.entryType === "primary" && b.entryType !== "primary") return -1;
-          if (b.entryType === "primary" && a.entryType !== "primary") return 1;
-          return (a.groupIndex || 0) - (b.groupIndex || 0);
-        });
-      });
+      if (orphanBanner) {
+        if (orphans.length) {
+          const badIds = Array.from(new Set(orphans.map(o => o.timeSlotId || "missing"))).join(", ");
+          orphanBanner.style.display = "block";
+          orphanBanner.innerHTML =
+            `⚠️ <strong>${orphans.length} imported entr${orphans.length === 1 ? "y is" : "ies are"} hidden</strong> because their slot ID (` +
+            `<code>${esc(badIds)}</code>) does not match your active Time Slots configuration. ` +
+            `Click <strong>🗑 Clear Term</strong> and re-import after fixing the slot mapping.`;
+        } else {
+          orphanBanner.style.display = "none";
+          orphanBanner.innerHTML = "";
+        }
+      }
 
       tbody.innerHTML = sorted.map(slot => {
         const rowClass = slotTypeClass(slot.type);
@@ -1994,15 +2056,14 @@
 
       try {
         await computeCrossLevelLoads();
-        const slotMap = new Map(TIME_SLOTS.map(s => [s.id, s]));
         const level = /grade\s*(11|12)|\bshs\b/i.test(CLASS_INFO.gradeLevel || "") ? "SHS" : "JHS";
 
         let assignedCount = 0;
 
         for (const entry of unassigned) {
-          const slot = slotMap.get(entry.timeSlotId);
+          const slot = resolveEntrySlot(entry);
           if (!slot || slot.type === "break" || slot.type === "ceremony") continue;
-          const slotKey = `${entry.day}|${entry.timeSlotId}`;
+          const slotKey = `${entry.day}|${slot.id}`;
 
           const candidates = Array.from(TEACHER_LOAD_MAP.values()).filter(t => {
             if (t.busySlots.has(slotKey)) return false;
@@ -2326,12 +2387,7 @@ This cannot be undone.`)) return;
       rows.push(["TIME", ...DAYS]);
 
       const sorted = [...TIME_SLOTS].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
-      const grid = {};
-      PROGRAM.forEach(e => {
-        const k = `${e.day}|${e.timeSlotId}`;
-        if (!grid[k]) grid[k] = [];
-        grid[k].push(e);
-      });
+      const { grid } = buildEntryGridAndOrphans();
 
       sorted.forEach(slot => {
         const timeLabel = `${formatTime(slot.start)} – ${formatTime(slot.end)}\n${slot.label}`;
@@ -2546,19 +2602,7 @@ This cannot be undone.`)) return;
       `;
 
       const sorted = [...TIME_SLOTS].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
-      const grid = {};
-      PROGRAM.forEach(e => {
-        const k = `${e.day}|${e.timeSlotId}`;
-        if (!grid[k]) grid[k] = [];
-        grid[k].push(e);
-      });
-      Object.values(grid).forEach(arr => {
-        arr.sort((a, b) => {
-          if (a.entryType === "primary" && b.entryType !== "primary") return -1;
-          if (b.entryType === "primary" && a.entryType !== "primary") return 1;
-          return (a.groupIndex || 0) - (b.groupIndex || 0);
-        });
-      });
+      const { grid } = buildEntryGridAndOrphans();
 
       const rowsHTML = sorted.map(slot => {
         const timeCell = `
