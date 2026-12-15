@@ -294,6 +294,7 @@
       </div>
       <div class="modal-foot">
         <button class="btn btn-outline" id="btnCancelPrint">Cancel</button>
+        <button class="btn btn-outline" id="btnSaveSignatories" style="border-color: var(--primary); color: var(--primary);">💾 Save Signatories</button>
         <button class="btn btn-primary" id="btnExecutePrint">🖨 Print Now</button>
       </div>
     </div>
@@ -554,7 +555,13 @@
           renderPrintSchedule();
         });
       });
+
+      const savedSigs = loadSavedSignatories();
+      document.getElementById("p-preparedName").value = savedSigs.preparedBy;
+      document.getElementById("p-checkedName").value = savedSigs.checkedBy;
+      document.getElementById("p-notedName").value = savedSigs.notedBy;
     }
+
 
     async function loadTeacherSchedule() {
       MY_SCHEDULE = [];
@@ -828,6 +835,50 @@
       });
     }
 
+    function getSignatoryStorageKey() {
+      const uid = CURRENT_USER?.uid || "guest";
+      return `scphs_print_signatories_${uid}`;
+    }
+
+    function loadSavedSignatories() {
+      const fallbackPrepared = String(CURRENT_PROFILE?.name || CURRENT_USER?.email || "").toUpperCase();
+      const defaults = {
+        preparedBy: fallbackPrepared,
+        checkedBy: "",
+        notedBy: "DOLORES CULAY-AN DODON"
+      };
+      try {
+        const raw = localStorage.getItem(getSignatoryStorageKey());
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        return {
+          preparedBy: String(parsed.preparedBy || fallbackPrepared).toUpperCase(),
+          checkedBy: String(parsed.checkedBy || "").toUpperCase(),
+          notedBy: String(parsed.notedBy ?? defaults.notedBy).toUpperCase()
+        };
+      } catch {
+        return defaults;
+      }
+    }
+
+    function saveSignatoriesFromModal() {
+      const preparedBy = String(document.getElementById("p-preparedName").value || "").trim().toUpperCase();
+      const checkedBy = String(document.getElementById("p-checkedName").value || "").trim().toUpperCase();
+      const notedBy = String(document.getElementById("p-notedName").value || "").trim().toUpperCase();
+
+      document.getElementById("p-preparedName").value = preparedBy;
+      document.getElementById("p-checkedName").value = checkedBy;
+      document.getElementById("p-notedName").value = notedBy;
+
+      const payload = { preparedBy, checkedBy, notedBy };
+      try {
+        localStorage.setItem(getSignatoryStorageKey(), JSON.stringify(payload));
+      } catch (e) {
+        console.warn("Could not save signatories to localStorage:", e);
+      }
+      return payload;
+    }
+
     window.openTaskModal = (day, slotId) => {
       editingTaskId = null;
       document.getElementById("taskModalTitle").textContent = "➕ Customize Ancillary Task";
@@ -942,18 +993,40 @@
 
     function setupPrintLogic() {
       const modal = document.getElementById("printModal");
-      
+      const sigInputs = ["p-preparedName", "p-checkedName", "p-notedName"];
+
+      sigInputs.forEach((id) => {
+        const el = document.getElementById(id);
+        el.addEventListener("input", () => {
+          const start = el.selectionStart;
+          const end = el.selectionEnd;
+          el.value = el.value.toUpperCase();
+          if (typeof start === "number" && typeof end === "number") {
+            el.setSelectionRange(start, end);
+          }
+        });
+      });
+
       document.getElementById("btnOpenPrintModal").addEventListener("click", () => {
         document.getElementById("p-defaultAncillary").value = getDefaultAncillaryLabel();
+        renderPrintSchedule();
         modal.classList.add("show");
       });
-      
+
       document.getElementById("btnClosePrintModal").addEventListener("click", () => {
         modal.classList.remove("show");
       });
-      
+
       document.getElementById("btnCancelPrint").addEventListener("click", () => {
         modal.classList.remove("show");
+      });
+
+      document.getElementById("btnSaveSignatories").addEventListener("click", () => {
+        saveSignatoriesFromModal();
+        const btn = document.getElementById("btnSaveSignatories");
+        const orig = btn.textContent;
+        btn.textContent = "✓ Saved!";
+        setTimeout(() => { btn.textContent = orig; }, 1200);
       });
 
       document.getElementById("btnExecutePrint").addEventListener("click", () => {
@@ -962,13 +1035,10 @@
         renderScreenSchedule();
         renderPrintSchedule();
 
-        const prepName = document.getElementById("p-preparedName").value || "____________________";
-        const checkName = document.getElementById("p-checkedName").value || "____________________";
-        const noteName = document.getElementById("p-notedName").value || "____________________";
-
-        document.getElementById("printSigPrepared").textContent = prepName;
-        document.getElementById("printSigChecked").textContent = checkName;
-        document.getElementById("printSigNoted").textContent = noteName;
+        const saved = saveSignatoriesFromModal();
+        document.getElementById("printSigPrepared").textContent = saved.preparedBy || "____________________";
+        document.getElementById("printSigChecked").textContent = saved.checkedBy || "____________________";
+        document.getElementById("printSigNoted").textContent = saved.notedBy || "____________________";
 
         modal.classList.remove("show");
         setTimeout(() => window.print(), 200);
