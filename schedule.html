@@ -113,10 +113,11 @@
     .modal-body { padding: 20px 22px; }
     .modal-body label { display: block; font-size: 11px; font-weight: 700; color: #374151; text-transform: uppercase; margin-bottom: 4px; }
     .modal-body input, .modal-body select { width: 100%; padding: 9px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; font-family: inherit; margin-bottom: 12px; }
-    .modal-foot { padding: 14px 22px; border-top: 1px solid #e5e7eb; display: flex; justify-content: flex-end; gap: 10px; background: #fafbfc; }
+    .modal-foot { padding: 14px 22px; border-top: 1px solid #e5e7eb; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; background: #fafbfc; }
     .btn { padding: 10px 18px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; font-family: inherit; }
     .btn-outline { background: #fff; border: 1px solid #d1d5db; color: #374151; }
     .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: #059669; color: #fff; }
     .btn-danger { background: #ef4444; color: #fff; }
 
     .print-doc { display: none; }
@@ -278,7 +279,7 @@
         <button id="btnClosePrintModal" style="background:none;border:none;font-size:20px;cursor:pointer;color:#6b7280;">✕</button>
       </div>
       <div class="modal-body">
-        <p style="margin:0 0 16px;font-size:13px;color:#6b7280;">Review the blank-slot label and signatories before printing.</p>
+        <p style="margin:0 0 16px;font-size:13px;color:#6b7280;">Signatories are automatically formatted and saved for your next printouts (e.g., <code>SATURNINO P. CALANSI, EdD</code>).</p>
         
         <label>Default Label for Open Periods</label>
         <input type="text" id="p-defaultAncillary" value="Ancillary Task" />
@@ -287,14 +288,14 @@
         <input type="text" id="p-preparedName" />
 
         <label>Checked by (Name)</label>
-        <input type="text" id="p-checkedName" placeholder="e.g., Master Teacher I" />
+        <input type="text" id="p-checkedName" placeholder="e.g., MASTER TEACHER I" />
 
         <label>Noted by (Name)</label>
-        <input type="text" id="p-notedName" />
+        <input type="text" id="p-notedName" placeholder="e.g., SATURNINO P. CALANSI, EdD" />
       </div>
       <div class="modal-foot">
         <button class="btn btn-outline" id="btnCancelPrint">Cancel</button>
-        <button class="btn btn-outline" id="btnSaveSignatories" style="border-color: var(--primary); color: var(--primary);">💾 Save Signatories</button>
+        <button class="btn btn-success" id="btnSaveSignatories">💾 Save Signatories</button>
         <button class="btn btn-primary" id="btnExecutePrint">🖨 Print Now</button>
       </div>
     </div>
@@ -385,12 +386,42 @@
     let TIME_SLOTS = [];
     let SELECTED_TERM = 3;
     let editingTaskId = null;
+    let printListenersAttached = false;
+    let taskListenersAttached = false;
     const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
     function esc(s) {
       return String(s == null ? "" : s)
         .replace(/&/g, "&amp;").replace(/</g, "&lt;")
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    // Uppercases name while preserving standard academic degree suffixes like EdD, PhD, MAEd, Ed.D.
+    function formatSignatoryName(raw) {
+      const cleaned = String(raw || "").trim().replace(/\s+/g, " ");
+      if (!cleaned) return "";
+
+      const suffixMap = {
+        "edd": "EdD",
+        "ed.d": "Ed.D",
+        "ed.d.": "Ed.D.",
+        "phd": "PhD",
+        "ph.d": "Ph.D",
+        "ph.d.": "Ph.D.",
+        "maed": "MAEd",
+        "ma.ed": "MA.Ed",
+        "ma.ed.": "MA.Ed."
+      };
+
+      const parts = cleaned.split(" ");
+      return parts.map((token, idx) => {
+        const lower = token.toLowerCase().replace(/,+$/, "");
+        const trailingComma = token.endsWith(",") ? "," : "";
+        if (suffixMap[lower]) {
+          return suffixMap[lower] + trailingComma;
+        }
+        return token.toUpperCase();
+      }).join(" ");
     }
 
     function getDefaultAncillaryLabel() {
@@ -509,6 +540,57 @@
       ).join("");
     }
 
+    function getSignatoryStorageKey() {
+      const uid = CURRENT_USER?.uid || "guest";
+      return `scphs_print_signatories_${uid}`;
+    }
+
+    function loadSavedSignatories() {
+      const fallbackPrepared = formatSignatoryName(CURRENT_PROFILE?.name || CURRENT_USER?.email || "");
+      const defaults = {
+        preparedBy: fallbackPrepared,
+        checkedBy: "",
+        notedBy: ""
+      };
+      try {
+        const raw = localStorage.getItem(getSignatoryStorageKey());
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        return {
+          preparedBy: formatSignatoryName(parsed.preparedBy || fallbackPrepared),
+          checkedBy: formatSignatoryName(parsed.checkedBy || ""),
+          notedBy: formatSignatoryName(parsed.notedBy || "")
+        };
+      } catch {
+        return defaults;
+      }
+    }
+
+    function applySignatoriesToDom(sigs) {
+      document.getElementById("p-preparedName").value = sigs.preparedBy;
+      document.getElementById("p-checkedName").value = sigs.checkedBy;
+      document.getElementById("p-notedName").value = sigs.notedBy;
+
+      document.getElementById("printSigPrepared").textContent = sigs.preparedBy || "____________________";
+      document.getElementById("printSigChecked").textContent = sigs.checkedBy || "____________________";
+      document.getElementById("printSigNoted").textContent = sigs.notedBy || "____________________";
+    }
+
+    function saveSignatoriesFromModal() {
+      const preparedBy = formatSignatoryName(document.getElementById("p-preparedName").value);
+      const checkedBy = formatSignatoryName(document.getElementById("p-checkedName").value);
+      const notedBy = formatSignatoryName(document.getElementById("p-notedName").value);
+
+      const payload = { preparedBy, checkedBy, notedBy };
+      try {
+        localStorage.setItem(getSignatoryStorageKey(), JSON.stringify(payload));
+      } catch (e) {
+        console.warn("Could not save signatories to localStorage:", e);
+      }
+      applySignatoriesToDom(payload);
+      return payload;
+    }
+
     async function init() {
       onAuthStateChanged(auth, async (user) => {
         if (!user) { location.replace("login.html"); return; }
@@ -534,6 +616,7 @@
         TIME_SLOTS = (Array.isArray(loadedSlots) && loadedSlots.length) ? loadedSlots : [...DEFAULT_SLOTS];
 
         SELECTED_TERM = parseInt(document.getElementById("termSelect").value, 10) || 3;
+        applySignatoriesToDom(loadSavedSignatories());
         populateTaskSlotDropdown();
         await loadTeacherSchedule();
 
@@ -555,13 +638,7 @@
           renderPrintSchedule();
         });
       });
-
-      const savedSigs = loadSavedSignatories();
-      document.getElementById("p-preparedName").value = savedSigs.preparedBy;
-      document.getElementById("p-checkedName").value = savedSigs.checkedBy;
-      document.getElementById("p-notedName").value = savedSigs.notedBy;
     }
-
 
     async function loadTeacherSchedule() {
       MY_SCHEDULE = [];
@@ -775,12 +852,12 @@
 
     function renderPrintSchedule() {
       const defaultAncillary = getDefaultAncillaryLabel();
+      const savedSigs = loadSavedSignatories();
+
       document.getElementById("printTeacherName").textContent = CURRENT_PROFILE.name || CURRENT_USER.email;
       document.getElementById("printTerm").textContent = `Term ${SELECTED_TERM}`;
       document.getElementById("printDate").textContent = new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
-      
-      document.getElementById("p-preparedName").value = CURRENT_PROFILE.name || "";
-      document.getElementById("p-notedName").value = "DOLORES CULAY-AN DODON";
+      applySignatoriesToDom(savedSigs);
 
       const tbody = document.getElementById("printScheduleBody");
       tbody.innerHTML = "";
@@ -835,53 +912,10 @@
       });
     }
 
-    function getSignatoryStorageKey() {
-      const uid = CURRENT_USER?.uid || "guest";
-      return `scphs_print_signatories_${uid}`;
-    }
-
-    function loadSavedSignatories() {
-      const fallbackPrepared = String(CURRENT_PROFILE?.name || CURRENT_USER?.email || "").toUpperCase();
-      const defaults = {
-        preparedBy: fallbackPrepared,
-        checkedBy: "",
-        notedBy: "DOLORES CULAY-AN DODON"
-      };
-      try {
-        const raw = localStorage.getItem(getSignatoryStorageKey());
-        if (!raw) return defaults;
-        const parsed = JSON.parse(raw);
-        return {
-          preparedBy: String(parsed.preparedBy || fallbackPrepared).toUpperCase(),
-          checkedBy: String(parsed.checkedBy || "").toUpperCase(),
-          notedBy: String(parsed.notedBy ?? defaults.notedBy).toUpperCase()
-        };
-      } catch {
-        return defaults;
-      }
-    }
-
-    function saveSignatoriesFromModal() {
-      const preparedBy = String(document.getElementById("p-preparedName").value || "").trim().toUpperCase();
-      const checkedBy = String(document.getElementById("p-checkedName").value || "").trim().toUpperCase();
-      const notedBy = String(document.getElementById("p-notedName").value || "").trim().toUpperCase();
-
-      document.getElementById("p-preparedName").value = preparedBy;
-      document.getElementById("p-checkedName").value = checkedBy;
-      document.getElementById("p-notedName").value = notedBy;
-
-      const payload = { preparedBy, checkedBy, notedBy };
-      try {
-        localStorage.setItem(getSignatoryStorageKey(), JSON.stringify(payload));
-      } catch (e) {
-        console.warn("Could not save signatories to localStorage:", e);
-      }
-      return payload;
-    }
-
     window.openTaskModal = (day, slotId) => {
       editingTaskId = null;
       document.getElementById("taskModalTitle").textContent = "➕ Customize Ancillary Task";
+      document.getElementById("btnSaveTask").textContent = "💾 Save Task";
       document.getElementById("taskName").value = getDefaultAncillaryLabel();
       document.getElementById("taskDay").value = day;
       if (slotId) document.getElementById("taskSlot").value = slotId;
@@ -894,6 +928,7 @@
       if (!existing) return;
       editingTaskId = taskId;
       document.getElementById("taskModalTitle").textContent = "✎ Edit Custom Task";
+      document.getElementById("btnSaveTask").textContent = "💾 Save Changes";
       document.getElementById("taskName").value = existing.taskName || "";
       document.getElementById("taskDay").value = existing.day || "Monday";
       if (existing.timeSlotId) document.getElementById("taskSlot").value = existing.timeSlotId;
@@ -912,11 +947,22 @@
     };
 
     function setupTaskLogic() {
+      if (taskListenersAttached) return;
+      taskListenersAttached = true;
+
       const modal = document.getElementById("taskModal");
-      
+
+      document.getElementById("taskName").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          document.getElementById("btnSaveTask").click();
+        }
+      });
+
       document.getElementById("btnAddTask").addEventListener("click", () => {
         editingTaskId = null;
         document.getElementById("taskModalTitle").textContent = "➕ Add Custom Task";
+        document.getElementById("btnSaveTask").textContent = "💾 Save Task";
         document.getElementById("taskName").value = getDefaultAncillaryLabel();
         document.getElementById("taskDay").value = "Monday";
         document.getElementById("taskSlot").selectedIndex = 0;
@@ -947,6 +993,7 @@
         }
 
         const btn = document.getElementById("btnSaveTask");
+        const prevLabel = btn.textContent;
         btn.disabled = true;
         btn.textContent = "Saving...";
 
@@ -986,30 +1033,28 @@
           alert("Failed to save: " + e.message);
         } finally {
           btn.disabled = false;
-          btn.textContent = "💾 Save Task";
+          btn.textContent = prevLabel;
         }
       });
     }
 
     function setupPrintLogic() {
+      if (printListenersAttached) return;
+      printListenersAttached = true;
+
       const modal = document.getElementById("printModal");
       const sigInputs = ["p-preparedName", "p-checkedName", "p-notedName"];
 
       sigInputs.forEach((id) => {
         const el = document.getElementById(id);
-        el.addEventListener("input", () => {
-          const start = el.selectionStart;
-          const end = el.selectionEnd;
-          el.value = el.value.toUpperCase();
-          if (typeof start === "number" && typeof end === "number") {
-            el.setSelectionRange(start, end);
-          }
+        el.addEventListener("blur", () => {
+          el.value = formatSignatoryName(el.value);
         });
       });
 
       document.getElementById("btnOpenPrintModal").addEventListener("click", () => {
         document.getElementById("p-defaultAncillary").value = getDefaultAncillaryLabel();
-        renderPrintSchedule();
+        applySignatoriesToDom(loadSavedSignatories());
         modal.classList.add("show");
       });
 
@@ -1032,13 +1077,9 @@
       document.getElementById("btnExecutePrint").addEventListener("click", () => {
         const modalAnc = document.getElementById("p-defaultAncillary").value.trim() || "Ancillary Task";
         document.getElementById("defaultAncillaryInput").value = modalAnc;
+        saveSignatoriesFromModal();
         renderScreenSchedule();
         renderPrintSchedule();
-
-        const saved = saveSignatoriesFromModal();
-        document.getElementById("printSigPrepared").textContent = saved.preparedBy || "____________________";
-        document.getElementById("printSigChecked").textContent = saved.checkedBy || "____________________";
-        document.getElementById("printSigNoted").textContent = saved.notedBy || "____________________";
 
         modal.classList.remove("show");
         setTimeout(() => window.print(), 200);
