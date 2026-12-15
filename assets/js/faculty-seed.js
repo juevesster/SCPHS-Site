@@ -1,3 +1,4 @@
+
 // faculty-seed.js — Corrected: matches actual schedule data in Firestore
 export const MASTER_FACULTY_SEED = [
   // --- JHS CLASS ADVISERS (13) ---

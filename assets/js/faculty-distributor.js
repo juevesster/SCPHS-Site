@@ -212,7 +212,6 @@ export async function submitProposalForApproval(db, { term, createdBy, proposedC
   });
   return ref.id;
 }
-
 export async function approveAndCommitProposal(db, proposalId, approvedBy) {
   const propSnap = await getDocs(collection(db, "scheduleProposals"));
   const proposal = propSnap.docs.map((d) => d.data()).find((p) => p.id === proposalId);
