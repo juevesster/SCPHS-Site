@@ -963,26 +963,95 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    function getCellCleanText(td) {
+      // Join block/line elements with a single space so "ESP" + "Grade 9 - RUBY" never smashes together
+      const parts = Array.from(td.querySelectorAll("div, small, span"))
+        .map(el => el.textContent.replace(/\s+/g, " ").trim())
+        .filter(Boolean);
+
+      const raw = parts.length ? parts.join(" — ") : td.textContent.replace(/\s+/g, " ").trim();
+      return raw.replace(/\s*—\s*—\s*/g, " — ").trim();
+    }
+
     function exportScheduleToExcel() {
       renderPrintSchedule();
       const tableEl = document.getElementById("printScheduleTable");
       if (!tableEl) return;
 
+      const teacherName = document.getElementById("printTeacherName")?.textContent?.trim() || "";
+      const termText = document.getElementById("printTerm")?.textContent?.trim() || `Term ${SELECTED_TERM}`;
+      const dateText = document.getElementById("printDate")?.textContent?.trim() || "";
+      const prepBy = document.getElementById("printSigPrepared")?.textContent?.trim() || "";
+      const checkedBy = document.getElementById("printSigChecked")?.textContent?.trim() || "";
+      const notedBy = document.getElementById("printSigNoted")?.textContent?.trim() || "";
+
+      const gridRows = Array.from(tableEl.querySelectorAll("tr")).map((tr, rowIdx) => {
+        const cells = Array.from(tr.querySelectorAll("th, td"));
+        if (rowIdx === 0) {
+          return cells.map(c => c.textContent.replace(/\s+/g, " ").trim());
+        }
+        const timeText = cells[0] ? getCellCleanText(cells[0]) : "";
+        // Break / ceremony rows use colspan="5"
+        if (cells.length === 2 && cells[1].colSpan === 5) {
+          const bannerText = getCellCleanText(cells[1]);
+          return [timeText, bannerText, bannerText, bannerText, bannerText, bannerText];
+        }
+        const dayCells = cells.slice(1).map(td => getCellCleanText(td));
+        return [timeText, ...dayCells];
+      });
+
       if (window.XLSX) {
+        const sheetData = [
+          ["Republic of the Philippines — Department of Education"],
+          ["STA. CRUZ PINGKIAN HIGH SCHOOL"],
+          ["TEACHER'S CLASS PROGRAM"],
+          [],
+          ["Teacher Name:", teacherName, "", "School Year:", "2026-2027", ""],
+          ["Term:", termText, "", "Date Generated:", dateText, ""],
+          [],
+          ...gridRows,
+          [],
+          ["Prepared by:", prepBy, "Checked by:", checkedBy, "Noted by:", notedBy]
+        ];
+
         const wb = XLSX.utils.book_new();
-        const ws = XLSX.utils.table_to_sheet(tableEl);
+        const ws = XLSX.utils.aoa_to_sheet(sheetData);
+
+        ws["!cols"] = [
+          { wch: 24 },
+          { wch: 28 },
+          { wch: 28 },
+          { wch: 28 },
+          { wch: 28 },
+          { wch: 28 }
+        ];
+
+        // Enable text wrapping on all cells
+        const range = XLSX.utils.decode_range(ws["!ref"]);
+        for (let R = range.s.r; R <= range.e.r; ++R) {
+          for (let C = range.s.c; C <= range.e.c; ++C) {
+            const addr = XLSX.utils.encode_cell({ r: R, c: C });
+            if (!ws[addr]) continue;
+            ws[addr].s = {
+              alignment: { wrapText: true, vertical: "center" }
+            };
+          }
+        }
+
         XLSX.utils.book_append_sheet(wb, ws, `Term ${SELECTED_TERM}`);
         XLSX.writeFile(wb, `${getExportBaseName()}.xlsx`);
         return;
       }
 
-      const rows = Array.from(tableEl.querySelectorAll("tr")).map(tr =>
-        Array.from(tr.querySelectorAll("th, td")).map(cell => {
-          const text = cell.innerText.replace(/\s*\n\s*/g, " — ").trim();
-          return `"${text.replace(/"/g, '""')}"`;
-        }).join(",")
-      );
-      const blob = new Blob(["\ufeff" + rows.join("\n")], { type: "text/csv;charset=utf-8" });
+      // Offline CSV fallback
+      const csvRows = [
+        ["STA. CRUZ PINGKIAN HIGH SCHOOL - TEACHER'S CLASS PROGRAM"],
+        [`Teacher: ${teacherName}`, `Term: ${termText}`, `SY: 2026-2027`, `Generated: ${dateText}`],
+        [],
+        ...gridRows
+      ].map(r => r.map(val => `"${String(val || "").replace(/"/g, '""')}"`).join(","));
+
+      const blob = new Blob(["\ufeff" + csvRows.join("\n")], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
