@@ -705,8 +705,10 @@
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="adviser.html">← Adviser Dashboard</a>
         <a href="admin-bulk.html">🚀 Bulk Tools</a>
         <a href="sf1.html">← Back to SF1</a>
+      </div>
       </div>
     </div>
   </header>
@@ -728,6 +730,7 @@
 
       <div class="toolbar">
         <button class="btn primary" id="btnPrint">🖨 Print / Save as PDF</button>
+        <button class="btn outline" id="btnExportWord">📄 Export to Word</button>
         <button class="btn outline" id="btnExport">📥 Export to Excel</button>
         <button class="btn outline" id="btnRefresh">🔄 Refresh</button>
         <button class="btn success super-admin-only" id="btnAutoAssign">✨ Auto-Assign Teachers</button>
@@ -2043,7 +2046,111 @@
         if (e.target === $("printModal")) $("printModal").classList.remove("show");
       });
 
+      $("btnExportWord").addEventListener("click", exportToWord);
       $("btnExport").addEventListener("click", exportToExcel);
+      function getClassSignatoryKey() {
+      return `scphs_class_program_sigs_${CLASS_ID || "default"}`;
+    }
+
+    function loadSavedClassSignatories() {
+      const C = getPrintConfig();
+      const defaults = {
+        preparedLabel: C.preparedByLabel,
+        preparedName: CLASS_INFO?.adviserName || "",
+        preparedPosition: "Class Adviser",
+        reviewedLabel: C.checkedByLabel,
+        reviewedName: C.defaultPrincipalName || "",
+        reviewedPosition: C.defaultPrincipalPosition || "School Principal",
+        approvedLabel: C.notedByLabel,
+        approvedName: "",
+        approvedPosition: "Approving Authority",
+      };
+      try {
+        const raw = localStorage.getItem(getClassSignatoryKey());
+        if (!raw) return defaults;
+        return { ...defaults, ...JSON.parse(raw) };
+      } catch {
+        return defaults;
+      }
+    }
+
+    function saveClassSignatories(opts) {
+      try {
+        localStorage.setItem(getClassSignatoryKey(), JSON.stringify(opts));
+      } catch {}
+    }
+
+    function exportToWord() {
+      if (!PROGRAM.length) {
+        toast("⚠️ No entries to export", "error");
+        return;
+      }
+
+      const savedSigs = loadSavedClassSignatories();
+      const bodyHtml = buildProgramPrintHTML({
+        mode: "full",
+        ...savedSigs,
+        showLoadSummary: true,
+        showSignatories: true,
+        showPageNumbers: false,
+      });
+
+      const wordDoc = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:w="urn:schemas-microsoft-com:office:word"
+              xmlns="http://www.w3.org/TR/REC-html14">
+        <head>
+          <meta charset="utf-8" />
+          <style>
+            @page { size: A4 landscape; margin: 10mm; }
+            body { font-family: "Times New Roman", Times, serif; color: #000; font-size: 10pt; }
+            .doc-header { text-align: center; margin-bottom: 6px; line-height: 1.2; }
+            .doc-header .deped-logo { max-height: 44px; margin-bottom: 4px; }
+            .doc-header .region { font-weight: bold; font-size: 10.5pt; }
+            .doc-header .division { font-size: 9.5pt; }
+            .school-banner { text-align: center; margin: 4px 0; }
+            .school-banner img { width: 46px; height: 46px; }
+            .school-banner .name { font-size: 13pt; font-weight: bold; text-transform: uppercase; color: #0f2b4f; }
+            .school-banner .address { font-size: 9.5pt; color: #333; }
+            .doc-title { text-align: center; font-size: 14pt; font-weight: bold; letter-spacing: 0.1em; text-transform: uppercase; margin: 6px 0 2px; border-bottom: 2px solid #000; padding-bottom: 2px; }
+            .doc-subtitle { text-align: center; font-size: 9.5pt; color: #333; margin-bottom: 8px; }
+            table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+            th, td { border: 1px solid #000; padding: 3px 5px; vertical-align: top; font-size: 8.5pt; }
+            thead th { background: #dbeafe; color: #0f2b4f; font-weight: bold; text-align: center; }
+            td.lbl { font-weight: bold; background: #f3f4f6; width: 14%; }
+            td.time-cell { background: #f9fafb; font-weight: bold; width: 95px; }
+            td.center-cell { text-align: center; font-weight: bold; }
+            td.center-cell.ceremony { background: #e0e7ff; color: #1e40af; }
+            td.center-cell.break { background: #fff3cd; color: #856404; }
+            .print-entry .subj { font-weight: bold; }
+            .print-entry .spec { font-size: 7.5pt; font-weight: bold; color: #5b21b6; }
+            .print-entry .tchr { font-size: 8pt; color: #333; }
+            .print-entry .rm { font-size: 7.5pt; color: #166534; }
+            .print-load-title { font-size: 9.5pt; font-weight: bold; background: #1b365d; color: #fff; padding: 4px 6px; border: 1px solid #000; }
+            .print-chart-box { display: none; }
+            .signatories { width: 100%; margin-top: 18px; }
+            .sig-block { display: inline-block; width: 32%; text-align: center; vertical-align: top; }
+            .sig-label { font-size: 8.5pt; text-transform: uppercase; margin-bottom: 26px; }
+            .sig-name { font-weight: bold; text-transform: uppercase; border-top: 1px solid #000; padding-top: 2px; font-size: 9.5pt; }
+            .sig-pos { font-size: 8.5pt; font-style: italic; }
+            .doc-footer { margin-top: 10px; border-top: 1px solid #999; padding-top: 4px; font-size: 8pt; color: #666; }
+          </style>
+        </head>
+        <body>${bodyHtml}</body>
+        </html>
+      `;
+
+      const blob = new Blob(["\ufeff", wordDoc], { type: "application/msword;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ClassProgram_${CLASS_INFO.classLabel.replace(/\s+/g, "_")}_Term${SELECTED_TERM}.doc`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast("✓ Exported to Word", "success");
+    }
       $("btnRefresh").addEventListener("click", loadAndRender);
       $("btnClearTerm").addEventListener("click", clearTerm);
 
@@ -2710,18 +2817,19 @@ This cannot be undone.`)) return;
     function openPrintModal(mode = "full") {
       PRINT_MODE = mode;
       const C = getPrintConfig();
+      const saved = loadSavedClassSignatories();
 
-      $("p-preparedLabel").value = C.preparedByLabel;
-      $("p-preparedName").value = CLASS_INFO.adviserName || "";
-      $("p-preparedPosition").value = "Class Adviser";
+      $("p-preparedLabel").value = saved.preparedLabel;
+      $("p-preparedName").value = saved.preparedName;
+      $("p-preparedPosition").value = saved.preparedPosition;
 
-      $("p-reviewedLabel").value = C.checkedByLabel;
-      $("p-reviewedName").value = C.defaultPrincipalName || "";
-      $("p-reviewedPosition").value = C.defaultPrincipalPosition || "School Principal";
+      $("p-reviewedLabel").value = saved.reviewedLabel;
+      $("p-reviewedName").value = saved.reviewedName;
+      $("p-reviewedPosition").value = saved.reviewedPosition;
 
-      $("p-approvedLabel").value = C.notedByLabel;
-      $("p-approvedName").value = "";
-      $("p-approvedPosition").value = "Approving Authority";
+      $("p-approvedLabel").value = saved.approvedLabel;
+      $("p-approvedName").value = saved.approvedName;
+      $("p-approvedPosition").value = saved.approvedPosition;
 
       $("p-showLoadSummary").checked = true;
       $("p-showSignatories").checked = true;
