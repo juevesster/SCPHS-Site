@@ -6,7 +6,7 @@
   <title>Time Slots Management — SCPHS</title>
   <link rel="stylesheet" href="assets/css/styles.css" />
   <style>
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; margin: 0; }
 
     .sc-header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 20px 0; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
@@ -52,6 +52,9 @@
 
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
+    .inline-ancillary { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .inline-ancillary input { flex: 1; min-width: 220px; padding: 9px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; font-family: inherit; }
+
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 11px 9px; text-align: left; border-bottom: 1px solid #e5e7eb; }
     th { background: #1e3c72; color: #fff; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; position: sticky; top: 0; z-index: 2; }
@@ -71,6 +74,7 @@
     .type-break { background: #ffc107; color: #333; }
     .type-homeroom { background: #20c997; color: #fff; }
     .type-aral { background: #6c757d; color: #fff; }
+    .type-ancillary { background: #f3e8ff; color: #6b21a8; }
 
     .sc-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: #111827; color: #fff; padding: 12px 22px; border-radius: 8px; font-size: 14px; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,.2); opacity: 0; transition: all .25s; z-index: 10000; pointer-events: none; }
     .sc-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -131,6 +135,17 @@
           <div class="stat-number" id="statClassHours">0.0h</div>
           <div class="stat-label">⏱️ Daily Class Time Allotted</div>
         </div>
+      </div>
+
+      <div class="sc-card">
+        <h3>📌 Default Ancillary Task for Open / Blank Periods</h3>
+        <div class="inline-ancillary">
+          <input type="text" id="f-defaultAncillary" value="Ancillary Task" placeholder="e.g., Ancillary Task, Lesson Preparation & Checking" />
+          <button class="sc-btn primary" id="btnSaveAncillary">💾 Save Default Ancillary Task</button>
+        </div>
+        <p style="margin:8px 0 0; font-size:12.5px; color:#6b7280;">
+          Any unassigned/blank period in schedule views will default to <strong id="ancillaryPreviewText">Ancillary Task</strong> unless overridden with a specific task.
+        </p>
       </div>
 
       <div class="grid-2">
@@ -204,7 +219,8 @@
                 <th style="width:170px;">Time (12-Hr)</th>
                 <th>Slot Name</th>
                 <th style="width:160px;">Time Allotted</th>
-                <th style="width:150px;">Type</th>
+                <th style="width:190px;">Open-Slot Fallback</th>
+                <th style="width:140px;">Type</th>
               </tr>
             </thead>
             <tbody id="previewTbody"></tbody>
@@ -238,7 +254,9 @@
     import * as SchedConfig from "./assets/js/schedule-config.js";
 
     const $ = id => document.getElementById(id);
+    const ANCILLARY_STORAGE_KEY = "scphs_default_ancillary_task";
     let SLOTS = [];
+    let DEFAULT_ANCILLARY = localStorage.getItem(ANCILLARY_STORAGE_KEY) || "Ancillary Task";
     let handlersAttached = false;
 
     let toastTimer;
@@ -361,6 +379,8 @@
         SLOTS = [];
       }
 
+      $("f-defaultAncillary").value = DEFAULT_ANCILLARY;
+      $("ancillaryPreviewText").textContent = DEFAULT_ANCILLARY;
       $("loading").style.display = "none";
       $("content").style.display = "block";
       renderAll();
@@ -425,7 +445,7 @@
       const sorted = [...SLOTS].sort((a, b) => (Number(a.orderIndex) || 0) - (Number(b.orderIndex) || 0));
 
       if (!sorted.length) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:40px;color:#9ca3af;">No time slots configured.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px;color:#9ca3af;">No time slots configured.</td></tr>`;
         return;
       }
 
@@ -434,12 +454,18 @@
         const mins = calcMinutes(slot.start, slot.end);
         const start12 = to12HourCompact(slot.start);
         const end12 = to12HourCompact(slot.end);
+        const isFixedNonClass = t === "break" || t === "ceremony";
+        const fallbackText = isFixedNonClass
+          ? `${getTypeBadgeLabel(t)} (${mins}m)`
+          : `<span class="type-badge type-ancillary">${esc(DEFAULT_ANCILLARY)}</span>`;
+
         return `
           <tr class="${esc(getRowClass(t))}">
             <td>${esc(slot.orderIndex)}</td>
             <td><strong>${esc(start12)}-${esc(end12)}</strong></td>
             <td><strong>${esc(slot.label)}</strong></td>
             <td>${esc(formatAllotted(mins))}</td>
+            <td>${fallbackText}</td>
             <td><span class="type-badge type-${esc(t)}">${esc(getTypeBadgeLabel(t))}</span></td>
           </tr>
         `;
@@ -447,6 +473,16 @@
     }
 
     function attachHandlers() {
+      $("btnSaveAncillary").addEventListener("click", () => {
+        const val = $("f-defaultAncillary").value.trim();
+        if (!val) { toast("⚠️ Default ancillary task required", "error"); return; }
+        DEFAULT_ANCILLARY = val;
+        localStorage.setItem(ANCILLARY_STORAGE_KEY, DEFAULT_ANCILLARY);
+        $("ancillaryPreviewText").textContent = DEFAULT_ANCILLARY;
+        renderPreview();
+        toast("✓ Default ancillary task saved", "success");
+      });
+
       $("btnAddSlot").addEventListener("click", addNewSlot);
 
       $("slotsTbody").addEventListener("click", async (e) => {
