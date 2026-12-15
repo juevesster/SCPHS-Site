@@ -709,7 +709,6 @@
         <a href="admin-bulk.html">🚀 Bulk Tools</a>
         <a href="sf1.html">← Back to SF1</a>
       </div>
-      </div>
     </div>
   </header>
 
@@ -1145,7 +1144,6 @@
       }) || null;
     }
 
-    // Resolve an entry to its configured TIME_SLOT by ID first, then exact start/end time
     function resolveEntrySlot(entry) {
       if (!entry) return null;
       const byId = TIME_SLOTS.find(s => s.id === entry.timeSlotId);
@@ -1253,7 +1251,6 @@
         });
       }
 
-      // --- SECURITY LOCK: ONLY SUPER ADMIN CAN EDIT ---
       const isSuperAdmin = CURRENT_PROFILE?.isSuperAdmin === true;
       const isAdmin = CURRENT_PROFILE?.primaryRole === "admin" || isSuperAdmin;
 
@@ -1954,8 +1951,7 @@
       $("qtpCloseBtn").addEventListener("click", closeQuickTeacherPopover);
     }
 
-   function attachHandlers() {
-      // Close quick-teacher popover on outside click or Escape
+    function attachHandlers() {
       document.addEventListener("click", e => {
         const pop = document.getElementById("quickTeacherPopover");
         if (!pop) return;
@@ -2048,7 +2044,28 @@
 
       $("btnExportWord").addEventListener("click", exportToWord);
       $("btnExport").addEventListener("click", exportToExcel);
-      function getClassSignatoryKey() {
+
+      $("btnRefresh").addEventListener("click", async () => {
+        const btn = $("btnRefresh");
+        btn.disabled = true;
+        await loadAndRender();
+        btn.disabled = false;
+        toast("✓ Schedule refreshed", "success");
+      });
+
+      $("btnClearTerm").addEventListener("click", clearTerm);
+
+      $("btnCopyTerm").addEventListener("click", openCopyTermModal);
+      $("btnConfirmCopy").addEventListener("click", doCopyTerm);
+      document.querySelectorAll("[data-close-copy]").forEach(b => {
+        b.addEventListener("click", () => $("copyTermModal").classList.remove("show"));
+      });
+      $("copyTermModal").addEventListener("click", e => {
+        if (e.target === $("copyTermModal")) $("copyTermModal").classList.remove("show");
+      });
+    }
+
+    function getClassSignatoryKey() {
       return `scphs_class_program_sigs_${CLASS_ID || "default"}`;
     }
 
@@ -2150,18 +2167,6 @@
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast("✓ Exported to Word", "success");
-    }
-      $("btnRefresh").addEventListener("click", loadAndRender);
-      $("btnClearTerm").addEventListener("click", clearTerm);
-
-      $("btnCopyTerm").addEventListener("click", openCopyTermModal);
-      $("btnConfirmCopy").addEventListener("click", doCopyTerm);
-      document.querySelectorAll("[data-close-copy]").forEach(b => {
-        b.addEventListener("click", () => $("copyTermModal").classList.remove("show"));
-      });
-      $("copyTermModal").addEventListener("click", e => {
-        if (e.target === $("copyTermModal")) $("copyTermModal").classList.remove("show");
-      });
     }
 
     async function autoAssignUnassignedTeachers() {
@@ -2854,6 +2859,8 @@ This cannot be undone.`)) return;
         showSignatories: $("p-showSignatories").checked,
         showPageNumbers: $("p-showPageNumbers").checked,
       };
+
+      saveClassSignatories(opts);
 
       const root = $("printRoot");
       if (!root) { toast("⚠️ Print container missing", "error"); return; }
