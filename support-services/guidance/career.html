@@ -553,6 +553,10 @@
       <div id="audienceContent" style="font-size:0.9rem; color:var(--scphs-muted); line-height:1.6;"></div>
     </div>
 
+    <div id="planSyncBanner" style="font-size:0.82rem; color:var(--scphs-muted); margin-bottom:0.75rem;">
+  Guest draft mode (local only) — sign in to sync RIASEC &amp; preferences.
+</div>
+
     <!-- ===================== CAREER ACTION PLAN BUILDER ===================== -->
     <div class="sec-head" id="action-plan">
       <div>
@@ -1225,6 +1229,59 @@
 
   <!-- ===================== FIRESTORE LOADER & ADVOCATE EDITOR ===================== -->
   <script type="module">
+
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { loadStudentCareerRecord, saveStudentCareerRecord } from "./career-student-sync.js";
+
+const auth = window.scphsAuth || getAuth();
+const db = window.scphsDb || getFirestore();
+let currentUser = null;
+
+const banner = document.getElementById("planSyncBanner");
+const statusEl = document.getElementById("planStatus");
+const form = document.getElementById("careerPlanForm");
+
+function hydratePlanForm(rec = {}) {
+  const nameInput = document.getElementById("planName");
+  if (rec.learnerName || rec.name) nameInput.value = rec.learnerName || rec.name;
+  if (rec.grade) document.getElementById("planGrade").value = rec.grade;
+  if (rec.assessment || rec.riasecTop) {
+    document.getElementById("planAssessment").value = rec.assessment || `RIASEC Top: ${rec.riasecTop}`;
+  }
+  if (rec.pathway) document.getElementById("planPathway").value = rec.pathway;
+  if (rec.goal) document.getElementById("planGoal").value = rec.goal;
+  if (rec.steps) document.getElementById("planSteps").value = rec.steps;
+
+  const who = nameInput.value.trim() || currentUser?.email || "Student";
+  const stamp = rec.updatedAtClient ? ` • Saved ${new Date(rec.updatedAtClient).toLocaleString("en-PH")}` : "";
+  banner.textContent = currentUser
+    ? `Synced account: ${who}${stamp}`
+    : `Guest draft mode (local only)${stamp}`;
+}
+
+onAuthStateChanged(auth, async (user) => {
+  currentUser = user;
+  const rec = await loadStudentCareerRecord(db, user);
+  if (!rec.learnerName && !rec.name && user?.displayName) rec.learnerName = user.displayName;
+  hydratePlanForm(rec);
+});
+
+form?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const patch = {
+    learnerName: document.getElementById("planName").value.trim(),
+    grade: document.getElementById("planGrade").value,
+    assessment: document.getElementById("planAssessment").value.trim(),
+    pathway: document.getElementById("planPathway").value,
+    goal: document.getElementById("planGoal").value.trim(),
+    steps: document.getElementById("planSteps").value.trim()
+  };
+  const saved = await saveStudentCareerRecord(db, currentUser, patch);
+  hydratePlanForm(saved);
+  if (statusEl) statusEl.textContent = currentUser ? "✓ Saved to account & browser" : "✓ Saved in browser";
+});
+
     import {
       getFirestore,
       collection,

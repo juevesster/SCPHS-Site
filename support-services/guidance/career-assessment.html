@@ -7,6 +7,7 @@
   <meta name="description" content="Interactive O*NET-style RIASEC Interest Profiler, Multiple Intelligences (MI) Decision Builder, CB-NCAE (G9-G10), Grade 12 Exit Tracking (CETS), LMI Kiosk, TESDA scholarships, and DOLE-PESO support." />
   <link rel="stylesheet" href="../../assets/css/styles.css" />
   <script type="module" src="../../assets/js/message-notifier.js"></script>
+  
   <style>
     :root {
       --navy: #0b2545;
@@ -297,6 +298,34 @@
   </footer>
 
   <script>
+
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { loadStudentCareerRecord, saveStudentCareerRecord } from "./career-student-sync.js";
+
+const auth = window.scphsAuth || getAuth();
+const db = window.scphsDb || getFirestore();
+let currentUser = null;
+
+onAuthStateChanged(auth, async (user) => {
+  currentUser = user;
+  const rec = await loadStudentCareerRecord(db, user);
+  // Optional: prefill name/grade badges or restore saved riasecScores / riasecTop if your UI supports it
+  window.scphsStudentCareerRecord = rec;
+});
+
+// Call this wherever your profiler computes RIASEC or saves a chosen career:
+export async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway }) {
+  const assessment = riasecTop ? `RIASEC Top: ${riasecTop}` : "";
+  const saved = await saveStudentCareerRecord(db, currentUser, {
+    riasecTop,
+    riasecScores,
+    assessment,
+    ...(goal ? { goal } : {}),
+    ...(pathway ? { pathway } : {})
+  });
+  window.scphsStudentCareerRecord = saved;
+}
     const MI = [
       { k: "kinesthetic", label: "🛠️ Bodily-Kinesthetic", profIdx: 2, path: "TLE Industrial → Tech-Pro → TESDA NC II–III", choice: "Electrical, Welding, Automotive", dec: "Practice tool safety & target TESDA NC II." },
       { k: "logical", label: "🔢 Logical-Mathematical", profIdx: 1, path: "Math/ICT → STEM/ICT → BS IT/Eng", choice: "Software Dev, IT, Engineering", dec: "Build logic & coding projects." },
