@@ -173,6 +173,46 @@
         <a href="#lmi-kiosk-section" class="pill">🖥️ 4. LMI Kiosk</a>
         <a href="#scholarships-section" class="pill">💰 5. TESDA &amp; DOLE-PESO</a>
       </div>
+
+      <section id="scphs-likert-30" class="card career-likert-module" aria-labelledby="likertTitle">
+  <header class="likert-header">
+    <div>
+      <p class="eyebrow">SCPHS Guidance Center (Room GC-1) • RA 11206</p>
+      <h2 id="likertTitle">“SCPHS CAREER CHECK” 30-Item Likert Scale</h2>
+      <p class="muted">1 = Strongly Disagree • 2 = Disagree • 3 = Neutral • 4 = Agree • 5 = Strongly Agree</p>
+    </div>
+    <div class="likert-controls">
+      <label for="likertMode">Attempt Type:</label>
+      <select id="likertMode">
+        <option value="pre">Pre-Test (Week 1)</option>
+        <option value="post">Post-Test (Week 6)</option>
+      </select>
+      <button type="button" id="likertClearBtn" class="btn-secondary">Clear Answers</button>
+    </div>
+  </header>
+
+  <form id="scphsLikertForm">
+    <div id="likertPartsContainer"></div>
+
+    <div class="likert-actions">
+      <span id="likertProgress" class="muted">0 / 30 answered</span>
+      <div class="btn-group">
+        <button type="submit" id="likertScoreBtn" class="btn-primary">Compute &amp; Save Scores</button>
+        <button type="button" id="likertPrintBtn" class="btn-secondary">Print Summary</button>
+      </div>
+    </div>
+  </form>
+
+  <div id="likertResults" class="likert-results" hidden>
+    <h3>Scoring &amp; Interpretation Summary</h3>
+    <div id="likertSummaryGrid" class="summary-grid"></div>
+    <p id="likertSyncStatus" class="muted"></p>
+    <p class="privacy-note">
+      Shared Computer Lab Reminder: Click <strong>Sign Out</strong> on the portal before leaving your laptop so the next student cannot view or overwrite your record (RA 10173).
+    </p>
+  </div>
+</section>
+
     </section>
 
     <!-- 1. MI & PROFESSION NAVIGATOR -->
@@ -483,6 +523,236 @@
       window.scphsStudentCareerRecord = saved;
       return saved;
     };
+
+    const LIKERT_PARTS = [
+  {
+    id: "part1",
+    title: "Part 1: Self-Awareness & Interests (RIASEC)",
+    items: [
+      [1, "I enjoy working with tools, machines, or building things."],
+      [2, "I like solving science and math problems."],
+      [3, "I enjoy painting, music, writing, or designing."],
+      [4, "I like helping people and teaching others."],
+      [5, "I enjoy leading, selling, or managing projects."],
+      [6, "I like organizing data, files, and following procedures."],
+      [7, "I prefer working outdoors or with my hands."],
+      [8, "I am curious and enjoy doing research and experiments."],
+      [9, "I express myself well through art, drama, or creativity."],
+      [10, "I am good at listening to others and giving advice."]
+    ]
+  },
+  {
+    id: "part2",
+    title: "Part 2: Skills & Aptitude",
+    items: [
+      [11, "I am confident in my logical reasoning and problem-solving skills."],
+      [12, "I have strong communication and writing skills."],
+      [13, "I am skilled in technical tasks and using computers."],
+      [14, "I work well with people and in team settings."],
+      [15, "I am good at managing time and meeting deadlines."]
+    ]
+  },
+  {
+    id: "part3",
+    title: "Part 3: Career Values",
+    items: [
+      [16, "Job security and stability are important to me."],
+      [17, "I value creativity and freedom in my work."],
+      [18, "Helping my community and other people matters to me."],
+      [19, "Earning a high income is a priority for me."],
+      [20, "I want a career that allows me to continue learning."]
+    ]
+  },
+  {
+    id: "part4",
+    title: "Part 4: SHS Track & Career Awareness",
+    items: [
+      [21, "I clearly understand the differences between the Academic and Tech-Pro SHS tracks (and strands)."],
+      [22, "I am confident in choosing the right SHS track/strand for me."],
+      [23, "I know what college courses or TESDA programs relate to my chosen track."],
+      [24, "I am aware of TESDA and job opportunities in Nueva Vizcaya / Cagayan Valley (Region II) and DMW-verified jobs abroad."],
+      [25, "I have enough information to make a career decision."]
+    ]
+  },
+  {
+    id: "part5",
+    title: "Part 5: Career Decision Confidence (Pre-Test / Post-Test Measure)",
+    items: [
+      [26, "I am confident that I can choose a career that fits my interests."],
+      [27, "I can identify my strengths and weaknesses related to careers."],
+      [28, "I know the steps to achieve my career goals."],
+      [29, "I feel prepared to decide on my future college course, TESDA NC, or job."],
+      [30, "I can handle pressure from family or peers when deciding on a career."]
+    ]
+  }
+];
+
+const RIASEC_MAP = {
+  R: [1, 7],
+  I: [2, 8],
+  A: [3, 9],
+  S: [4, 10],
+  E: [5],
+  C: [6]
+};
+
+const STORAGE_KEY = "scphs_career_likert_30_v1";
+
+function interpretMean(mean) {
+  if (mean >= 4.21) return "Very High Confidence / Awareness";
+  if (mean >= 3.41) return "High Confidence / Awareness";
+  if (mean >= 2.61) return "Moderate Confidence / Awareness";
+  if (mean >= 1.81) return "Low Confidence / Awareness";
+  return "Very Low Confidence / Awareness";
+}
+
+function avg(nums) {
+  return Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2));
+}
+
+function renderLikertForm() {
+  const container = document.getElementById("likertPartsContainer");
+  container.innerHTML = LIKERT_PARTS.map((part) => `
+    <fieldset class="likert-part">
+      <legend>${part.title}</legend>
+      <table class="likert-table">
+        <thead>
+          <tr>
+            <th>No.</th>
+            <th>Statement</th>
+            <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${part.items.map(([num, stmt]) => `
+            <tr>
+              <td>${num}</td>
+              <td>${stmt}</td>
+              ${[1, 2, 3, 4, 5].map((v) => `
+                <td>
+                  <input type="radio" name="q${num}" value="${v}" aria-label="Item ${num}, rating ${v}" required>
+                </td>
+              `).join("")}
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </fieldset>
+  `).join("");
+}
+
+function collectAnswers() {
+  const answers = {};
+  for (let i = 1; i <= 30; i++) {
+    const checked = document.querySelector(`input[name="q${i}"]:checked`);
+    if (!checked) return null;
+    answers[i] = Number(checked.value);
+  }
+  return answers;
+}
+
+function updateProgress() {
+  let count = 0;
+  for (let i = 1; i <= 30; i++) {
+    if (document.querySelector(`input[name="q${i}"]:checked`)) count++;
+  }
+  document.getElementById("likertProgress").textContent = `${count} / 30 answered`;
+}
+
+function computeScores(answers) {
+  const riasecAvg = {};
+  for (const [code, nums] of Object.entries(RIASEC_MAP)) {
+    riasecAvg[code] = avg(nums.map((n) => answers[n]));
+  }
+  const topTwoRiasec = Object.entries(riasecAvg)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([code]) => code)
+    .join("");
+
+  const skillsMean = avg([11, 12, 13, 14, 15].map((n) => answers[n]));
+  const valuesMean = avg([16, 17, 18, 19, 20].map((n) => answers[n]));
+  const awarenessMean = avg([21, 22, 23, 24, 25].map((n) => answers[n]));
+  const confidenceMean = avg([26, 27, 28, 29, 30].map((n) => answers[n]));
+
+  return {
+    riasecAvg,
+    topTwoRiasec,
+    skillsMean,
+    valuesMean,
+    awarenessMean,
+    awarenessStatus: awarenessMean >= 4.0 ? "Informed" : "Needs Intervention",
+    confidenceMean,
+    confidenceInterpretation: interpretMean(confidenceMean)
+  };
+}
+
+async function persistLikertAttempt(mode, answers, scores) {
+  const payload = {
+    mode,
+    answers,
+    scores,
+    updatedAt: new Date().toISOString()
+  };
+
+  // 1. Offline / shared-lab contingency cache
+  const localCache = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+  localCache[mode] = payload;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(localCache));
+
+  // 2. Cloud Firestore sync via existing career-student-sync.js hook if exposed
+  const syncApi = window.SCPHS_CAREER_SYNC;
+  if (syncApi && typeof syncApi.saveLikertAttempt === "function") {
+    try {
+      await syncApi.saveLikertAttempt(mode, payload);
+      return "Saved to local backup and synced to Cloud Firestore (career_student_profiles).";
+    } catch (err) {
+      return "Saved to local backup (offline/guest fallback); Firestore sync will retry when online.";
+    }
+  }
+  return "Saved to local browser backup; connect SCPHS_CAREER_SYNC.saveLikertAttempt for Firestore writes.";
+}
+
+function renderResults(mode, scores, statusText) {
+  const box = document.getElementById("likertResults");
+  const grid = document.getElementById("likertSummaryGrid");
+  box.hidden = false;
+
+  grid.innerHTML = `
+    <div class="metric"><strong>Attempt</strong><span>${mode.toUpperCase()}-Test</span></div>
+    <div class="metric"><strong>Top RIASEC</strong><span>${scores.topTwoRiasec}</span></div>
+    <div class="metric"><strong>Part 4 Awareness</strong><span>${scores.awarenessMean} (${scores.awarenessStatus})</span></div>
+    <div class="metric"><strong>Part 5 Confidence</strong><span>${scores.confidenceMean} — ${scores.confidenceInterpretation}</span></div>
+    <div class="metric"><strong>Parts 2–3 Means</strong><span>Skills ${scores.skillsMean} | Values ${scores.valuesMean}</span></div>
+  `;
+  document.getElementById("likertSyncStatus").textContent = statusText;
+}
+
+renderLikertForm();
+
+const form = document.getElementById("scphsLikertForm");
+form.addEventListener("change", updateProgress);
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const answers = collectAnswers();
+  if (!answers) return;
+
+  const mode = document.getElementById("likertMode").value;
+  const scores = computeScores(answers);
+  const statusText = await persistLikertAttempt(mode, answers, scores);
+  renderResults(mode, scores, statusText);
+});
+
+document.getElementById("likertClearBtn").addEventListener("click", () => {
+  form.reset();
+  updateProgress();
+  document.getElementById("likertResults").hidden = true;
+});
+
+document.getElementById("likertPrintBtn").addEventListener("click", () => {
+  window.print();
+});
   </script>
 </body>
 </html>
