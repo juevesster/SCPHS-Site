@@ -7,7 +7,6 @@
   <meta name="description" content="Interactive O*NET-style RIASEC Interest Profiler, Multiple Intelligences (MI) Decision Builder, CB-NCAE (G9-G10), Grade 12 Exit Tracking (CETS), LMI Kiosk, TESDA scholarships, and DOLE-PESO support." />
   <link rel="stylesheet" href="../../assets/css/styles.css" />
   <script type="module" src="../../assets/js/message-notifier.js"></script>
-  
   <style>
     :root {
       --navy: #0b2545;
@@ -297,35 +296,8 @@
     © <span id="yearNow"></span> Sta. Cruz Pingkian High School • Guidance Center / Care Center
   </footer>
 
+  <!-- UI Logic (Non-module script) -->
   <script>
-
-    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { loadStudentCareerRecord, saveStudentCareerRecord } from "./career-student-sync.js";
-
-const auth = window.scphsAuth || getAuth();
-const db = window.scphsDb || getFirestore();
-let currentUser = null;
-
-onAuthStateChanged(auth, async (user) => {
-  currentUser = user;
-  const rec = await loadStudentCareerRecord(db, user);
-  // Optional: prefill name/grade badges or restore saved riasecScores / riasecTop if your UI supports it
-  window.scphsStudentCareerRecord = rec;
-});
-
-// Call this wherever your profiler computes RIASEC or saves a chosen career:
-export async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway }) {
-  const assessment = riasecTop ? `RIASEC Top: ${riasecTop}` : "";
-  const saved = await saveStudentCareerRecord(db, currentUser, {
-    riasecTop,
-    riasecScores,
-    assessment,
-    ...(goal ? { goal } : {}),
-    ...(pathway ? { pathway } : {})
-  });
-  window.scphsStudentCareerRecord = saved;
-}
     const MI = [
       { k: "kinesthetic", label: "🛠️ Bodily-Kinesthetic", profIdx: 2, path: "TLE Industrial → Tech-Pro → TESDA NC II–III", choice: "Electrical, Welding, Automotive", dec: "Practice tool safety & target TESDA NC II." },
       { k: "logical", label: "🔢 Logical-Mathematical", profIdx: 1, path: "Math/ICT → STEM/ICT → BS IT/Eng", choice: "Software Dev, IT, Engineering", dec: "Build logic & coding projects." },
@@ -401,7 +373,7 @@ export async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway 
     document.getElementById("learnerGradeSelect").addEventListener("change", renderProf);
     renderMI(); renderProf();
 
-    document.getElementById("saveProfBtn").addEventListener("click", () => {
+    document.getElementById("saveProfBtn").addEventListener("click", async () => {
       const p = PROFS[Number(profSel.value) || 0];
       const title = document.getElementById("customProfessionInput").value.trim() || p.title;
       try {
@@ -409,6 +381,13 @@ export async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway 
         localStorage.setItem(PLAN_KEY, JSON.stringify({ ...cur, goal: title, assessment: p.riasec, pathway: p.exit }));
         document.getElementById("profSavedNote").textContent = `✓ Saved "${title}"`;
       } catch {}
+      if (typeof window.syncRiasecResult === "function") {
+        await window.syncRiasecResult({
+          riasecTop: p.riasec,
+          goal: title,
+          pathway: p.exit
+        });
+      }
     });
 
     // 2. RIASEC Profiler
@@ -433,17 +412,23 @@ export async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway 
           <div class="track"><div class="fill" style="width:${(s[c]/3)*100}%;"></div></div>
         </div>
       `).join("");
-      return { top, name: RIASEC[top].name };
+      return { top, name: RIASEC[top].name, scores: s };
     }
     calcRiasec();
     document.getElementById("computeRiasecBtn").addEventListener("click", calcRiasec);
     document.getElementById("resetRiasecBtn").addEventListener("click", () => { document.querySelectorAll('#riasecGrid input').forEach(c => c.checked = false); calcRiasec(); });
-    document.getElementById("sendRiasecBtn").addEventListener("click", () => {
+    document.getElementById("sendRiasecBtn").addEventListener("click", async () => {
       const r = calcRiasec();
       try {
         const cur = JSON.parse(localStorage.getItem(PLAN_KEY) || "{}");
         localStorage.setItem(PLAN_KEY, JSON.stringify({ ...cur, assessment: `${r.name} (${r.top}) — RIASEC Profiler` }));
       } catch {}
+      if (typeof window.syncRiasecResult === "function") {
+        await window.syncRiasecResult({
+          riasecTop: r.top,
+          riasecScores: r.scores
+        });
+      }
     });
 
     // 4. Kiosk
@@ -468,6 +453,36 @@ export async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway 
     ["kStage", "kTrack"].forEach(id => document.getElementById(id).addEventListener("change", renderKiosk));
     document.getElementById("kSearch").addEventListener("input", renderKiosk);
     renderKiosk();
+  </script>
+
+  <!-- Firebase Student Sync (Module script) -->
+  <script type="module">
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { loadStudentCareerRecord, saveStudentCareerRecord } from "./career-student-sync.js";
+
+    const auth = window.scphsAuth || getAuth();
+    const db = window.scphsDb || getFirestore();
+    let currentUser = null;
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      const rec = await loadStudentCareerRecord(db, user);
+      window.scphsStudentCareerRecord = rec;
+    });
+
+    window.syncRiasecResult = async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway }) {
+      const assessment = riasecTop ? `RIASEC Top: ${riasecTop}` : "";
+      const saved = await saveStudentCareerRecord(db, currentUser, {
+        ...(riasecTop ? { riasecTop } : {}),
+        ...(riasecScores ? { riasecScores } : {}),
+        ...(assessment ? { assessment } : {}),
+        ...(goal ? { goal } : {}),
+        ...(pathway ? { pathway } : {})
+      });
+      window.scphsStudentCareerRecord = saved;
+      return saved;
+    };
   </script>
 </body>
 </html>
