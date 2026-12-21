@@ -27,19 +27,6 @@ export async function loadStudentCareerRecord(db, user) {
   return merged;
 }
 
-// Inside career-student-sync.js (merge into existing docRef)
-window.SCPHS_CAREER_SYNC = {
-  ...(window.SCPHS_CAREER_SYNC || {}),
-  async saveLikertAttempt(mode, payload) {
-    const field = mode === "post" ? "likertPostTest" : "likertPreTest";
-    await setDoc(
-      docRef,
-      { careerCheck: { [field]: payload } },
-      { merge: true }
-    );
-  }
-};
-
 export async function saveStudentCareerRecord(db, user, patch) {
   let current = {};
   try { current = JSON.parse(localStorage.getItem(LOCAL_KEY) || "{}"); } catch {}
@@ -62,4 +49,11 @@ export async function saveStudentCareerRecord(db, user, patch) {
   }, { merge: true });
 
   return next;
+}
+
+export async function saveLikertAttempt(db, user, mode, payload) {
+  const field = mode === "post" ? "likertPostTest" : "likertPreTest";
+  return saveStudentCareerRecord(db, user, {
+    careerCheck: { [field]: payload }
+  });
 }
