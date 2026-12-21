@@ -529,6 +529,11 @@
         <h3><span>📋</span> Matching Career Profiles (<span id="occCount">0</span>)</h3>
         <p>Click <strong>"View Full Profile"</strong> on any career for O*NET-style Tasks, Skills, Credentials, Local/Abroad demand, and Scholarships.</p>
       </div>
+      <div class="no-print">
+        <button type="button" id="openCareerEditorBtn" class="btn-outline" style="display:none;">
+          ➕ Add / Edit Career Profile
+        </button>
+      </div>
     </div>
     <div class="occ-grid" id="occGrid"></div>
 
@@ -680,7 +685,108 @@
       <div style="margin-top:1.25rem; display:flex; gap:0.65rem; flex-wrap:wrap;">
         <button type="button" class="btn-primary" id="modalAddPlan">💾 Add to My Career Action Plan</button>
         <a href="career-assessment.html" class="btn-outline">🎯 Check Fit in RIASEC Profiler</a>
+        <button type="button" class="btn-outline" id="modalEditOcc" style="display:none;">✏️ Edit Profile</button>
       </div>
+    </div>
+  </div>
+
+
+  <!-- ===================== ADVOCATE ADD/EDIT MODAL (FIRESTORE) ===================== -->
+  <div class="modal-backdrop" id="careerEditorModal" role="dialog" aria-modal="true" aria-labelledby="editorModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <span class="badge">Guidance Center • Firestore Editor</span>
+          <h3 id="editorModalTitle" style="margin:0.35rem 0 0; color:var(--scphs-navy);">Add Career Profile</h3>
+        </div>
+        <button type="button" class="modal-close" id="editorModalClose" aria-label="Close">×</button>
+      </div>
+
+      <form id="careerEditorForm" style="display:grid; gap:0.75rem;">
+        <input type="hidden" id="edDocId" />
+
+        <div class="plan-grid">
+          <div>
+            <label for="edTitle">Career Title</label>
+            <input type="text" id="edTitle" required placeholder="e.g., Solar PV Installer" />
+          </div>
+          <div>
+            <label for="edSlug">Slug (URL ID)</label>
+            <input type="text" id="edSlug" required placeholder="e.g., solar-pv-installer" />
+          </div>
+        </div>
+
+        <div class="plan-grid">
+          <div>
+            <label for="edCluster">Cluster</label>
+            <select id="edCluster">
+              <option value="STEM">STEM</option>
+              <option value="ICT">ICT</option>
+              <option value="Health">Health</option>
+              <option value="Business">Business</option>
+              <option value="Hospitality">Hospitality</option>
+              <option value="Agri">Agri</option>
+              <option value="Industrial">Industrial</option>
+              <option value="Education">Education</option>
+            </select>
+          </div>
+          <div>
+            <label for="edTrack">SHS Track</label>
+            <select id="edTrack">
+              <option value="academic">Academic</option>
+              <option value="techpro">Tech-Pro</option>
+            </select>
+          </div>
+          <div>
+            <label for="edRiasec">RIASEC Code</label>
+            <input type="text" id="edRiasec" placeholder="e.g., R+I" required />
+          </div>
+          <div>
+            <label for="edZone">Job Zone</label>
+            <select id="edZone">
+              <option value="Zone 2">Zone 2</option>
+              <option value="Zone 3">Zone 3</option>
+              <option value="Zone 4">Zone 4</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="plan-grid">
+          <div>
+            <label for="edRegulators">Regulators (comma-separated)</label>
+            <input type="text" id="edRegulators" placeholder="DepEd, TESDA, DOLE-PESO, DMW" />
+          </div>
+          <div>
+            <label for="edPqf">PQF Level (1–8)</label>
+            <input type="number" id="edPqf" min="1" max="8" value="3" />
+          </div>
+          <div>
+            <label for="edStatus">Status</label>
+            <select id="edStatus">
+              <option value="draft">Draft</option>
+              <option value="verified">Verified</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; padding-top:20px;">
+            <input type="checkbox" id="edBright" style="width:auto;" />
+            <label for="edBright" style="margin:0;">Bright Outlook</label>
+          </div>
+        </div>
+
+        <div><label for="edTasks">Typical Tasks</label><textarea id="edTasks" rows="2" required></textarea></div>
+        <div><label for="edSkills">Key Skills</label><input type="text" id="edSkills" required /></div>
+        <div><label for="edCredential">Education / Credential</label><input type="text" id="edCredential" required /></div>
+        <div><label for="edLocal">Local Demand (DOLE-PESO)</label><input type="text" id="edLocal" /></div>
+        <div><label for="edAbroad">Abroad Demand (DMW)</label><input type="text" id="edAbroad" /></div>
+        <div><label for="edSupport">Scholarships &amp; Support</label><input type="text" id="edSupport" /></div>
+
+        <div style="display:flex; gap:0.65rem; flex-wrap:wrap; margin-top:0.5rem;">
+          <button type="submit" class="btn-primary">💾 Save to Firestore</button>
+          <button type="button" id="edArchiveBtn" class="btn-outline" style="color:#b91c1c; border-color:#fecaca; display:none;">Archive</button>
+          <span id="edStatusMsg" style="font-size:0.84rem; font-weight:700; color:var(--scphs-teal);"></span>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -932,6 +1038,8 @@
 
     const PLAN_KEY = "scphs_career_action_plan_v1";
     let currentModalOcc = null;
+    let ACTIVE_OCCUPATIONS = [...OCCUPATIONS];
+    window.ACTIVE_OCCUPATIONS = ACTIVE_OCCUPATIONS;
 
     function tickTime() {
       const el = document.getElementById("ph-time");
@@ -968,7 +1076,7 @@
       const cl = fCluster.value, ri = fRiasec.value, zn = fZone.value, tr = fTrack.value;
       const kw = (fKeyword.value || "").trim().toLowerCase();
 
-      const list = OCCUPATIONS.filter(o => {
+      const list = ACTIVE_OCCUPATIONS.filter(o => {
         if (cl !== "all" && o.cluster !== cl) return false;
         if (ri !== "all" && !o.riasec.includes(ri)) return false;
         if (zn !== "all" && o.zone !== zn) return false;
@@ -997,8 +1105,8 @@
           <div class="occ-meta"><strong>RIASEC:</strong> ${o.riasec} &nbsp;•&nbsp; <strong>Credential:</strong> ${o.credential}</div>
           <div class="occ-meta">${o.tasks}</div>
           <div class="occ-actions">
-            <button type="button" class="btn-primary" style="font-size:0.78rem; padding:0.45rem 0.8rem;" data-open="${OCCUPATIONS.indexOf(o)}">View Full Profile</button>
-            <button type="button" class="btn-outline" style="font-size:0.78rem; padding:0.45rem 0.8rem;" data-add="${OCCUPATIONS.indexOf(o)}">+ Action Plan</button>
+            <button type="button" class="btn-primary" style="font-size:0.78rem; padding:0.45rem 0.8rem;" data-open="${ACTIVE_OCCUPATIONS.indexOf(o)}">View Full Profile</button>
+            <button type="button" class="btn-outline" style="font-size:0.78rem; padding:0.45rem 0.8rem;" data-add="${ACTIVE_OCCUPATIONS.indexOf(o)}">+ Action Plan</button>
           </div>
         </article>
       `).join("");
@@ -1054,7 +1162,7 @@
     occGrid.addEventListener("click", e => {
       const openBtn = e.target.closest("[data-open]");
       if (openBtn) {
-        const o = OCCUPATIONS[Number(openBtn.dataset.open)];
+        const o = ACTIVE_OCCUPATIONS[Number(openBtn.dataset.open)];
         currentModalOcc = o;
         document.getElementById("modalCluster").textContent = `${o.cluster} • ${o.zone} • RIASEC ${o.riasec}`;
         document.getElementById("modalTitle").textContent = o.title;
@@ -1065,12 +1173,14 @@
           <p><strong>🇵🇭 Local Demand (DOLE-PESO):</strong> ${o.local}</p>
           <p><strong>✈️ Global / Abroad (DMW-Verified):</strong> ${o.abroad}</p>
           <p><strong>💰 Scholarships &amp; Support:</strong> ${o.support}</p>
+          ${o.regulators?.length ? `<p><strong>🏛️ Regulators:</strong> ${o.regulators.map(r => `<span class="badge zone" style="margin-right:4px;">${r}</span>`).join("")}</p>` : ""}
+          ${o.verification?.lastReviewed ? `<p style="font-size:0.78rem; color:var(--scphs-muted);">Last reviewed: ${o.verification.lastReviewed} • ${o.verification.disclaimer || ""}</p>` : ""}
         `;
         modal.classList.add("open");
       }
       const addBtn = e.target.closest("[data-add]");
       if (addBtn) {
-        addOccToPlan(OCCUPATIONS[Number(addBtn.dataset.add)]);
+        addOccToPlan(ACTIVE_OCCUPATIONS[Number(addBtn.dataset.add)]);
       }
     });
     document.getElementById("modalClose").addEventListener("click", () => modal.classList.remove("open"));
@@ -1111,6 +1221,141 @@
     });
 
     renderOccupations();
+  </script>
+
+  <!-- ===================== FIRESTORE LOADER & ADVOCATE EDITOR ===================== -->
+  <script type="module">
+    import {
+      getFirestore,
+      collection,
+      getDocs,
+      doc,
+      setDoc,
+      updateDoc,
+      query,
+      where
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // Connect your existing initialized Firebase app here:
+    // import { app } from "../../assets/js/firebase-config.js";
+    // const db = getFirestore(app);
+    const db = window.scphsDb || null;
+
+    const editorModal = document.getElementById("careerEditorModal");
+    const editorForm = document.getElementById("careerEditorForm");
+    const edStatusMsg = document.getElementById("edStatusMsg");
+
+    async function loadCareerProfiles(dbInstance, fallbackList) {
+      if (!dbInstance) return fallbackList;
+      try {
+        const q = query(
+          collection(dbInstance, "career_profiles"),
+          where("verification.status", "in", ["verified", "draft"])
+        );
+        const snap = await getDocs(q);
+        if (snap.empty) return fallbackList;
+        return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      } catch (err) {
+        console.warn("Using fallback OCCUPATIONS:", err);
+        return fallbackList;
+      }
+    }
+
+    function openCareerEditor(profile = null) {
+      document.getElementById("editorModalTitle").textContent = profile ? "Edit Career Profile" : "Add Career Profile";
+      document.getElementById("edDocId").value = profile?.id || "";
+      document.getElementById("edTitle").value = profile?.title || "";
+      document.getElementById("edSlug").value = profile?.slug || "";
+      document.getElementById("edCluster").value = profile?.cluster || "Industrial";
+      document.getElementById("edTrack").value = profile?.track || "techpro";
+      document.getElementById("edRiasec").value = profile?.riasec || "";
+      document.getElementById("edZone").value = profile?.zone || "Zone 2";
+      document.getElementById("edBright").checked = Boolean(profile?.bright);
+      document.getElementById("edRegulators").value = (profile?.regulators || ["DepEd", "TESDA"]).join(", ");
+      document.getElementById("edPqf").value = profile?.codes?.pqfLevel || 3;
+      document.getElementById("edStatus").value = profile?.verification?.status || "draft";
+      document.getElementById("edTasks").value = profile?.tasks || "";
+      document.getElementById("edSkills").value = profile?.skills || "";
+      document.getElementById("edCredential").value = profile?.credential || "";
+      document.getElementById("edLocal").value = profile?.local || "";
+      document.getElementById("edAbroad").value = profile?.abroad || "";
+      document.getElementById("edSupport").value = profile?.support || "";
+      document.getElementById("edArchiveBtn").style.display = profile?.id ? "inline-flex" : "none";
+      edStatusMsg.textContent = "";
+      editorModal.classList.add("open");
+    }
+
+    document.getElementById("openCareerEditorBtn")?.addEventListener("click", () => openCareerEditor());
+    document.getElementById("editorModalClose")?.addEventListener("click", () => editorModal.classList.remove("open"));
+    editorModal?.addEventListener("click", e => { if (e.target === editorModal) editorModal.classList.remove("open"); });
+
+    editorForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!db) {
+        edStatusMsg.textContent = "Connect Firebase (window.scphsDb) to save.";
+        return;
+      }
+      const slug = document.getElementById("edSlug").value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+      const docId = document.getElementById("edDocId").value || slug;
+
+      const payload = {
+        slug,
+        title: document.getElementById("edTitle").value.trim(),
+        cluster: document.getElementById("edCluster").value,
+        track: document.getElementById("edTrack").value,
+        riasec: document.getElementById("edRiasec").value.trim().toUpperCase(),
+        zone: document.getElementById("edZone").value,
+        bright: document.getElementById("edBright").checked,
+        codes: {
+          isco08: "",
+          psoc: "",
+          pqfLevel: Number(document.getElementById("edPqf").value) || 3
+        },
+        regulators: document.getElementById("edRegulators").value.split(",").map(s => s.trim()).filter(Boolean),
+        verification: {
+          status: document.getElementById("edStatus").value,
+          lastReviewed: new Date().toISOString().slice(0, 10),
+          reviewedBy: "SCPHS Guidance Center (GC-1)",
+          disclaimer: "Verify active job orders via DMW; confirm CHED/TESDA program recognition."
+        },
+        tasks: document.getElementById("edTasks").value.trim(),
+        skills: document.getElementById("edSkills").value.trim(),
+        credential: document.getElementById("edCredential").value.trim(),
+        local: document.getElementById("edLocal").value.trim(),
+        abroad: document.getElementById("edAbroad").value.trim(),
+        support: document.getElementById("edSupport").value.trim()
+      };
+
+      try {
+        await setDoc(doc(db, "career_profiles", docId), payload, { merge: true });
+        window.ACTIVE_OCCUPATIONS = await loadCareerProfiles(db, window.ACTIVE_OCCUPATIONS);
+        edStatusMsg.textContent = "✓ Saved to Firestore";
+        if (typeof window.renderOccupations === "function") window.renderOccupations();
+      } catch (err) {
+        edStatusMsg.textContent = "Save failed: " + err.message;
+      }
+    });
+
+    document.getElementById("edArchiveBtn")?.addEventListener("click", async () => {
+      if (!db) return;
+      const docId = document.getElementById("edDocId").value;
+      if (!docId) return;
+      try {
+        await updateDoc(doc(db, "career_profiles", docId), { "verification.status": "archived" });
+        window.ACTIVE_OCCUPATIONS = await loadCareerProfiles(db, window.ACTIVE_OCCUPATIONS);
+        editorModal.classList.remove("open");
+        if (typeof window.renderOccupations === "function") window.renderOccupations();
+      } catch (err) {
+        edStatusMsg.textContent = "Archive failed: " + err.message;
+      }
+    });
+
+    if (db) {
+      loadCareerProfiles(db, window.ACTIVE_OCCUPATIONS).then(list => {
+        window.ACTIVE_OCCUPATIONS = list;
+        if (typeof window.renderOccupations === "function") window.renderOccupations();
+      });
+    }
   </script>
 </body>
 </html>
