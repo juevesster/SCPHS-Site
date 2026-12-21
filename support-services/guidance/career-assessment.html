@@ -591,36 +591,6 @@
     ["kStage", "kTrack"].forEach(id => document.getElementById(id).addEventListener("change", renderKiosk));
     document.getElementById("kSearch").addEventListener("input", renderKiosk);
     renderKiosk();
-  </script>
-
-  <!-- Firebase Student Sync + 30-Item Likert Scale (Module script) -->
-  <script type="module">
-    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-    import { loadStudentCareerRecord, saveStudentCareerRecord } from "./career-student-sync.js";
-
-    const auth = window.scphsAuth || getAuth();
-    const db = window.scphsDb || getFirestore();
-    let currentUser = null;
-
-    onAuthStateChanged(auth, async (user) => {
-      currentUser = user;
-      const rec = await loadStudentCareerRecord(db, user);
-      window.scphsStudentCareerRecord = rec;
-    });
-
-    window.syncRiasecResult = async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway }) {
-      const assessment = riasecTop ? `RIASEC Top: ${riasecTop}` : "";
-      const saved = await saveStudentCareerRecord(db, currentUser, {
-        ...(riasecTop ? { riasecTop } : {}),
-        ...(riasecScores ? { riasecScores } : {}),
-        ...(assessment ? { assessment } : {}),
-        ...(goal ? { goal } : {}),
-        ...(pathway ? { pathway } : {})
-      });
-      window.scphsStudentCareerRecord = saved;
-      return saved;
-    };
 
     const LIKERT_PARTS = [
       {
@@ -785,7 +755,7 @@
       };
     }
 
-    async function persistLikertAttempt(mode, answers, scores) {
+   async function persistLikertAttempt(mode, answers, scores) {
       const payload = {
         mode,
         answers,
@@ -800,18 +770,18 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(localCache));
       } catch {}
 
-      // 2. Cloud Firestore sync via existing saveStudentCareerRecord helper
-      const field = mode === "post" ? "likertPostTest" : "likertPreTest";
-      try {
-        await saveStudentCareerRecord(db, currentUser, {
-          [field]: payload
-        });
-        return currentUser
-          ? "Saved to local backup and synced to Cloud Firestore (career_student_profiles)."
-          : "Saved to local backup (sign in to sync to Cloud Firestore).";
-      } catch (err) {
-        return "Saved to local backup (offline/guest fallback); Firestore sync will retry when online.";
+      // 2. Cloud Firestore sync via safe window hook
+      if (typeof window.saveLikertToCloud === "function") {
+        try {
+          const synced = await window.saveLikertToCloud(mode, payload);
+          if (synced) {
+            return "Saved to local backup and synced to Cloud Firestore (career_student_profiles).";
+          }
+        } catch (err) {
+          return "Saved to local backup (offline/guest fallback); Firestore sync will retry when online.";
+        }
       }
+      return "Saved to local backup (sign in to sync to Cloud Firestore).";
     }
 
     function renderResults(mode, scores, statusText) {
@@ -854,6 +824,44 @@
     document.getElementById("likertPrintBtn").addEventListener("click", () => {
       window.print();
     });
+  </script>
+
+  <!-- Firebase Student Sync + 30-Item Likert Scale (Module script) -->
+  <script type="module">
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { loadStudentCareerRecord, saveStudentCareerRecord } from "./career-student-sync.js";
+
+    const auth = window.scphsAuth || getAuth();
+    const db = window.scphsDb || getFirestore();
+    let currentUser = null;
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      const rec = await loadStudentCareerRecord(db, user);
+      window.scphsStudentCareerRecord = rec;
+    });
+
+    window.syncRiasecResult = async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway }) {
+      const assessment = riasecTop ? `RIASEC Top: ${riasecTop}` : "";
+      const saved = await saveStudentCareerRecord(db, currentUser, {
+        ...(riasecTop ? { riasecTop } : {}),
+        ...(riasecScores ? { riasecScores } : {}),
+        ...(assessment ? { assessment } : {}),
+        ...(goal ? { goal } : {}),
+        ...(pathway ? { pathway } : {})
+      });
+      window.scphsStudentCareerRecord = saved;
+      return saved;
+    };
+
+    window.saveLikertToCloud = async function saveLikertToCloud(mode, payload) {
+  if (!currentUser) return false;
+  const field = mode === "post" ? "likertPostTest" : "likertPreTest";
+  await saveStudentCareerRecord(db, currentUser, { [field]: payload });
+  return true;
+};
+
   </script>
 </body>
 </html>
