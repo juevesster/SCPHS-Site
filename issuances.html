@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -220,11 +219,13 @@
       margin: 0 0 4px;
       font-size: 1.6rem;
       letter-spacing: .01em;
+      color: #ffffff !important;
     }
     .page-head p {
       margin: 0;
-      opacity: .9;
+      opacity: .92;
       font-size: .92rem;
+      color: #ffffff !important;
     }
 
     /* ===================== Grid: filters + results ===================== */
@@ -925,7 +926,6 @@
       t.innerHTML = String(s);
       return t.value;
     }
-    function pad2(n) { return String(n).padStart(2, '0'); }
 
     function toDate(raw) {
       if (!raw) return null;
@@ -954,7 +954,6 @@
       } catch { return ''; }
     }
 
-    // Manila YYYY-MM-DD
     function sortKey(raw) {
       const d = toDate(raw);
       if (!d) return '';
@@ -1047,7 +1046,6 @@
       CRUMB.textContent = h || '';
       CRUMB_SEP.style.display = h ? 'inline' : 'none';
 
-      // subtitle meta info
       const bits = [];
       if (state.q) bits.push(`Search: "${state.q}"`);
       if (state.level) bits.push(`Level: ${state.level}`);
@@ -1080,9 +1078,9 @@
     // ---------- Render ----------
     function levelTagClass(level) {
       const l = String(level || '').toLowerCase();
-      if (l === 'national') return 'tag level national';
-      if (l === 'division') return 'tag level division';
-      if (l === 'school')   return 'tag level school';
+      if (l.includes('national') || l === 'deped') return 'tag level national';
+      if (l.includes('division') || l.includes('sdo')) return 'tag level division';
+      if (l.includes('school')) return 'tag level school';
       return 'tag level';
     }
 
@@ -1097,9 +1095,9 @@
       const dl     = driveDownload(row.url || '');
 
       const levelLabel =
-        level === 'national' ? 'NATIONAL' :
-        level === 'division' ? 'SDO NV'   :
-        level === 'school'   ? 'SCHOOL'   : '';
+        (level.includes('national') || level === 'deped') ? 'NATIONAL' :
+        (level.includes('division') || level.includes('sdo')) ? 'SDO NV' :
+        level.includes('school') ? 'SCHOOL' : '';
 
       const tags = [];
       if (series) tags.push(`<span class="tag series">${series.toUpperCase()}</span>`);
@@ -1162,8 +1160,20 @@
       let rows = state.all.slice();
 
       if (state.level) {
-        const lv = state.level.toLowerCase();
-        rows = rows.filter(r => String(r.level || '').toLowerCase() === lv);
+        const lv = state.level.trim().toLowerCase();
+        rows = rows.filter(r => {
+          const rowLvl = String(r.level || '').trim().toLowerCase();
+          const rowSrc = String(r.source || '').trim().toLowerCase();
+          if (lv === 'national') {
+            const isDiv = rowLvl.includes('division') || rowLvl.includes('sdo') || rowSrc.includes('nueva vizcaya') || rowSrc.includes('sdo');
+            if (isDiv) return false;
+            return rowLvl === 'national' || rowLvl.includes('national') || rowLvl === 'deped' || rowLvl.includes('central') || rowSrc.includes('deped.gov.ph');
+          }
+          if (lv === 'division') {
+            return rowLvl === 'division' || rowLvl.includes('division') || rowLvl.includes('sdo') || rowSrc.includes('nueva vizcaya');
+          }
+          return rowLvl === lv;
+        });
       }
       if (state.type) {
         const tp = state.type.toLowerCase();
@@ -1191,14 +1201,12 @@
       }
 
       rows.sort((a, b) => {
-  // Primary: date (newest first)
-  const dateCompare = String(b._sort || '').localeCompare(String(a._sort || ''));
-  if (dateCompare !== 0) return dateCompare;
-  // Secondary: series number (higher DM number = newer)
-  const numA = parseInt((String(a.series || '').match(/(\d+)/) || ['', '0'])[1], 10);
-  const numB = parseInt((String(b.series || '').match(/(\d+)/) || ['', '0'])[1], 10);
-  return numB - numA;
-});
+        const dateCompare = String(b._sort || '').localeCompare(String(a._sort || ''));
+        if (dateCompare !== 0) return dateCompare;
+        const numA = parseInt((String(a.series || '').match(/(\d+)/) || ['', '0'])[1], 10);
+        const numB = parseInt((String(b.series || '').match(/(\d+)/) || ['', '0'])[1], 10);
+        return numB - numA;
+      });
 
       state.filtered = rows;
       state.page = 1;
@@ -1223,61 +1231,58 @@
 
     // ---------- Load data ----------
     async function loadData() {
-  LIST.setAttribute('aria-busy', 'true');
-  LIST.innerHTML = `<div class="state"><span class="spinner"></span><div>Loading issuances…</div></div>`;
+      LIST.setAttribute('aria-busy', 'true');
+      LIST.innerHTML = `<div class="state"><span class="spinner"></span><div>Loading issuances…</div></div>`;
 
-  try {
-    const data = await fetchJSON(SHEET_JSON);
-    if (!Array.isArray(data)) throw new Error('Sheet JSON is not an array');
+      try {
+        const data = await fetchJSON(SHEET_JSON);
+        if (!Array.isArray(data)) throw new Error('Sheet JSON is not an array');
 
-    // National + Division items from Apps Script
-    const remote = data
-      .filter(r => r && typeof r === 'object')
-      .map(r => {
-        const o = {};
-        Object.keys(r).forEach(k => {
-          o[k.trim().toLowerCase()] = r[k];
-        });
-        o._sort = sortKey(o.date);
-        return o;
-      });
+        const remote = data
+          .filter(r => r && typeof r === 'object')
+          .map(r => {
+            const o = {};
+            Object.keys(r).forEach(k => {
+              o[k.trim().toLowerCase()] = r[k];
+            });
+            o._sort = sortKey(o.date);
+            return o;
+          });
 
-    // ✅ School Memoranda (local, admin-managed)
-    let schoolMemos = [];
-    try {
-      if (window.SchoolMemos && typeof window.SchoolMemos.list === 'function') {
-        schoolMemos = window.SchoolMemos.list().map(m => {
-          const o = { ...m };
-          o._sort = sortKey(o.date);
-          return o;
-        });
+        let schoolMemos = [];
+        try {
+          if (window.SchoolMemos && typeof window.SchoolMemos.list === 'function') {
+            schoolMemos = window.SchoolMemos.list().map(m => {
+              const o = { ...m };
+              o._sort = sortKey(o.date);
+              return o;
+            });
+          }
+        } catch (err) {
+          console.warn('[issuances] Could not load school memos:', err);
+        }
+
+        state.all = remote.concat(schoolMemos);
+
+        populateYears(state.all);
+        applyFilters();
+      } catch (e) {
+        console.error('[Issuances]', e);
+        LIST.setAttribute('aria-busy', 'false');
+        LIST.innerHTML = `
+          <div class="state error">
+            <strong>Failed to load issuances.</strong>
+            <div style="margin-top:8px;">${esc(e.message || 'Unknown error')}</div>
+            <div style="margin-top:12px;">
+              <button class="btn outline" type="button" onclick="location.reload()">Retry</button>
+            </div>
+          </div>`;
+        COUNT.textContent = '—';
+        INFO.textContent  = '—';
+        PREV.disabled = true;
+        NEXT.disabled = true;
       }
-    } catch (err) {
-      console.warn('[issuances] Could not load school memos:', err);
     }
-
-    // Merge
-    state.all = remote.concat(schoolMemos);
-
-    populateYears(state.all);
-    applyFilters();
-  } catch (e) {
-    console.error('[Issuances]', e);
-    LIST.setAttribute('aria-busy', 'false');
-    LIST.innerHTML = `
-      <div class="state error">
-        <strong>Failed to load issuances.</strong>
-        <div style="margin-top:8px;">${esc(e.message || 'Unknown error')}</div>
-        <div style="margin-top:12px;">
-          <button class="btn outline" type="button" onclick="location.reload()">Retry</button>
-        </div>
-      </div>`;
-    COUNT.textContent = '—';
-    INFO.textContent  = '—';
-    PREV.disabled = true;
-    NEXT.disabled = true;
-  }
-}
 
     // ---------- Events ----------
     F_Q.addEventListener('keydown', e => {
@@ -1287,7 +1292,6 @@
       }
     });
     F_Q.addEventListener('input', () => {
-      // Live filter with debounce
       clearTimeout(F_Q._t);
       F_Q._t = setTimeout(() => {
         state.q = F_Q.value.trim();
@@ -1357,11 +1361,31 @@
       item.addEventListener('mouseenter', () => set(true));
       item.addEventListener('mouseleave', () => set(false));
       item.addEventListener('focusin',    () => set(true));
-      item.addEventListener('focusout',   e => {
+      item.addEventListener('focusout',   () => {
         setTimeout(() => {
           if (!item.contains(document.activeElement)) set(false);
         }, 0);
       });
+    });
+
+    // Refresh school memos when returning from the admin page (now properly scoped inside IIFE)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        if (window.SchoolMemos && typeof window.SchoolMemos.list === 'function') {
+          const remote = state.all.filter(r => r.level !== 'school');
+          const schoolMemos = window.SchoolMemos.list().map(m => {
+            const o = { ...m };
+            o._sort = sortKey(o.date);
+            return o;
+          });
+          state.all = remote.concat(schoolMemos);
+          populateYears(state.all);
+          applyFilters();
+        }
+      } catch (err) {
+        console.warn('[issuances] Refresh failed:', err);
+      }
     });
 
     // Year in footers
@@ -1375,26 +1399,6 @@
     readUrl();
     loadData();
   })();
-
-  // Refresh school memos when returning from the admin page
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
-  try {
-    if (window.SchoolMemos && typeof window.SchoolMemos.list === 'function') {
-      const remote = state.all.filter(r => r.level !== 'school');
-      const schoolMemos = window.SchoolMemos.list().map(m => {
-        const o = { ...m };
-        o._sort = sortKey(o.date);
-        return o;
-      });
-      state.all = remote.concat(schoolMemos);
-      populateYears(state.all);
-      applyFilters();
-    }
-  } catch (err) {
-    console.warn('[issuances] Refresh failed:', err);
-  }
-});
   </script>
 </body>
 </html>
