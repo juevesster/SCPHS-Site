@@ -1667,7 +1667,39 @@
         let rows = ALL_ITEMS.slice();
         if (currentLevel) {
           const lvl = currentLevel.trim().toLowerCase();
-          rows = rows.filter(r => String(r.level || '').trim().toLowerCase() === lvl);
+          rows = rows.filter(r => {
+            const rowLvl = String(r.level || '').trim().toLowerCase();
+            const rowSrc = String(r.source || '').trim().toLowerCase();
+            const rowType = String(r.type || '').trim().toLowerCase();
+
+            if (lvl === 'national') {
+              // Match exact "national" OR common DepEd national variants (excluding division rows)
+              const isDivision = rowLvl.includes('division') || rowLvl.includes('sdo') || rowSrc.includes('nueva vizcaya') || rowSrc.includes('sdo');
+              if (isDivision) return false;
+              return (
+                rowLvl === 'national' ||
+                rowLvl.includes('national') ||
+                rowLvl === 'deped' ||
+                rowLvl === 'co' ||
+                rowLvl.includes('central') ||
+                rowSrc.includes('deped.gov.ph') ||
+                rowType.includes('deped order') ||
+                rowType.includes('deped memorandum')
+              );
+            }
+
+            if (lvl === 'division') {
+              return (
+                rowLvl === 'division' ||
+                rowLvl.includes('division') ||
+                rowLvl.includes('sdo') ||
+                rowSrc.includes('nueva vizcaya') ||
+                rowSrc.includes('sdo')
+              );
+            }
+
+            return rowLvl === lvl;
+          });
         }
         rows.sort((a, b) => {
           const dc = String(b._sort || '').localeCompare(String(a._sort || ''));
@@ -2037,11 +2069,12 @@
     }
   </script>
 
-  <!-- Homepage Slider — load from Firestore (with fallback) -->
+  <!-- Homepage Slider + Forms & Downloads Loader -->
   <script type="module">
     import { db } from "./assets/js/firebase-config.js";
-    import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { doc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
+    // 1. Dynamic Homepage Slider
     (async function loadDynamicSlides() {
       try {
         const snap = await getDoc(doc(db, "config", "homepage_slides"));
@@ -2086,11 +2119,7 @@
       }
     })();
 
-    <!-- Forms & Downloads Interactive Loader (Built-in + Firestore downloads) -->
-  //<script type="module">
-    import { db } from "./assets/js/firebase-config.js";
-    import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-
+    // 2. Forms & Downloads Interactive Loader (Built-in + Firestore downloads)
     const DEFAULT_FORMS = [
       {
         title: "Basic Education Enrollment Form (BEEF) & Online Registration",
@@ -2213,7 +2242,7 @@
     let allForms = [...DEFAULT_FORMS];
     let activeCat = "ALL";
 
-    const esc = (s = "") => String(s)
+    const escHtml = (s = "") => String(s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;")
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -2247,14 +2276,14 @@
           <article class="dl-card">
             <div>
               <div class="dl-card-top">
-                <span class="dl-cat-tag">${esc(f.categoryLabel)}</span>
-                <span class="dl-type-badge ${esc(f.badgeClass || "")}">${esc(f.format)}</span>
+                <span class="dl-cat-tag">${escHtml(f.categoryLabel)}</span>
+                <span class="dl-type-badge ${escHtml(f.badgeClass || "")}">${escHtml(f.format)}</span>
               </div>
-              <h4 style="margin-top:10px;">${esc(f.title)}</h4>
-              <p>${esc(f.desc)}</p>
+              <h4 style="margin-top:10px;">${escHtml(f.title)}</h4>
+              <p>${escHtml(f.desc)}</p>
             </div>
             <div class="dl-card-actions">
-              <a class="dl-btn" href="${esc(f.url)}" ${targetAttr}>${esc(f.actionLabel || "Open / Download")}</a>
+              <a class="dl-btn" href="${escHtml(f.url)}" ${targetAttr}>${escHtml(f.actionLabel || "Open / Download")}</a>
             </div>
           </article>
         `;
@@ -2272,7 +2301,6 @@
 
     searchInput?.addEventListener("input", renderForms);
 
-    // Optional: Also pull any custom uploaded files from Firestore "downloads" collection
     (async function loadFirestoreDownloads() {
       try {
         const snap = await getDocs(collection(db, "downloads"));
@@ -2308,14 +2336,6 @@
       }
       renderForms();
     })();
-
-    import { trackModuleOpen, logPortalActivity } from "../assets/js/activity-tracker.js"; // adjust path if in root
-
-// 1. Track that the user opened this tool
-trackModuleOpen("Smart Exam Creator");
-
-// 2. Optionally track key actions (e.g., inside btnPublishOnline after publishing succeeds)
-await logPortalActivity("Smart Exam Creator", "publish_online_exam", `Exam ID: ${targetId}`);
   </script>
 
   <!-- ===================== COUNTER + CHATBOT ===================== -->
