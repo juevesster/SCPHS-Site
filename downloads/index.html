@@ -17,18 +17,39 @@
     .dl-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; align-items: center; }
     .dl-tab { border: 1px solid #cbd5e1; background: #fff; color: #334155; padding: 7px 14px; border-radius: 999px; font-size: .84rem; font-weight: 700; cursor: pointer; }
     .dl-tab.active { background: #0f4c81; border-color: #0f4c81; color: #fff; }
+    .dl-toolbar-right { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .dl-drive-shortcut { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; background: #059669; color: #fff; padding: 8px 14px; border-radius: 999px; font-size: .84rem; font-weight: 700; }
+    .dl-drive-shortcut:hover { background: #047857; }
+    .dl-add-btn { display: none; border: none; background: #1e40af; color: #fff; padding: 8px 14px; border-radius: 999px; font-size: .84rem; font-weight: 700; cursor: pointer; }
+    .dl-add-btn:hover { background: #1d4ed8; }
+    body.is-admin .dl-add-btn { display: inline-flex; align-items: center; gap: 6px; }
     .dl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
     .dl-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; box-shadow: 0 2px 8px rgba(15,43,79,.05); }
-    .dl-meta { display: flex; justify-content: space-between; gap: 8px; font-size: .74rem; font-weight: 700; }
+    .dl-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .74rem; font-weight: 700; }
     .dl-cat { background: #eff6ff; color: #0f4c81; padding: 3px 9px; border-radius: 6px; text-transform: uppercase; }
     .dl-ext { background: #f1f5f9; color: #334155; padding: 3px 8px; border-radius: 6px; }
     .dl-card h3 { margin: 10px 0 6px; font-size: 1rem; color: #0f172a; }
     .dl-card p { margin: 0; font-size: .86rem; color: #64748b; line-height: 1.45; }
-    .dl-actions { display: flex; gap: 8px; }
-    .dl-btn { flex: 1; text-align: center; text-decoration: none; background: #0f4c81; color: #fff; padding: 9px 12px; border-radius: 8px; font-size: .84rem; font-weight: 700; }
+    .dl-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .dl-btn { flex: 1; text-align: center; text-decoration: none; background: #0f4c81; color: #fff; padding: 9px 12px; border-radius: 8px; font-size: .84rem; font-weight: 700; border: none; cursor: pointer; }
     .dl-btn:hover { background: #1e6bb8; }
     .dl-btn.outline { background: #fff; color: #0f4c81; border: 1px solid #cbd5e1; flex: 0 0 auto; }
+    .dl-btn.danger { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; flex: 0 0 auto; display: none; }
+    body.is-admin .dl-btn.danger { display: inline-flex; align-items: center; }
     .dl-status { margin-top: 14px; font-size: .85rem; color: #64748b; }
+
+    /* Modal */
+    .dl-modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 9999; }
+    .dl-modal-backdrop.open { display: flex; }
+    .dl-modal { background: #fff; width: 100%; max-width: 520px; border-radius: 16px; box-shadow: 0 20px 50px rgba(15,23,42,.25); overflow: hidden; }
+    .dl-modal-head { background: #0f4c81; color: #fff; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .dl-modal-head h2 { margin: 0; font-size: 1.1rem; color: #fff; }
+    .dl-modal-close { background: transparent; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; line-height: 1; }
+    .dl-modal-body { padding: 20px; display: grid; gap: 12px; }
+    .dl-field label { display: block; font-size: .78rem; font-weight: 700; color: #334155; text-transform: uppercase; margin-bottom: 4px; }
+    .dl-field input, .dl-field select, .dl-field textarea { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: .9rem; font-family: inherit; }
+    .dl-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .dl-modal-foot { padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px; }
   </style>
 </head>
 <body>
@@ -61,13 +82,13 @@
 
   <main class="dl-wrap">
     <nav aria-label="Breadcrumb" style="font-size:.86rem;color:#64748b;margin-bottom:12px;">
-      <a href="../index.html" style="color:#0f4c81;text-decoration:none;">Home</a> › <span>Downloads</span>
+      <a href="../index.html" style="color:#0f4c81;text-decoration:none;font-weight:600;">Home</a> › <span>Downloads</span>
     </nav>
 
     <section class="dl-hero">
       <div>
         <h1>Downloads &amp; Resources</h1>
-        <p>Firestore-indexed school forms and templates linked to Google Drive.</p>
+        <p>Firestore-indexed school forms, folders, and templates linked to Google Drive.</p>
       </div>
       <input id="dl-q" class="dl-search" type="search" placeholder="Search title, category, or file type…" aria-label="Search downloads" />
     </section>
@@ -78,7 +99,14 @@
       <button class="dl-tab" data-cat="FACULTY" type="button">Teachers &amp; Faculty</button>
       <button class="dl-tab" data-cat="GUIDANCE" type="button">Guidance &amp; LRP</button>
       <button class="dl-tab" data-cat="ADMIN" type="button">Admin &amp; Registrar</button>
-      <a href="../index.html#downloads" style="margin-left:auto;font-size:.85rem;font-weight:700;color:#0f4c81;text-decoration:none;">← Back to Main Portal</a>
+
+      <div class="dl-toolbar-right">
+        <a class="dl-drive-shortcut" href="https://drive.google.com/drive/folders/1e-Tmvv7cMFtaSFfmlrudvWIghf0GMPPq?usp=drive_link" target="_blank" rel="noopener noreferrer">
+          Open Issuances Folder ↗
+        </a>
+        <button id="btn-open-add" class="dl-add-btn" type="button">+ Add Item</button>
+        <a href="../index.html#downloads" style="font-size:.85rem;font-weight:700;color:#0f4c81;text-decoration:none;margin-left:4px;">← Back</a>
+      </div>
     </div>
 
     <section id="dl-grid" class="dl-grid" aria-live="polite">
@@ -88,9 +116,78 @@
     <div id="dl-status" class="dl-status"></div>
   </main>
 
+  <!-- Add Item Modal (Admin Only) -->
+  <div id="dl-modal-backdrop" class="dl-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="dl-modal-title">
+    <div class="dl-modal">
+      <div class="dl-modal-head">
+        <h2 id="dl-modal-title">Add Google Drive Download Item</h2>
+        <button id="btn-close-modal" class="dl-modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <form id="dl-add-form">
+        <div class="dl-modal-body">
+          <div class="dl-field">
+            <label for="in-title">Title *</label>
+            <input id="in-title" type="text" placeholder="e.g., Strengthened SHS Issuances Folder" required />
+          </div>
+          <div class="dl-field">
+            <label for="in-url">Google Drive Share URL (File or Folder) *</label>
+            <input id="in-url" type="url" placeholder="https://drive.google.com/..." required />
+          </div>
+          <div class="dl-field-row">
+            <div class="dl-field">
+              <label for="in-cat">Category *</label>
+              <select id="in-cat">
+                <option value="STUDENTS">Students &amp; Parents</option>
+                <option value="FACULTY">Teachers &amp; Faculty</option>
+                <option value="GUIDANCE">Guidance &amp; LRP</option>
+                <option value="ADMIN" selected>Admin &amp; Registrar</option>
+              </select>
+            </div>
+            <div class="dl-field">
+              <label for="in-type">File Type</label>
+              <select id="in-type">
+                <option value="FOLDER">FOLDER</option>
+                <option value="PDF">PDF</option>
+                <option value="DOCX">DOCX</option>
+                <option value="XLSX">XLSX</option>
+                <option value="PPTX">PPTX</option>
+                <option value="LINK">LINK</option>
+              </select>
+            </div>
+          </div>
+          <div class="dl-field">
+            <label for="in-desc">Description</label>
+            <textarea id="in-desc" rows="2" placeholder="Short description of what's inside…"></textarea>
+          </div>
+          <div class="dl-field">
+            <label for="in-order">Sort Order (smaller = higher up)</label>
+            <input id="in-order" type="number" value="10" min="0" />
+          </div>
+          <div id="dl-form-msg" style="font-size:.84rem;color:#b91c1c;"></div>
+        </div>
+        <div class="dl-modal-foot">
+          <button id="btn-cancel-modal" class="dl-btn outline" type="button">Cancel</button>
+          <button id="btn-save-item" class="dl-btn" type="submit" style="flex:0 0 auto;padding:9px 18px;">Save Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script type="module">
-    import { db } from "../assets/js/firebase-config.js";
-    import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { auth, db } from "../assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import {
+      collection, getDocs, addDoc, deleteDoc, doc, getDoc, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const ADMIN_EMAILS = [
+      "ricardo.jueves@deped.gov.ph",
+      "juevesster@gmail.com",
+      "arman.puyao@deped.gov.ph",
+      "puyaoarman@gmail.com",
+      "shereen.paraguas@deped.gov.ph",
+      "darna.bugnay@deped.gov.ph"
+    ];
 
     const CAT_LABELS = {
       STUDENTS: "Students & Parents",
@@ -103,6 +200,9 @@
     const qInput = document.getElementById("dl-q");
     const statusEl = document.getElementById("dl-status");
     const tabs = Array.from(document.querySelectorAll(".dl-tab"));
+    const backdrop = document.getElementById("dl-modal-backdrop");
+    const form = document.getElementById("dl-add-form");
+    const formMsg = document.getElementById("dl-form-msg");
 
     let items = [];
     let activeCat = "ALL";
@@ -117,6 +217,10 @@
         activeCat = c.toUpperCase();
         tabs.forEach(t => t.classList.toggle("active", t.dataset.cat === activeCat));
       }
+    }
+
+    function isDriveFolder(url) {
+      return /\/drive\/folders\//i.test(String(url || ""));
     }
 
     function driveDirectUrl(url) {
@@ -141,6 +245,7 @@
 
       grid.innerHTML = filtered.map(it => {
         const viewHref = esc(it.url);
+        const folder = isDriveFolder(it.url) || it.fileType === "FOLDER";
         const dlHref = esc(driveDirectUrl(it.url));
         return `
           <article class="dl-card">
@@ -150,11 +255,14 @@
                 <span class="dl-ext">${esc(it.fileType || "FILE")}</span>
               </div>
               <h3>${esc(it.title)}</h3>
-              <p>${esc(it.description || "Official SCPHS downloadable file.")}</p>
+              <p>${esc(it.description || "Official SCPHS downloadable resource.")}</p>
             </div>
             <div class="dl-actions">
-              <a class="dl-btn" href="${viewHref}" target="_blank" rel="noopener noreferrer">Open in Drive</a>
-              <a class="dl-btn outline" href="${dlHref}" target="_blank" rel="noopener noreferrer">Download</a>
+              <a class="dl-btn" href="${viewHref}" target="_blank" rel="noopener noreferrer">
+                ${folder ? "Open Folder in Drive ↗" : "Open in Drive"}
+              </a>
+              ${folder ? "" : `<a class="dl-btn outline" href="${dlHref}" target="_blank" rel="noopener noreferrer">Download</a>`}
+              <button class="dl-btn danger" type="button" data-del-id="${esc(it.id)}">Delete</button>
             </div>
           </article>
         `;
@@ -190,6 +298,79 @@
         grid.innerHTML = `<div class="dl-card" style="grid-column:1/-1;color:#b91c1c;"><p>Could not load Firestore downloads: ${esc(err.message)}</p></div>`;
       }
     }
+
+    // Admin detection
+    onAuthStateChanged(auth, async (user) => {
+      document.body.classList.remove("is-admin");
+      if (!user) return;
+      const email = (user.email || "").toLowerCase();
+      if (ADMIN_EMAILS.includes(email)) {
+        document.body.classList.add("is-admin");
+        return;
+      }
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (snap.exists()) {
+          const r = String(snap.data().primaryRole || snap.data().role || "").toLowerCase();
+          if (r === "admin" || snap.data().isSuperAdmin === true) {
+            document.body.classList.add("is-admin");
+          }
+        }
+      } catch (_) {}
+    });
+
+    // Modal handlers
+    const openModal = () => { formMsg.textContent = ""; backdrop.classList.add("open"); };
+    const closeModal = () => backdrop.classList.remove("open");
+
+    document.getElementById("btn-open-add").addEventListener("click", openModal);
+    document.getElementById("btn-close-modal").addEventListener("click", closeModal);
+    document.getElementById("btn-cancel-modal").addEventListener("click", closeModal);
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeModal(); });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      formMsg.textContent = "";
+      const btn = document.getElementById("btn-save-item");
+      btn.disabled = true;
+      btn.textContent = "Saving…";
+
+      try {
+        await addDoc(collection(db, "downloads"), {
+          title: document.getElementById("in-title").value.trim(),
+          url: document.getElementById("in-url").value.trim(),
+          category: document.getElementById("in-cat").value,
+          fileType: document.getElementById("in-type").value,
+          description: document.getElementById("in-desc").value.trim(),
+          order: Number(document.getElementById("in-order").value || 10),
+          active: true,
+          createdAt: serverTimestamp()
+        });
+        form.reset();
+        document.getElementById("in-order").value = "10";
+        closeModal();
+        await loadFirestoreDownloads();
+      } catch (err) {
+        formMsg.textContent = "Error saving item: " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Save Item";
+      }
+    });
+
+    // Delete item (admin)
+    grid.addEventListener("click", async (e) => {
+      const delBtn = e.target.closest("[data-del-id]");
+      if (!delBtn) return;
+      const id = delBtn.dataset.delId;
+      if (!confirm("Remove this item from Downloads?")) return;
+      try {
+        await deleteDoc(doc(db, "downloads", id));
+        await loadFirestoreDownloads();
+      } catch (err) {
+        alert("Could not delete item: " + err.message);
+      }
+    });
 
     tabs.forEach(btn => {
       btn.addEventListener("click", () => {
