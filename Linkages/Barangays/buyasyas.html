@@ -1,10 +1,19 @@
 <!DOCTYPE html>
-<html lang="en" data-barangay="Buyasyas" data-municipality="Kayapa" data-province="Nueva Vizcaya" data-region="Region II – Cagayan Valley">
+<html
+  lang="en"
+  data-barangay="Buyasyas"
+  data-barangay-label="Buyasyas"
+  data-barangay-slug="buyasyas"
+  data-municipality="Kayapa"
+  data-municipality-slug="kayapa"
+  data-province="Nueva Vizcaya"
+  data-region="Region II – Cagayan Valley"
+>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Barangay Buyasyas – School &amp; Community Linkages | SCPHS</title>
-  <meta name="description" content="Profile, contacts, and map for Barangay Buyasyas, Municipality of Kayapa, Nueva Vizcaya. Part of SCPHS School & Community Linkages." />
+  <meta name="description" content="Profile, contacts, resident learner summary, and map for Barangay Buyasyas, Municipality of Kayapa, Nueva Vizcaya. Part of SCPHS School &amp; Community Linkages." />
   <link rel="stylesheet" href="../../assets/css/styles.css" />
   <style>
     :root {
@@ -15,17 +24,29 @@
       --muted: #64748b;
       --radius: 12px;
     }
-    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; color: #0f172a; background: #f4f6f9; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding-top: 0 !important;
+      color: #0f172a;
+      background: #f4f6f9;
+    }
     a { color: var(--brand); text-decoration: none; }
     a:hover { text-decoration: underline; }
     .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+
+    #scphs-brgy-nav,
+    .govph-topbar,
+    header.hero {
+      position: relative;
+      z-index: 1;
+    }
 
     .govph-topbar { background: #062644; color: #e2e8f0; font-size: .8rem; border-bottom: 3px solid var(--gov-gold); }
     .govph-topbar .wrap { display: flex; flex-wrap: wrap; gap: 10px; padding: 6px 16px; align-items: center; }
     .govph-topbar a { color: #fff; font-weight: 700; }
 
     .hero {
-      position: relative;
       background:
         linear-gradient(180deg, rgba(7, 51, 91, .92), rgba(11, 74, 131, .82)),
         url('../../assets/images/linkages-hero-default.jpg') center/cover no-repeat;
@@ -64,6 +85,12 @@
     .facts { list-style: none; padding-left: 0; margin: 0; display: grid; gap: 8px; }
     .facts li { display: flex; gap: 10px; }
     .facts .k { min-width: 140px; color: var(--muted); font-weight: 600; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+    @media (max-width: 600px) { .stats { grid-template-columns: 1fr; } }
+    .stat { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; }
+    .stat .num { font-size: 1.35rem; font-weight: 800; color: var(--gov-navy-dark); }
+    .stat .lbl { font-size: .78rem; color: var(--muted); }
 
     .contact { display: grid; gap: 8px; }
     .contact .line { display: grid; grid-template-columns: 115px 1fr; gap: 10px; font-size: .92rem; }
@@ -138,6 +165,7 @@
             </p>
             <ul class="facts">
               <li><span class="k">Barangay:</span> <span id="bname2">Barangay Buyasyas</span></li>
+              <li><span class="k">Address Key:</span> <code id="brgy-key">kayapa/buyasyas</code></li>
               <li><span class="k">Municipality:</span> <span id="muni2">Kayapa</span></li>
               <li><span class="k">Province:</span> <span id="prov2">Nueva Vizcaya</span></li>
               <li><span class="k">Region:</span> <span id="reg2">Region II – Cagayan Valley</span></li>
@@ -147,6 +175,34 @@
               <a class="btn outline" href="../municipality-of-kayapa.html">← Municipality of Kayapa</a>
               <a class="btn" href="../../downloads/index.html">Downloads &amp; Forms</a>
               <a class="btn alt" href="../../index.html">Portal Home</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" style="margin-top:14px;">
+          <h3>SCPHS Resident Learners (Aggregate Summary)</h3>
+          <div class="body">
+            <p class="mapnote" style="margin-top:0;">
+              Privacy-safe counts synced from normalized SF10/LIS barangay address records. Individual names, LRNs, and exact house/sitio details remain restricted to authorized faculty views.
+            </p>
+            <div class="stats">
+              <div class="stat">
+                <div class="num" id="stat-total">—</div>
+                <div class="lbl">Total Enrolled Residents</div>
+              </div>
+              <div class="stat">
+                <div class="num" id="stat-jhs">—</div>
+                <div class="lbl">Junior High School (JHS)</div>
+              </div>
+              <div class="stat">
+                <div class="num" id="stat-shs">—</div>
+                <div class="lbl">Senior High School (SHS)</div>
+              </div>
+            </div>
+            <div class="actions">
+              <a class="btn outline" id="roster-link" href="../../student.html?municipality=kayapa&amp;barangay=buyasyas">
+                Open Faculty Address Filter ↗
+              </a>
             </div>
           </div>
         </article>
@@ -252,29 +308,49 @@
 
   <script>
     const html = document.documentElement;
-    const B = html.dataset.barangay || 'Buyasyas';
+    const B = html.dataset.barangayLabel || (html.dataset.barangay || 'Buyasyas').replace(/-/g, ' ');
+    const B_SLUG = html.dataset.barangaySlug || 'buyasyas';
     const M = html.dataset.municipality || 'Kayapa';
+    const M_SLUG = html.dataset.municipalitySlug || 'kayapa';
     const P = html.dataset.province || 'Nueva Vizcaya';
     const R = html.dataset.region || 'Region II – Cagayan Valley';
 
     // Paste verified Facebook URL for Barangay Buyasyas when available
     const BARANGAY_FB_URL = '';
 
+    document.title = `Barangay ${B} – School & Community Linkages | SCPHS`;
     document.getElementById('hero-title').textContent = 'Barangay ' + B;
     document.getElementById('crumb-barangay').textContent = 'Barangay ' + B;
     document.getElementById('hero-meta').textContent = `Municipality of ${M} • ${P} • ${R}`;
     document.getElementById('bname1').textContent = 'Barangay ' + B;
     document.getElementById('bname2').textContent = 'Barangay ' + B;
+    document.getElementById('brgy-key').textContent = `${M_SLUG}/${B_SLUG}`;
     document.getElementById('muni1').textContent = M;
     document.getElementById('muni2').textContent = M;
     document.getElementById('prov2').textContent = P;
     document.getElementById('reg2').textContent = R;
+
+    const rosterLink = document.getElementById('roster-link');
+    if (rosterLink) {
+      rosterLink.href = `../../student.html?municipality=${encodeURIComponent(M_SLUG)}&barangay=${encodeURIComponent(B_SLUG)}`;
+    }
 
     if (BARANGAY_FB_URL) {
       const linkHtml = `<a href="${BARANGAY_FB_URL}" target="_blank" rel="noopener noreferrer">Facebook Page ↗</a>`;
       document.getElementById('brgy-fb-text').innerHTML = linkHtml;
       document.getElementById('brgy-fb-aside').innerHTML = linkHtml;
     }
+
+    fetch('../../assets/data/barangay-learner-counts.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const entry = data[`${M_SLUG}/${B_SLUG}`] || { total: 0, jhs: 0, shs: 0 };
+        document.getElementById('stat-total').textContent = String(entry.total ?? 0);
+        document.getElementById('stat-jhs').textContent = String(entry.jhs ?? 0);
+        document.getElementById('stat-shs').textContent = String(entry.shs ?? 0);
+      })
+      .catch(() => {});
 
     const q = encodeURIComponent(`Barangay ${B}, ${M}, ${P}, Philippines`);
     document.getElementById('gmap').src = `https://www.google.com/maps?q=${q}&output=embed`;
