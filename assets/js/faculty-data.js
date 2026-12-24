@@ -7,14 +7,32 @@
 window.FACULTY_DATA = {
   jhs: {
     subjects: [
-      { id: 'english',  name: 'English',  teachers: [], sections: {} },
-      { id: 'filipino', name: 'Filipino', teachers: [], sections: {} },
-      { id: 'math',     name: 'Mathematics', teachers: [], sections: {} },
-      { id: 'science',  name: 'Science', teachers: [], sections: {} },
+      { id: 'english',  name: 'English',            teachers: [], sections: {} },
+      { id: 'filipino', name: 'Filipino',           teachers: [], sections: {} },
+      { id: 'math',     name: 'Mathematics',        teachers: [], sections: {} },
+      { id: 'science',  name: 'Science',            teachers: [], sections: {} },
       { id: 'ap',       name: 'Araling Panlipunan', teachers: [], sections: {} },
-      { id: 'tle',      name: 'TLE', teachers: [], sections: {} },
-      { id: 'mapeh',    name: 'MAPEH', teachers: [], sections: {} },
-      { id: 'esp',      name: 'EsP', teachers: [], sections: {} }
+      {
+        id: 'tle',
+        name: 'TLE',
+        teachers: [
+          {
+            name: 'Firstname Lastname',
+            position: 'Teacher I',
+            email: 'name@deped.gov.ph',
+            advisory: '8-A',
+            loads: ['TLE 7', 'TLE 8']
+          }
+        ],
+        sections: {
+          'Grade 7': ['7-A', '7-B'],
+          'Grade 8': ['8-A', '8-B'],
+          'Grade 9': ['9-A'],
+          'Grade 10': ['10-A']
+        }
+      },
+      { id: 'mapeh',    name: 'MAPEH',              teachers: [], sections: {} },
+      { id: 'esp',      name: 'EsP',                teachers: [], sections: {} }
     ]
   },
   shs: {
@@ -57,28 +75,3 @@ window.FACULTY_DATA = {
     }
   }
 };
-
-/*
-How to fill data:
-
-// Example for JHS English
-FACULTY_DATA.jhs.subjects.find(s => s.id==='english').teachers = [
-  { name: 'Firstname Lastname', email: 'name@deped.gov.ph', advisory: '7-A' },
-  { name: 'Firstname Lastname', email: '', advisory: '' }
-];
-FACULTY_DATA.jhs.subjects.find(s => s.id==='english').sections = {
-  'Grade 7': ['7-A','7-B'],
-  'Grade 8': ['8-A'],
-  'Grade 9': [],
-  'Grade 10': ['10-A']
-};
-
-// Example for SHS STEM
-FACULTY_DATA.shs.tracks.acad.specs.STEM.teachers = [
-  { name: 'Firstname Lastname', email: 'name@deped.gov.ph' }
-];
-FACULTY_DATA.shs.tracks.acad.specs.STEM.sections = {
-  'Grade 11': ['STEM 11-A','STEM 11-B'],
-  'Grade 12': ['STEM 12-A']
-};
-*/
