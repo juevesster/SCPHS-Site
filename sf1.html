@@ -162,6 +162,9 @@
         <a href="sf1-manage.html" class="sf-btn primary" id="manageBtn" style="display:none;">
           ➕ Manage Classes
         </a>
+        <button class="sf-btn outline" id="exportCountsBtn" type="button" style="display:none;">
+          📊 Export Barangay Counts JSON
+        </button>
         <input type="search" class="sf-search" id="classSearch" placeholder="🔍 Filter section or adviser…" />
         <div class="sf-filters" id="filters">
           <button class="sf-filter active" data-filter="all">All Classes</button>
@@ -182,6 +185,7 @@
 
     const $ = id => document.getElementById(id);
     let ALL_CLASSES = [];
+    const CLASS_STUDENTS = new Map();
     let CURRENT_USER = null;
     let CURRENT_PROFILE = null;
     let filterMode = "all";
@@ -218,6 +222,7 @@
 
       if (isAdmin) {
         $("manageBtn").style.display = "inline-flex";
+        $("exportCountsBtn").style.display = "inline-flex";
       }
 
       $("pageSubtitle").textContent = isAdmin
@@ -237,15 +242,19 @@
               (c.teacherUids || []).includes(CURRENT_USER.uid)
             );
 
+        CLASS_STUDENTS.clear();
+
         // Fetch student counts concurrently
         await Promise.all(
           ALL_CLASSES.map(async cls => {
             try {
               const students = await window.SF1.listStudents(cls.id);
+              CLASS_STUDENTS.set(cls.id, students);
               cls.studentCount = students.length;
               cls.maleCount = students.filter(s => s.sex === "M").length;
               cls.femaleCount = students.filter(s => s.sex === "F").length;
             } catch {
+              CLASS_STUDENTS.set(cls.id, []);
               cls.studentCount = 0;
               cls.maleCount = 0;
               cls.femaleCount = 0;
@@ -346,6 +355,66 @@
       btn.classList.add("active");
       filterMode = btn.dataset.filter;
       renderClasses();
+    });
+
+    function slugifyKey(value) {
+      return String(value || "")
+        .toLowerCase()
+        .trim()
+        .replace(/^(brgy\.?|barangay|municipality of|mun\.?|city of)\s+/i, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+    }
+
+    function getLevelBucket(cls) {
+      const cur = String(cls.curriculum || "").toLowerCase();
+      const label = String(cls.classLabel || "").toLowerCase();
+      const gradeNum = parseInt(String(cls.gradeLevel || label).match(/\b(7|8|9|10|11|12)\b/)?.[1] || "", 10);
+
+      if (gradeNum >= 11 || cur.includes("shs") || cur.includes("senior")) return "shs";
+      if (gradeNum >= 7 && gradeNum <= 10) return "jhs";
+      return "jhs";
+    }
+
+    function buildBarangayCountsPayload() {
+      const counts = {};
+
+      for (const cls of ALL_CLASSES) {
+        const bucket = getLevelBucket(cls);
+        const defaultMuni = slugifyKey(cls.municipality || "Kayapa") || "kayapa";
+        const students = CLASS_STUDENTS.get(cls.id) || [];
+
+        for (const s of students) {
+          const bSlug = slugifyKey(s.addressBarangay);
+          if (!bSlug) continue;
+
+          const mSlug = slugifyKey(s.addressMunicipality) || defaultMuni;
+          const key = `${mSlug}/${bSlug}`;
+
+          if (!counts[key]) {
+            counts[key] = { total: 0, jhs: 0, shs: 0 };
+          }
+          counts[key].total += 1;
+          counts[key][bucket] += 1;
+        }
+      }
+
+      return counts;
+    }
+
+    $("exportCountsBtn")?.addEventListener("click", () => {
+      const payload = buildBarangayCountsPayload();
+      const json = JSON.stringify(payload, null, 2);
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "barangay-learner-counts.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
     });
   </script>
 </body>
