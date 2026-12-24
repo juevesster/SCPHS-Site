@@ -777,7 +777,7 @@
           <h4 id="electiveBoxTitle"><i class="fas fa-layer-group"></i> Track Electives &amp; Immersion</h4>
           <ul id="electiveClusterList">
             <li><strong>Academic Track:</strong> Arts, Social Science, and Humanities; Business and Entrepreneurship; STEM; Sports, Health, and Wellness; and Field Experience</li>
-            <li><strong>TechPro Track:</strong> Industry-aligned Tech-Pro (TVL) electives, technical skills training, and Work Immersion</li>
+            <li><strong>TechPro Track:</strong> Industry-aligned Tech-Pro (TVL) electives, including Automotive, technical skills training, and Work Immersion</li>
           </ul>
         </div>
       </div>
@@ -892,6 +892,9 @@
         "ict": { track: "tvl", spec: "ICT" },
         "industrial arts": { track: "tvl", spec: "IA" },
         "ia": { track: "tvl", spec: "IA" },
+        "automotive": { track: "tvl", spec: "Automotive" },
+        "auto": { track: "tvl", spec: "Automotive" },
+        "automotive servicing": { track: "tvl", spec: "Automotive" },
         "agri-fishery": { track: "tvl", spec: "Agri-Fishery" },
         "arts and design production": { track: "arts", spec: "Arts & Design Production" },
         "arts & design production": { track: "arts", spec: "Arts & Design Production" },
@@ -932,7 +935,7 @@
           pathwayBadge: "TechPro / TVL Track (SSHS)",
           summary: "Strengthened SHS TechPro Track (formerly TVL) pairing core subjects with technical-professional electives and Work Immersion.",
           do09Note: "Learners in the TechPro Track complete intensive technical electives and Work Immersion aligned with industry standards and TESDA NC II certification.",
-          specs: ["ICT", "HE", "IA", "Agri-Fishery"],
+          specs: ["ICT", "HE", "IA", "Automotive", "Agri-Fishery"],
           electivesBySpec: {
             ICT: [
               "<strong>ICT Electives:</strong> Computer systems servicing, programming, digital systems, and information technology competencies",
@@ -943,8 +946,12 @@
               "<strong>Work Immersion:</strong> Hospitality, service, or enterprise practicum and work immersion"
             ],
             IA: [
-              "<strong>Industrial Arts Electives:</strong> Automotive, electrical, electronics, welding, and industrial trade competencies",
+              "<strong>Industrial Arts Electives:</strong> Electrical, electronics, welding, and industrial trade competencies",
               "<strong>Work Immersion:</strong> Technical shop practicum and industry work immersion"
+            ],
+            Automotive: [
+              "<strong>Automotive Electives:</strong> Engine servicing, drivetrain/transmission diagnostics, electrical systems, and preventive maintenance",
+              "<strong>Work Immersion:</strong> Shop practicum, TESDA-aligned skills training, and automotive industry immersion"
             ],
             "Agri-Fishery": [
               "<strong>Agri-Fishery Electives:</strong> Crop production, animal production, aquaculture, and agribusiness competencies",
@@ -1023,12 +1030,42 @@
       function findSpecData(tracks, trackKey, specName) {
         const track = tracks?.[trackKey];
         if (!track?.specs) return null;
+
         if (track.specs[specName]) return track.specs[specName];
+
         const norm = specName.replace(/&/g, "and").toLowerCase();
         const key = Object.keys(track.specs).find(
           (k) => k.replace(/&/g, "and").toLowerCase() === norm
         );
-        return key ? track.specs[key] : null;
+        if (key) return track.specs[key];
+
+        // Fallback for Automotive split inside Agri-Fishery or IA exports
+        if (norm === "automotive") {
+          const sources = [track.specs["Agri-Fishery"], track.specs["IA"]].filter(Boolean);
+          const autoRegex = /\b(auto|automotive)\b/i;
+          const teachers = [];
+          const sections = {};
+
+          sources.forEach((src) => {
+            (src.teachers || []).forEach((t) => {
+              const loads = Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : []);
+              const blob = `${t.advisory || ""} ${loads.join(" ")}`;
+              if (autoRegex.test(blob)) teachers.push(t);
+            });
+            Object.entries(src.sections || {}).forEach(([grade, secs]) => {
+              const matching = (secs || []).filter((s) => autoRegex.test(String(s)));
+              if (matching.length) {
+                sections[grade] = Array.from(new Set([...(sections[grade] || []), ...matching]));
+              }
+            });
+          });
+
+          if (teachers.length || Object.keys(sections).length) {
+            return { teachers, sections };
+          }
+        }
+
+        return null;
       }
 
       // Resolve URL parameters

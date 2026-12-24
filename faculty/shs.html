@@ -20,7 +20,7 @@
       --muted: #475569;
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -784,7 +784,7 @@
 
         <div class="search-box">
           <i class="fas fa-search"></i>
-          <input type="search" id="specSearch" placeholder="Search cluster or teacher (e.g., STEM, ICT, HE)..." aria-label="Search SHS Elective Clusters or Faculty" />
+          <input type="search" id="specSearch" placeholder="Search cluster or teacher (e.g., STEM, ICT, Automotive)..." aria-label="Search SHS Elective Clusters or Faculty" />
         </div>
       </div>
     </div>
@@ -851,7 +851,7 @@
       </article>
 
       <!-- 2. TECHNICAL-PROFESSIONAL (TECHPRO) TRACK -->
-      <article class="track-card" data-track="techpro" data-keywords="techpro technical professional tvl ict home economics industrial arts agri fishery tesda nc ii immersion" style="--accent-color:#0f766e;--badge-bg:#ccfbf1;">
+      <article class="track-card" data-track="techpro" data-keywords="techpro technical professional tvl ict home economics industrial arts automotive agri fishery tesda nc ii immersion" style="--accent-color:#0f766e;--badge-bg:#ccfbf1;">
         <div>
           <div class="card-top">
             <span class="track-badge">Track 2 • Employment, Entrepreneurship &amp; TESDA NC II</span>
@@ -877,8 +877,11 @@
               <a class="spec-link" data-base-href="shs-spec.html?track=tvl&spec=HE" data-spec-keywords="he home economics cookery bread pastry housekeeping caregiving" href="shs-spec.html?track=tvl&spec=HE">
                 <i class="fas fa-utensils spec-ico"></i> Home Economics <i class="fas fa-chevron-right arrow-ico"></i>
               </a>
-              <a class="spec-link" data-base-href="shs-spec.html?track=tvl&spec=IA" data-spec-keywords="ia industrial arts automotive electrical carpentry welding" href="shs-spec.html?track=tvl&spec=IA">
+              <a class="spec-link" data-base-href="shs-spec.html?track=tvl&spec=IA" data-spec-keywords="ia industrial arts electrical carpentry welding" href="shs-spec.html?track=tvl&spec=IA">
                 <i class="fas fa-wrench spec-ico"></i> Industrial Arts <i class="fas fa-chevron-right arrow-ico"></i>
+              </a>
+              <a class="spec-link" data-base-href="shs-spec.html?track=tvl&spec=Automotive" data-spec-keywords="automotive auto servicing engine diagnostics mechanic" href="shs-spec.html?track=tvl&spec=Automotive">
+                <i class="fas fa-car spec-ico"></i> Automotive <i class="fas fa-chevron-right arrow-ico"></i>
               </a>
               <a class="spec-link" data-base-href="shs-spec.html?track=tvl&spec=Agri-Fishery" data-spec-keywords="agri fishery agriculture crop production aquaculture" href="shs-spec.html?track=tvl&spec=Agri-Fishery">
                 <i class="fas fa-seedling spec-ico"></i> Agri-Fishery <i class="fas fa-chevron-right arrow-ico"></i>
@@ -1013,6 +1016,15 @@
           .replaceAll("'", '&#39;');
       }
 
+      function cleanDisplayLabel(label = '') {
+        return String(label ?? '')
+          .replace(/^Grade\s+\d+\s*-\s*GRADE\s+\d+\s*-\s*/i, (m) => {
+            const g = m.match(/\d+/);
+            return g ? `Grade ${g[0]} - ` : '';
+          })
+          .trim();
+      }
+
       function getInitials(name = '') {
         const parts = String(name).trim().split(/\s+/).filter(Boolean);
         if (!parts.length) return 'T';
@@ -1028,7 +1040,34 @@
         const foundKey = Object.keys(track.specs).find(
           (k) => k.replace(/&/g, 'and').toLowerCase() === normalized
         );
-        return foundKey ? track.specs[foundKey] : null;
+        if (foundKey) return track.specs[foundKey];
+
+        // Fallback for Automotive split inside Agri-Fishery or IA exports
+        if (normalized === 'automotive') {
+          const sources = [track.specs['Agri-Fishery'], track.specs['IA']].filter(Boolean);
+          const autoRegex = /\b(auto|automotive)\b/i;
+          const teachers = [];
+          const sections = {};
+
+          sources.forEach((src) => {
+            (src.teachers || []).forEach((t) => {
+              const loads = Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : []);
+              const blob = `${t.advisory || ''} ${loads.join(' ')}`;
+              if (autoRegex.test(blob)) teachers.push(t);
+            });
+            Object.entries(src.sections || {}).forEach(([grade, secs]) => {
+              const matching = (secs || []).filter((s) => autoRegex.test(String(s)));
+              if (matching.length) {
+                sections[grade] = Array.from(new Set([...(sections[grade] || []), ...matching]));
+              }
+            });
+          });
+
+          if (teachers.length || Object.keys(sections).length) {
+            return { teachers, sections };
+          }
+        }
+        return null;
       }
 
       function hydrateFromFacultyData() {
@@ -1039,7 +1078,6 @@
         }
 
         const links = document.querySelectorAll('#trackGrid .spec-link[data-base-href]');
-        let totalTeachers = 0;
         let totalSections = 0;
         const trackCounts = { acad: 0, techpro: 0 };
         const dedupedPersonnel = new Map();
@@ -1061,7 +1099,6 @@
             0
           );
 
-          totalTeachers += teachers.length;
           totalSections += sCount;
           trackCounts[groupKey] += teachers.length;
 
@@ -1087,9 +1124,9 @@
               dedupedPersonnel.set(key, {
                 name,
                 email: String(t.email || '').trim(),
-                advisory: String(t.advisory || '').trim(),
+                advisory: cleanDisplayLabel(t.advisory || ''),
                 clusters: new Set([specKey]),
-                loads: new Set(Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : [])),
+                loads: new Set((Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : [])).map(cleanDisplayLabel)),
                 tracks: new Set([groupKey]),
                 grades: new Set(grades)
               });
@@ -1097,8 +1134,8 @@
               const entry = dedupedPersonnel.get(key);
               entry.clusters.add(specKey);
               entry.tracks.add(groupKey);
-              if (!entry.advisory && t.advisory) entry.advisory = String(t.advisory).trim();
-              (Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : [])).forEach((l) => entry.loads.add(l));
+              if (!entry.advisory && t.advisory) entry.advisory = cleanDisplayLabel(t.advisory);
+              (Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : [])).forEach((l) => entry.loads.add(cleanDisplayLabel(l)));
               grades.forEach((g) => entry.grades.add(g));
             }
           });
