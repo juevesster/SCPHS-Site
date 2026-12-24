@@ -385,6 +385,11 @@
       padding: 3px 9px;
       border-radius: 6px;
     }
+    .hl-tag.live-roster-tag {
+      background: #ecfdf5;
+      color: #065f46;
+      border-color: #a7f3d0;
+    }
 
     .spec-group-block {
       margin-top: 12px;
@@ -441,6 +446,112 @@
       transform: translateX(3px);
     }
     .spec-link.dimmed-spec { opacity: 0.35; }
+
+    /* SHS Teaching Personnel Roster (JHS Parity) */
+    .roster-panel {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 22px;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+    }
+    .roster-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .roster-header h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .roster-meta-pill {
+      font-size: 12px;
+      font-weight: 700;
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .faculty-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+    }
+    .faculty-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 13px 14px;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid var(--primary);
+      border-radius: 12px;
+      background: #f8fafc;
+    }
+    .faculty-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #1e3c72, #0f766e);
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .faculty-body {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .faculty-name {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 3px;
+    }
+    .faculty-cluster {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1e40af;
+      margin-bottom: 5px;
+    }
+    .faculty-detail {
+      font-size: 12.2px;
+      color: var(--muted);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    .faculty-detail a {
+      color: var(--teal);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .faculty-detail a:hover { text-decoration: underline; }
+    .roster-empty {
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      font-size: 13.5px;
+    }
 
     /* Strengthened SHS Core & Cross-Track Card */
     .sshs-core-panel {
@@ -611,6 +722,7 @@
         </div>
         <div class="hero-actions">
           <a href="index.html" class="hero-btn secondary"><i class="fas fa-arrow-left"></i> Faculty Command Center</a>
+          <a href="export-program.html" class="hero-btn secondary"><i class="fas fa-file-export"></i> Sync Roster</a>
           <a href="jhs.html" class="hero-btn primary"><i class="fas fa-school"></i> Junior High (Grades 7–10)</a>
         </div>
       </div>
@@ -636,10 +748,10 @@
           </div>
         </div>
         <div class="hero-stat">
-          <i class="fas fa-layer-group"></i>
+          <i class="fas fa-users"></i>
           <div>
-            <div class="stat-val">Elective Clusters</div>
-            <div class="stat-lbl">Flexible Pathway Choices</div>
+            <div class="stat-val" id="heroFacultyVal">Elective Clusters</div>
+            <div class="stat-lbl" id="heroFacultyLbl">Flexible Pathway Choices</div>
           </div>
         </div>
         <div class="hero-stat">
@@ -672,7 +784,7 @@
 
         <div class="search-box">
           <i class="fas fa-search"></i>
-          <input type="search" id="specSearch" placeholder="Search elective cluster (e.g., STEM, ICT, HE, Sports)..." aria-label="Search SHS Elective Clusters" />
+          <input type="search" id="specSearch" placeholder="Search cluster or teacher (e.g., STEM, ICT, HE)..." aria-label="Search SHS Elective Clusters or Faculty" />
         </div>
       </div>
     </div>
@@ -778,6 +890,17 @@
 
     </section>
 
+    <!-- SHS TEACHING PERSONNEL ROSTER (JHS PARITY) -->
+    <section class="roster-panel" aria-label="Senior High School Teaching Personnel">
+      <div class="roster-header">
+        <h3><i class="fas fa-user-tie" style="color:var(--primary);"></i> Senior High School Teaching Personnel</h3>
+        <span class="roster-meta-pill" id="rosterCountPill">0 Personnel</span>
+      </div>
+      <div class="faculty-grid" id="shsFacultyGrid">
+        <div class="roster-empty">Loading SHS faculty roster from <code>faculty-data.js</code>…</div>
+      </div>
+    </section>
+
     <!-- 5 CORE SUBJECTS & CROSS-TRACK DOORWAY CALLOUT -->
     <section class="sshs-core-panel">
       <div class="sshs-core-header">
@@ -865,6 +988,7 @@
   <!-- Chatbot mount -->
   <div id="scphs-chatbot-root"></div>
 
+  <script src="../assets/js/faculty-data.js"></script>
   <script>
     (function () {
       const yearEl = document.getElementById('yearNow');
@@ -875,7 +999,179 @@
       const searchInput = document.getElementById('specSearch');
       const gradeSelect = document.getElementById('shsGradeSelect');
       const filterHint = document.getElementById('filterHint');
+      const facultyGrid = document.getElementById('shsFacultyGrid');
+      const rosterCountPill = document.getElementById('rosterCountPill');
       let selectedTrack = 'all';
+      let shsPersonnel = [];
+
+      function esc(s = '') {
+        return String(s)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function getInitials(name = '') {
+        const parts = String(name).trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) return 'T';
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      }
+
+      function getSpecObj(tracks, trackKey, specKey) {
+        const track = tracks?.[trackKey];
+        if (!track?.specs) return null;
+        if (track.specs[specKey]) return track.specs[specKey];
+        const normalized = specKey.replace(/&/g, 'and').toLowerCase();
+        const foundKey = Object.keys(track.specs).find(
+          (k) => k.replace(/&/g, 'and').toLowerCase() === normalized
+        );
+        return foundKey ? track.specs[foundKey] : null;
+      }
+
+      function hydrateFromFacultyData() {
+        const tracks = window.FACULTY_DATA?.shs?.tracks;
+        if (!tracks) {
+          shsPersonnel = [];
+          return;
+        }
+
+        const links = document.querySelectorAll('#trackGrid .spec-link[data-base-href]');
+        let totalTeachers = 0;
+        let totalSections = 0;
+        const trackCounts = { acad: 0, techpro: 0 };
+        const dedupedPersonnel = new Map();
+
+        links.forEach((link) => {
+          const baseHref = link.getAttribute('data-base-href') || '';
+          const url = new URL(baseHref, 'https://example.invalid/');
+          const trackKey = url.searchParams.get('track') || '';
+          const specKey = decodeURIComponent(url.searchParams.get('spec') || '');
+          const groupKey = (trackKey === 'tvl') ? 'techpro' : 'acad';
+
+          const specObj = getSpecObj(tracks, trackKey, specKey);
+          if (!specObj) return;
+
+          const teachers = Array.isArray(specObj.teachers) ? specObj.teachers : [];
+          const sectionsMap = specObj.sections || {};
+          const sCount = Object.values(sectionsMap).reduce(
+            (sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0),
+            0
+          );
+
+          totalTeachers += teachers.length;
+          totalSections += sCount;
+          trackCounts[groupKey] += teachers.length;
+
+          let badge = link.querySelector('.spec-count');
+          if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'spec-count';
+            badge.style.cssText = 'margin-left:4px;font-size:11px;opacity:0.82;font-weight:800;';
+            link.insertBefore(badge, link.querySelector('.arrow-ico'));
+          }
+          badge.textContent = `(${teachers.length}T · ${sCount}S)`;
+
+          const grades = Object.keys(sectionsMap)
+            .map((g) => (g.match(/\d+/) || [])[0])
+            .filter(Boolean);
+          link.dataset.grades = grades.join(',');
+
+          teachers.forEach((t) => {
+            const name = String(t.name || '').trim();
+            if (!name) return;
+            const key = (t.email || name).toLowerCase();
+            if (!dedupedPersonnel.has(key)) {
+              dedupedPersonnel.set(key, {
+                name,
+                email: String(t.email || '').trim(),
+                advisory: String(t.advisory || '').trim(),
+                clusters: new Set([specKey]),
+                loads: new Set(Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : [])),
+                tracks: new Set([groupKey]),
+                grades: new Set(grades)
+              });
+            } else {
+              const entry = dedupedPersonnel.get(key);
+              entry.clusters.add(specKey);
+              entry.tracks.add(groupKey);
+              if (!entry.advisory && t.advisory) entry.advisory = String(t.advisory).trim();
+              (Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : [])).forEach((l) => entry.loads.add(l));
+              grades.forEach((g) => entry.grades.add(g));
+            }
+          });
+        });
+
+        shsPersonnel = Array.from(dedupedPersonnel.values()).sort((a, b) => a.name.localeCompare(b.name));
+
+        const heroVal = document.getElementById('heroFacultyVal');
+        const heroLbl = document.getElementById('heroFacultyLbl');
+        if (heroVal && heroLbl && shsPersonnel.length > 0) {
+          heroVal.textContent = `${shsPersonnel.length} SHS Faculty`;
+          heroLbl.textContent = `${totalSections} Section Mappings`;
+        }
+
+        const acadCard = document.querySelector('.track-card[data-track="acad"] .track-highlights');
+        const techCard = document.querySelector('.track-card[data-track="techpro"] .track-highlights');
+        if (acadCard && !acadCard.querySelector('.live-roster-tag')) {
+          const tag = document.createElement('span');
+          tag.className = 'hl-tag live-roster-tag';
+          tag.textContent = `${trackCounts.acad} Roster Entries`;
+          acadCard.appendChild(tag);
+        }
+        if (techCard && !techCard.querySelector('.live-roster-tag')) {
+          const tag = document.createElement('span');
+          tag.className = 'hl-tag live-roster-tag';
+          tag.textContent = `${trackCounts.techpro} Roster Entries`;
+          techCard.appendChild(tag);
+        }
+      }
+
+      function renderShsPersonnel(term, gradeVal) {
+        const filtered = shsPersonnel.filter((p) => {
+          const trackHit = selectedTrack === 'all' || p.tracks.has(selectedTrack);
+          const gradeHit = gradeVal === 'all' || p.grades.size === 0 || p.grades.has(gradeVal);
+          const blob = `${p.name} ${p.advisory} ${Array.from(p.clusters).join(' ')} ${Array.from(p.loads).join(' ')}`.toLowerCase();
+          const searchHit = !term || blob.includes(term);
+          return trackHit && gradeHit && searchHit;
+        });
+
+        rosterCountPill.textContent = `${filtered.length} ${filtered.length === 1 ? 'Personnel' : 'Personnel'}`;
+
+        if (!filtered.length) {
+          facultyGrid.innerHTML = '<div class="roster-empty">No SHS teaching personnel match the current filter. Sync the Class Program via <strong>Sync Roster</strong> or clear the search filter.</div>';
+          return;
+        }
+
+        facultyGrid.innerHTML = filtered.map((p) => {
+          const clusters = Array.from(p.clusters).join(', ');
+          const loads = Array.from(p.loads).slice(0, 3).join(', ');
+          const emailHtml = p.email
+            ? `<div class="faculty-detail"><i class="fas fa-envelope"></i> <a href="mailto:${esc(p.email)}">${esc(p.email)}</a></div>`
+            : '';
+          const advisoryHtml = p.advisory
+            ? `<div class="faculty-detail"><i class="fas fa-chalkboard"></i> Advisory: <strong>${esc(p.advisory)}</strong></div>`
+            : '';
+          const loadsHtml = loads
+            ? `<div class="faculty-detail"><i class="fas fa-book"></i> ${esc(loads)}</div>`
+            : '';
+
+          return `
+            <article class="faculty-card">
+              <div class="faculty-avatar">${esc(getInitials(p.name))}</div>
+              <div class="faculty-body">
+                <div class="faculty-name">${esc(p.name)}</div>
+                <span class="faculty-cluster">${esc(clusters)}</span>
+                ${emailHtml}
+                ${advisoryHtml}
+                ${loadsHtml}
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
 
       function applyFilters() {
         const term = (searchInput.value || '').trim().toLowerCase();
@@ -899,9 +1195,15 @@
             const specKw = (link.dataset.specKeywords || '').toLowerCase();
             const specText = (link.textContent || '').toLowerCase();
             const specHit = !term || specKw.includes(term) || specText.includes(term);
-            link.classList.toggle('dimmed-spec', Boolean(term) && !specHit);
+
+            const gradeList = (link.dataset.grades || '').split(',').filter(Boolean);
+            const gradeHit = gradeVal === 'all' || gradeList.length === 0 || gradeList.includes(gradeVal);
+
+            link.classList.toggle('dimmed-spec', (Boolean(term) && !specHit) || !gradeHit);
           });
         });
+
+        renderShsPersonnel(term, gradeVal);
 
         const gradeLabel = gradeVal === 'all' ? 'Grades 11–12' : `Grade ${gradeVal}`;
         filterHint.textContent = `Showing ${visibleTracks} Strengthened SHS track(s) (${gradeLabel}) • Select a cluster to view faculty & sections`;
@@ -918,6 +1220,9 @@
 
       searchInput.addEventListener('input', applyFilters);
       gradeSelect.addEventListener('change', applyFilters);
+
+      hydrateFromFacultyData();
+      applyFilters();
     })();
   </script>
 
