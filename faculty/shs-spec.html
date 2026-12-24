@@ -143,12 +143,53 @@
       margin: -18px auto 22px;
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
       display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      z-index: 10;
+    }
+    .switcher-top-row {
+      display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
-      position: relative;
-      z-index: 10;
+    }
+    .track-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .track-tab {
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      transition: 0.15s;
+    }
+    .track-tab:hover {
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+    .track-tab.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #fff;
+    }
+
+    .switcher-bottom-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
     }
     .spec-links {
       display: flex;
@@ -672,20 +713,25 @@
   </header>
 
   <main class="shs-wrap">
-    <!-- TRACK CLUSTER SWITCHER, SEARCH & GRADE FILTER -->
+    <!-- TRACK TABS, CLUSTER SWITCHER, SEARCH & GRADE FILTER -->
     <div class="switcher-bar">
-      <div class="spec-links" id="specSwitcher" aria-label="Switch Cluster within Track"></div>
+      <div class="switcher-top-row">
+        <div class="track-tabs" id="trackTabs" aria-label="Switch SHS Track"></div>
+        <div class="toolbar-controls">
+          <div class="search-input-wrap">
+            <i class="fas fa-search"></i>
+            <input type="search" id="specSearch" placeholder="Filter teacher, advisory, section…" aria-label="Filter teachers or sections" />
+          </div>
+          <div class="grade-filter-group" aria-label="Filter Sections by Grade Level">
+            <button type="button" class="grade-btn active" data-grade="all">Grades 11 &amp; 12</button>
+            <button type="button" class="grade-btn" data-grade="11">Grade 11</button>
+            <button type="button" class="grade-btn" data-grade="12">Grade 12</button>
+          </div>
+        </div>
+      </div>
 
-      <div class="toolbar-controls">
-        <div class="search-input-wrap">
-          <i class="fas fa-search"></i>
-          <input type="search" id="specSearch" placeholder="Filter teacher, advisory, section…" aria-label="Filter teachers or sections" />
-        </div>
-        <div class="grade-filter-group" aria-label="Filter Sections by Grade Level">
-          <button type="button" class="grade-btn active" data-grade="all">Grades 11 &amp; 12</button>
-          <button type="button" class="grade-btn" data-grade="11">Grade 11</button>
-          <button type="button" class="grade-btn" data-grade="12">Grade 12</button>
-        </div>
+      <div class="switcher-bottom-row">
+        <div class="spec-links" id="specSwitcher" aria-label="Switch Cluster within Track"></div>
       </div>
     </div>
 
@@ -731,7 +777,7 @@
           <h4 id="electiveBoxTitle"><i class="fas fa-layer-group"></i> Track Electives &amp; Immersion</h4>
           <ul id="electiveClusterList">
             <li><strong>Academic Track:</strong> Arts, Social Science, and Humanities; Business and Entrepreneurship; STEM; Sports, Health, and Wellness; and Field Experience</li>
-            <li><strong>TechPro Track:</strong> Industry-aligned Tech-Pro electives, technical skills training, and Work Immersion</li>
+            <li><strong>TechPro Track:</strong> Industry-aligned Tech-Pro (TVL) electives, technical skills training, and Work Immersion</li>
           </ul>
         </div>
       </div>
@@ -822,6 +868,15 @@
       const printBtn = document.getElementById("printBtn");
       if (printBtn) printBtn.addEventListener("click", () => window.print());
 
+      const TRACK_ALIASES = {
+        techpro: "tvl",
+        "tech-pro": "tvl",
+        technical: "tvl",
+        academic: "acad",
+        art: "arts",
+        sport: "sports"
+      };
+
       const SPEC_KEY_ALIASES = {
         "science, technology, engineering, and mathematics": { track: "acad", spec: "STEM" },
         "stem": { track: "acad", spec: "STEM" },
@@ -846,6 +901,7 @@
 
       const TRACK_META = {
         acad: {
+          tabLabel: "Academic Track",
           trackLabel: "Academic Track",
           pathwayBadge: "Academic Track (SSHS)",
           summary: "Strengthened SHS Academic Track offering flexible elective clusters and Field Experience to prepare learners for higher education and specialized pathways.",
@@ -870,39 +926,10 @@
             ]
           }
         },
-        arts: {
-          trackLabel: "Arts & Design Cluster",
-          pathwayBadge: "Academic • Arts & Design",
-          summary: "Arts, Design, and creative production field experience electives under the Strengthened SHS Program.",
-          do09Note: "Arts & Design Production prepares learners for creative industries, visual/media arts, and higher education in design and performing arts.",
-          specs: ["Arts & Design Production"],
-          electivesBySpec: {
-            "Arts & Design Production": [
-              "<strong>Cluster Focus:</strong> Visual arts, media production, design foundations, and creative portfolio work",
-              "<strong>Pathway Alignment:</strong> Prepares learners for multimedia arts, architecture, design, and creative industries"
-            ]
-          }
-        },
-        sports: {
-          trackLabel: "Sports, Health & Wellness",
-          pathwayBadge: "Academic • Sports",
-          summary: "Human movement, coaching, officiating, and fitness conditioning electives under the Strengthened SHS Program.",
-          do09Note: "Sports Coaching and Fitness electives prepare learners for sports science, physical education, wellness, and athletic leadership pathways.",
-          specs: ["Sports Coaching", "Fitness"],
-          electivesBySpec: {
-            "Sports Coaching": [
-              "<strong>Cluster Focus:</strong> Coaching foundations, officiating, team leadership, and athletic program management",
-              "<strong>Pathway Alignment:</strong> Prepares learners for physical education, sports science, and coaching certifications"
-            ],
-            "Fitness": [
-              "<strong>Cluster Focus:</strong> Strength &amp; conditioning, exercise programming, wellness, and injury prevention",
-              "<strong>Pathway Alignment:</strong> Prepares learners for fitness training, sports rehabilitation, and wellness careers"
-            ]
-          }
-        },
         tvl: {
+          tabLabel: "TechPro (TVL) Track",
           trackLabel: "TechPro Track",
-          pathwayBadge: "TechPro Track (SSHS)",
+          pathwayBadge: "TechPro / TVL Track (SSHS)",
           summary: "Strengthened SHS TechPro Track (formerly TVL) pairing core subjects with technical-professional electives and Work Immersion.",
           do09Note: "Learners in the TechPro Track complete intensive technical electives and Work Immersion aligned with industry standards and TESDA NC II certification.",
           specs: ["ICT", "HE", "IA", "Agri-Fishery"],
@@ -924,6 +951,38 @@
               "<strong>Work Immersion:</strong> Farm, aquaculture, or agribusiness work immersion"
             ]
           }
+        },
+        arts: {
+          tabLabel: "Arts & Design",
+          trackLabel: "Arts & Design Cluster",
+          pathwayBadge: "Academic • Arts & Design",
+          summary: "Arts, Design, and creative production field experience electives under the Strengthened SHS Program.",
+          do09Note: "Arts & Design Production prepares learners for creative industries, visual/media arts, and higher education in design and performing arts.",
+          specs: ["Arts & Design Production"],
+          electivesBySpec: {
+            "Arts & Design Production": [
+              "<strong>Cluster Focus:</strong> Visual arts, media production, design foundations, and creative portfolio work",
+              "<strong>Pathway Alignment:</strong> Prepares learners for multimedia arts, architecture, design, and creative industries"
+            ]
+          }
+        },
+        sports: {
+          tabLabel: "Sports & Wellness",
+          trackLabel: "Sports, Health & Wellness",
+          pathwayBadge: "Academic • Sports",
+          summary: "Human movement, coaching, officiating, and fitness conditioning electives under the Strengthened SHS Program.",
+          do09Note: "Sports Coaching and Fitness electives prepare learners for sports science, physical education, wellness, and athletic leadership pathways.",
+          specs: ["Sports Coaching", "Fitness"],
+          electivesBySpec: {
+            "Sports Coaching": [
+              "<strong>Cluster Focus:</strong> Coaching foundations, officiating, team leadership, and athletic program management",
+              "<strong>Pathway Alignment:</strong> Prepares learners for physical education, sports science, and coaching certifications"
+            ],
+            "Fitness": [
+              "<strong>Cluster Focus:</strong> Strength &amp; conditioning, exercise programming, wellness, and injury prevention",
+              "<strong>Pathway Alignment:</strong> Prepares learners for fitness training, sports rehabilitation, and wellness careers"
+            ]
+          }
         }
       };
 
@@ -938,6 +997,15 @@
 
       function param(k) {
         return new URLSearchParams(location.search).get(k) || "";
+      }
+
+      function cleanDisplayLabel(label = "") {
+        return String(label ?? "")
+          .replace(/^Grade\s+\d+\s*-\s*GRADE\s+\d+\s*-\s*/i, (m) => {
+            const g = m.match(/\d+/);
+            return g ? `Grade ${g[0]} - ` : "";
+          })
+          .trim();
       }
 
       function getInitials(name = "") {
@@ -964,21 +1032,34 @@
       }
 
       // Resolve URL parameters
-      let trackKey = (param("track") || "acad").trim().toLowerCase();
+      const rawTrack = (param("track") || "acad").trim().toLowerCase();
+      let trackKey = TRACK_ALIASES[rawTrack] || rawTrack;
       let specName = decodeURIComponent(param("spec") || "").trim();
       let activeGrade = param("grade").trim() || "all";
       let searchTerm = "";
 
       const aliasHit = SPEC_KEY_ALIASES[specName.toLowerCase()];
-      if (aliasHit) {
+      if (aliasHit && !param("track")) {
         trackKey = aliasHit.track;
         specName = aliasHit.spec;
       }
 
       const meta = TRACK_META[trackKey] || TRACK_META.acad;
-      if (!specName) specName = meta.specs[0];
+      trackKey = TRACK_META[trackKey] ? trackKey : "acad";
+      if (!specName || !meta.specs.some((s) => s.replace(/&/g, "and").toLowerCase() === specName.replace(/&/g, "and").toLowerCase())) {
+        specName = aliasHit && aliasHit.track === trackKey ? aliasHit.spec : meta.specs[0];
+      }
 
-      // Build track switcher pills
+      // Build cross-track tabs (Academic, TechPro/TVL, Arts & Design, Sports)
+      const trackTabs = document.getElementById("trackTabs");
+      trackTabs.innerHTML = Object.entries(TRACK_META).map(([key, tMeta]) => {
+        const defaultSpec = tMeta.specs[0];
+        const isActive = key === trackKey;
+        const href = `shs-spec.html?track=${encodeURIComponent(key)}&spec=${encodeURIComponent(defaultSpec)}`;
+        return `<a class="track-tab${isActive ? " active" : ""}" href="${href}">${esc(tMeta.tabLabel)}</a>`;
+      }).join("");
+
+      // Build cluster switcher pills for the active track
       const switcher = document.getElementById("specSwitcher");
       switcher.innerHTML = meta.specs.map((sp) => {
         const isActive = sp.replace(/&/g, "and").toLowerCase() === specName.replace(/&/g, "and").toLowerCase();
@@ -1028,14 +1109,15 @@
         host.innerHTML = "";
 
         if (!Array.isArray(list) || !list.length) {
-          host.innerHTML = '<div class="empty-state"><i class="fas fa-user-slash"></i><br/>No teachers listed yet for this cluster in <code>faculty-data.js</code>.</div>';
+          host.innerHTML = `<div class="empty-state"><i class="fas fa-user-slash"></i><br/>No teachers listed yet for <strong>${esc(specName)}</strong> in <code>faculty-data.js</code>. Use <strong>Sync Roster</strong> if your class program has TVL/TechPro sections.</div>`;
           return 0;
         }
 
         const q = searchTerm.trim().toLowerCase();
         const filtered = list.filter((t) => {
-          const loadsArr = Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : []);
-          const haystack = [t.name, t.roleLabel, t.role, t.advisory, ...loadsArr].filter(Boolean).join(" ");
+          const loadsArr = (Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : [])).map(cleanDisplayLabel);
+          const cleanAdvisory = cleanDisplayLabel(t.advisory || "");
+          const haystack = [t.name, t.roleLabel, t.role, cleanAdvisory, ...loadsArr].filter(Boolean).join(" ");
           const gradeOk = activeGrade === "all" || !haystack.trim() || matchesGrade(haystack, activeGrade);
           const searchOk = !q || haystack.toLowerCase().includes(q);
           return gradeOk && searchOk;
@@ -1058,8 +1140,8 @@
           const name = esc(t.name || "Unnamed Faculty");
           const role = esc(t.roleLabel || t.role || "");
           const email = String(t.email || "").trim();
-          const advisory = String(t.advisory || "").trim();
-          const loadsArr = Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : []);
+          const advisory = cleanDisplayLabel(t.advisory || "");
+          const loadsArr = (Array.isArray(t.loads) ? t.loads : (t.load ? [t.load] : [])).map(cleanDisplayLabel);
           const photoUrl = String(t.photoUrl || t.photoURL || "").trim();
           const initials = esc(getInitials(t.name));
 
@@ -1100,7 +1182,7 @@
         let totalSections = 0;
 
         keys.forEach((grade) => {
-          const rawSections = Array.isArray(map[grade]) ? map[grade] : [];
+          const rawSections = (Array.isArray(map[grade]) ? map[grade] : []).map(cleanDisplayLabel);
           const sections = q
             ? rawSections.filter((s) => `${grade} ${s}`.toLowerCase().includes(q))
             : rawSections;
@@ -1113,7 +1195,7 @@
           card.className = "grade-group-card" + (isHighlighted ? " highlighted-grade" : "");
           card.innerHTML = `
             <div class="grade-group-header">
-              <strong>${esc(grade)}</strong>
+              <strong>${esc(cleanDisplayLabel(grade))}</strong>
               <span class="sec-count">${sections.length} ${sections.length === 1 ? "Section" : "Sections"}</span>
             </div>
             <div class="section-chips">
