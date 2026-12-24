@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Export Faculty Data from Class Program — SCPHS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    :root {
+      --navy: #0f172a;
+      --primary: #1e3c72;
+      --teal: #0f766e;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 24px 18px 56px; }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3c72 60%, #0f766e 100%);
+      color: #fff;
+      padding: 24px 0;
+      border-bottom: 4px solid #f59e0b;
+    }
+    .hero-inner { max-width: 1160px; margin: 0 auto; padding: 0 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .hero h1 { margin: 0 0 4px; font-size: 1.5rem; font-weight: 800; }
+    .hero p { margin: 0; color: #cbd5e1; font-size: 0.9rem; }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      color: #fff; text-decoration: none; font-size: 0.85rem; font-weight: 700;
+      padding: 8px 13px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.14);
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px; margin-bottom: 18px; box-shadow: 0 3px 12px rgba(15,23,42,0.04);
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+    select, input[type="text"] {
+      padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; background: #fff;
+    }
+    .check { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 600; padding-bottom: 8px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    .btn {
+      border: none; border-radius: 9px; padding: 10px 16px; font-size: 0.88rem; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-teal { background: var(--teal); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .status { margin-top: 12px; font-size: 0.88rem; color: var(--muted); font-weight: 600; }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .stat { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: #f8fafc; }
+    .stat strong { display: block; font-size: 1.35rem; color: var(--primary); }
+    .stat span { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 9px 10px; text-align: left; }
+    th { background: #f8fafc; color: var(--muted); font-size: 0.76rem; text-transform: uppercase; }
+    pre {
+      background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 10px;
+      max-height: 360px; overflow: auto; font-size: 0.78rem; margin: 0;
+    }
+    .warn-list { margin: 8px 0 0 18px; color: #92400e; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div>
+        <h1><i class="fas fa-file-export"></i> Export <code>faculty-data.js</code></h1>
+        <p>Build teaching personnel rosters from Firestore Class Program records (keeps <code>users</code> accounts separate)</p>
+      </div>
+      <div class="nav-links">
+        <a class="nav-btn" href="jhs.html"><i class="fas fa-chalkboard-user"></i> JHS Subjects</a>
+        <a class="nav-btn" href="../teacher.html"><i class="fas fa-gauge"></i> Teacher Dashboard</a>
+        <a class="nav-btn" href="../admin.html"><i class="fas fa-shield-halved"></i> Admin Center</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card" id="gateCard">
+      <div id="gateStatus" class="status">Checking authentication and role permissions…</div>
+      <div id="exportControls" style="display:none;">
+        <div class="controls">
+          <div class="field">
+            <label for="termSelect">Class Program Term</label>
+            <select id="termSelect">
+              <option value="1">Term 1</option>
+              <option value="2">Term 2</option>
+              <option value="3" selected>Term 3</option>
+              <option value="4">Term 4 (Legacy)</option>
+            </select>
+          </div>
+          <label class="check">
+            <input type="checkbox" id="stripEmail" checked />
+            Omit teacher emails in public export (recommended)
+          </label>
+          <label class="check">
+            <input type="checkbox" id="includeShs" checked />
+            Include SHS track/strand mapping (Grades 11–12)
+          </label>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="btnBuild"><i class="fas fa-sync"></i> Scan Class Program</button>
+          <button type="button" class="btn btn-teal" id="btnDownload" disabled><i class="fas fa-download"></i> Download faculty-data.js</button>
+          <button type="button" class="btn btn-outline" id="btnCopy" disabled><i class="fas fa-copy"></i> Copy JS</button>
+        </div>
+        <div id="runStatus" class="status">Ready to scan <code>classes/{classId}/program</code>.</div>
+      </div>
+    </section>
+
+    <section class="card" id="summaryCard" style="display:none;">
+      <div class="summary-grid" id="summaryStats"></div>
+      <div id="warningsBox" style="display:none; margin-top:14px; padding:12px; border-radius:10px; background:#fffbeb; border:1px solid #fde68a;">
+        <strong style="color:#92400e; font-size:0.86rem;">Skipped / Unmapped Entries</strong>
+        <ul class="warn-list" id="warningsList"></ul>
+      </div>
+    </section>
+
+    <section class="card" id="tableCard" style="display:none;">
+      <h2 style="margin:0 0 12px; font-size:1rem;">JHS Subject Mapping Preview</h2>
+      <div style="overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Subject</th>
+              <th>Teachers</th>
+              <th>Grades w/ Sections</th>
+              <th>Total Sections</th>
+            </tr>
+          </thead>
+          <tbody id="previewBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="codeCard" style="display:none;">
+      <h2 style="margin:0 0 12px; font-size:1rem;">Generated <code>faculty-data.js</code> Preview</h2>
+      <pre id="codePreview"></pre>
+    </section>
+  </main>
+
+  <script type="module">
+    import { auth, db } from "../assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getCurrentUserProfile } from "../assets/js/roles.js";
+
+    const JHS_TEMPLATE = [
+      { id: "english",  name: "English" },
+      { id: "filipino", name: "Filipino" },
+      { id: "math",     name: "Mathematics" },
+      { id: "science",  name: "Science" },
+      { id: "ap",       name: "Araling Panlipunan" },
+      { id: "tle",      name: "TLE" },
+      { id: "mapeh",    name: "MAPEH" },
+      { id: "esp",      name: "EsP" }
+    ];
+
+    const SHS_EMPTY = () => ({
+      tracks: {
+        acad:   { key: "acad",   name: "Academic Track", specs: { STEM: { teachers: [], sections: {} }, ABM: { teachers: [], sections: {} }, HUMSS: { teachers: [], sections: {} }, GAS: { teachers: [], sections: {} } } },
+        tvl:    { key: "tvl",    name: "TVL Track",      specs: { ICT: { teachers: [], sections: {} }, HE: { teachers: [], sections: {} }, IA: { teachers: [], sections: {} }, "Agri-Fishery": { teachers: [], sections: {} } } },
+        arts:   { key: "arts",   name: "Arts & Design",  specs: { "Arts & Design Production": { teachers: [], sections: {} } } },
+        sports: { key: "sports", name: "Sports",         specs: { "Sports Coaching": { teachers: [], sections: {} }, Fitness: { teachers: [], sections: {} } } }
+      }
+    });
+
+    let latestScript = "";
+
+    function mapJhsSubject(raw = "") {
+  const s = String(raw).trim().toLowerCase().replace(/\s+/g, " ");
+  if (!s) return null;
+
+  if (s.includes("english") || /\beng\b/.test(s)) return "english";
+  if (s.includes("filipino") || /\bfil\b/.test(s)) return "filipino";
+  if (s.includes("math")) return "math";
+  if (s.includes("science") || /\bsci\b/.test(s)) return "science";
+
+  // Araling Panlipunan / AP aliases
+  if (
+    /\bap\b/.test(s) ||
+    s.includes("araling") ||
+    s.includes("aral. pan") ||
+    s.includes("panlipunan") ||
+    s.includes("kasaysayan") ||
+    s.includes("ekonomiks") ||
+    s.includes("kontemporaryong") ||
+    s.includes("social studies")
+  ) {
+    return "ap";
+  }
+
+  if (
+    s.includes("tle") ||
+    s.includes("epp") ||
+    s.includes("livelihood") ||
+    s.includes("technology and livelihood")
+  ) {
+    return "tle";
+  }
+
+  if (
+    s.includes("mapeh") ||
+    s.includes("music") ||
+    s.includes("arts") ||
+    /\bpe\b/.test(s) ||
+    s.includes("physical education") ||
+    s.includes("health")
+  ) {
+    return "mapeh";
+  }
+
+  if (
+    s.includes("esp") ||
+    s.includes("gmrc") ||
+    s.includes("values") ||
+    s.includes("edukasyon sa pagpapakatao")
+  ) {
+    return "esp";
+  }
+
+  return null;
+}
+
+    function mapShsSpec(cls = {}, entry = {}) {
+      const blob = `${cls.track || ""} ${cls.strand || ""} ${cls.spec || ""} ${entry.subject || ""}`.toLowerCase();
+      if (blob.includes("stem")) return ["acad", "STEM"];
+      if (blob.includes("abm")) return ["acad", "ABM"];
+      if (blob.includes("humss")) return ["acad", "HUMSS"];
+      if (blob.includes("gas")) return ["acad", "GAS"];
+      if (blob.includes("ict")) return ["tvl", "ICT"];
+      if (blob.includes("home economics") || /\bhe\b/.test(blob)) return ["tvl", "HE"];
+      if (blob.includes("industrial arts") || /\bia\b/.test(blob)) return ["tvl", "IA"];
+      if (blob.includes("agri")) return ["tvl", "Agri-Fishery"];
+      if (blob.includes("arts") || blob.includes("design")) return ["arts", "Arts & Design Production"];
+      if (blob.includes("fitness")) return ["sports", "Fitness"];
+      if (blob.includes("sport")) return ["sports", "Sports Coaching"];
+      return null;
+    }
+
+    function gradeLabelFrom(cls = {}) {
+      const m = String(cls.gradeLevel || cls.classLabel || cls.name || "").match(/(\d{1,2})/);
+      return m ? { num: Number(m[1]), label: `Grade ${m[1]}` } : { num: 0, label: "Unassigned" };
+    }
+
+    function upsertTeacher(map, entry, cls, sectionLabel, omitEmail) {
+      const name = String(entry.teacherName || entry.teacher || "").trim();
+      if (!name || /^(tba|vacant|none|n\/a)$/i.test(name)) return null;
+      const key = (entry.teacherUid || entry.teacherEmail || name).toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          name,
+          email: omitEmail ? "" : String(entry.teacherEmail || "").trim(),
+          advisory: cls.adviserUid && entry.teacherUid === cls.adviserUid ? sectionLabel : "",
+          loads: new Set()
+        });
+      }
+      const item = map.get(key);
+      if (!item.advisory && cls.adviserUid && entry.teacherUid === cls.adviserUid) {
+        item.advisory = sectionLabel;
+      }
+      if (entry.subject) item.loads.add(`${entry.subject} (${sectionLabel})`);
+      return item;
+    }
+
+    function addSection(map, gradeLabel, sectionLabel) {
+      if (!map.has(gradeLabel)) map.set(gradeLabel, new Set());
+      map.get(gradeLabel).add(sectionLabel);
+    }
+
+    async function buildFacultyData() {
+      const term = Number(document.getElementById("termSelect").value || 3);
+      const omitEmail = document.getElementById("stripEmail").checked;
+      const includeShs = document.getElementById("includeShs").checked;
+
+      const jhsBuckets = new Map(
+        JHS_TEMPLATE.map(s => [s.id, { ...s, teachers: new Map(), sections: new Map() }])
+      );
+      const shsData = SHS_EMPTY();
+      const shsMaps = new Map();
+      for (const [tKey, track] of Object.entries(shsData.tracks)) {
+        for (const sKey of Object.keys(track.specs)) {
+          shsMaps.set(`${tKey}:${sKey}`, { teachers: new Map(), sections: new Map() });
+        }
+      }
+
+      const warnings = [];
+      let scannedClasses = 0;
+      let scannedSlots = 0;
+
+      const classesSnap = await getDocs(collection(db, "classes"));
+      for (const classDoc of classesSnap.docs) {
+        scannedClasses++;
+        const cls = { id: classDoc.id, ...classDoc.data() };
+        const { num: gradeNum, label: gLabel } = gradeLabelFrom(cls);
+        const sectionLabel = String(cls.classLabel || cls.name || cls.section || classDoc.id).trim();
+
+        const progSnap = await getDocs(collection(db, "classes", cls.id, "program"));
+        for (const progDoc of progSnap.docs) {
+          const entry = progDoc.data();
+          const entryTerm = entry.term == null ? 1 : Number(entry.term);
+          if (entryTerm !== term) continue;
+          scannedSlots++;
+
+          const teacherName = String(entry.teacherName || entry.teacher || "").trim();
+          if (!teacherName || /^(tba|vacant|none|n\/a)$/i.test(teacherName)) {
+            warnings.push(`${sectionLabel} — ${entry.subject || "Slot"}: unassigned/TBA teacher`);
+            continue;
+          }
+
+          if (gradeNum >= 7 && gradeNum <= 10) {
+            const subjId = mapJhsSubject(entry.subject);
+            if (!subjId) {
+              warnings.push(`${sectionLabel} — "${entry.subject || "(blank)"}": could not map to JHS subject`);
+              continue;
+            }
+            const bucket = jhsBuckets.get(subjId);
+            upsertTeacher(bucket.teachers, entry, cls, sectionLabel, omitEmail);
+            addSection(bucket.sections, gLabel, sectionLabel);
+          } else if (includeShs && gradeNum >= 11 && gradeNum <= 12) {
+            const mapped = mapShsSpec(cls, entry);
+            if (!mapped) {
+              warnings.push(`${sectionLabel} — "${entry.subject || "(blank)"}": could not map to SHS track/spec`);
+              continue;
+            }
+            const [tKey, sKey] = mapped;
+            const pair = shsMaps.get(`${tKey}:${sKey}`);
+            upsertTeacher(pair.teachers, entry, cls, sectionLabel, omitEmail);
+            addSection(pair.sections, gLabel, sectionLabel);
+          }
+        }
+      }
+
+      const jhsSubjectsOut = JHS_TEMPLATE.map(({ id, name }) => {
+        const b = jhsBuckets.get(id);
+        const sectionsObj = Object.fromEntries(
+          Array.from(b.sections.entries())
+            .sort(([a], [bKey]) => a.localeCompare(bKey))
+            .map(([g, set]) => [g, Array.from(set).sort()])
+        );
+        const teachersArr = Array.from(b.teachers.values())
+          .sort((a, bObj) => a.name.localeCompare(bObj.name))
+          .map(t => ({
+            name: t.name,
+            email: t.email,
+            advisory: t.advisory,
+            loads: Array.from(t.loads).sort()
+          }));
+        return { id, name, teachers: teachersArr, sections: sectionsObj };
+      });
+
+      for (const [tKey, track] of Object.entries(shsData.tracks)) {
+        for (const sKey of Object.keys(track.specs)) {
+          const pair = shsMaps.get(`${tKey}:${sKey}`);
+          track.specs[sKey] = {
+            teachers: Array.from(pair.teachers.values())
+              .sort((a, bObj) => a.name.localeCompare(bObj.name))
+              .map(t => ({ name: t.name, email: t.email, advisory: t.advisory, loads: Array.from(t.loads).sort() })),
+            sections: Object.fromEntries(
+              Array.from(pair.sections.entries())
+                .sort(([a], [bKey]) => a.localeCompare(bKey))
+                .map(([g, set]) => [g, Array.from(set).sort()])
+            )
+          };
+        }
+      }
+
+      const payload = { jhs: { subjects: jhsSubjectsOut }, shs: shsData };
+      latestScript =
+`// faculty-data.js — Generated from SCPHS Class Program (Term ${term})
+window.FACULTY_DATA = ${JSON.stringify(payload, null, 2)};
+`;
+
+      const totalJhsTeachers = jhsSubjectsOut.reduce((sum, s) => sum + s.teachers.length, 0);
+      const totalJhsSections = jhsSubjectsOut.reduce(
+        (sum, s) => sum + Object.values(s.sections).reduce((a, arr) => a + arr.length, 0),
+        0
+      );
+
+      document.getElementById("summaryCard").style.display = "block";
+      document.getElementById("summaryStats").innerHTML = `
+        <div class="stat"><strong>${scannedClasses}</strong><span>Classes Scanned</span></div>
+        <div class="stat"><strong>${scannedSlots}</strong><span>Term ${term} Program Slots</span></div>
+        <div class="stat"><strong>${totalJhsTeachers}</strong><span>JHS Subject Entries</span></div>
+        <div class="stat"><strong>${totalJhsSections}</strong><span>JHS Section Mappings</span></div>
+      `;
+
+      const warnBox = document.getElementById("warningsBox");
+      const warnList = document.getElementById("warningsList");
+      if (warnings.length) {
+        warnBox.style.display = "block";
+        warnList.innerHTML = warnings.slice(0, 25).map(w => `<li>${w.replace(/</g, "&lt;")}</li>`).join("");
+      } else {
+        warnBox.style.display = "none";
+      }
+
+      document.getElementById("tableCard").style.display = "block";
+      document.getElementById("previewBody").innerHTML = jhsSubjectsOut.map(s => {
+        const grades = Object.keys(s.sections);
+        const secCount = grades.reduce((sum, g) => sum + s.sections[g].length, 0);
+        return `<tr><td><strong>${s.name}</strong></td><td>${s.teachers.length}</td><td>${grades.join(", ") || "—"}</td><td>${secCount}</td></tr>`;
+      }).join("");
+
+      document.getElementById("codeCard").style.display = "block";
+      document.getElementById("codePreview").textContent = latestScript;
+      document.getElementById("btnDownload").disabled = false;
+      document.getElementById("btnCopy").disabled = false;
+      document.getElementById("runStatus").textContent = `Scan complete for Term ${term}.`;
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      const gateStatus = document.getElementById("gateStatus");
+      if (!user) {
+        location.replace("../login.html?next=faculty/export-program.html");
+        return;
+      }
+      const profile = await getCurrentUserProfile().catch(() => null);
+      const allowed = profile?.primaryRole === "admin" || profile?.isSuperAdmin;
+      if (!allowed) {
+        gateStatus.textContent = "Access restricted to Admin / Super Admin accounts.";
+        return;
+      }
+      gateStatus.textContent = `Signed in as ${profile?.name || user.email} (Admin).`;
+      document.getElementById("exportControls").style.display = "block";
+    });
+
+    document.getElementById("btnBuild").addEventListener("click", async () => {
+      const btn = document.getElementById("btnBuild");
+      btn.disabled = true;
+      document.getElementById("runStatus").textContent = "Scanning Firestore classes and program subcollections…";
+      try {
+        await buildFacultyData();
+      } catch (err) {
+        document.getElementById("runStatus").textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("btnDownload").addEventListener("click", () => {
+      if (!latestScript) return;
+      const blob = new Blob([latestScript], { type: "application/javascript;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "faculty-data.js";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    document.getElementById("btnCopy").addEventListener("click", async () => {
+      if (!latestScript) return;
+      await navigator.clipboard.writeText(latestScript);
+      document.getElementById("runStatus").textContent = "Copied faculty-data.js to clipboard.";
+    });
+  </script>
+</body>
+</html>
