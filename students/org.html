@@ -5,80 +5,252 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Students • Organization | SCPHS</title>
   <link rel="stylesheet" href="../assets/css/styles.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
-    .link-row { display:flex; flex-wrap:wrap; gap:8px; }
-    .pill { display:inline-block; padding:6px 10px; border:1px solid var(--border); border-radius:999px; text-decoration:none; color:inherit; background:var(--card); }
-    .pill:hover { border-color:var(--primary); color:var(--primary); }
+    :root {
+      --navy: #0f172a;
+      --indigo: #1e3c72;
+      --teal: #0f766e;
+      --amber: #d97706;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 18px; }
+
+    .org-hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3c72 60%, #0f766e 100%);
+      color: #fff;
+      padding: 26px 0 34px;
+      border-bottom: 4px solid #f59e0b;
+    }
+    .top-nav { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .nav-btn {
+      display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px;
+      border-radius: 10px; text-decoration: none; color: #fff; font-weight: 700; font-size: 13px;
+      background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25); cursor: pointer;
+    }
+    .org-hero h1 { margin: 0 0 6px; font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 800; color: #fff; }
+    .org-hero .meta { margin: 0; color: #cbd5e1; font-size: 14px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.25fr 0.85fr; gap: 18px; margin-top: 20px; align-items: start; }
+    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; box-shadow: 0 4px 16px rgba(15,23,42,0.04); margin-bottom: 18px;
+    }
+    .panel h2, .panel h3 { margin: 0 0 12px; color: var(--navy); display: flex; align-items: center; gap: 8px; }
+
+    .link-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px;
+      border: 1px solid var(--border); border-radius: 999px; text-decoration: none;
+      color: var(--navy); background: #f8fafc; font-weight: 700; font-size: 12.5px;
+    }
+    .pill:hover { border-color: var(--indigo); color: var(--indigo); }
+
+    /* SSLG Roster Portal */
+    .gate-box {
+      background: #fffbeb; border: 1px solid #f59e0b; border-radius: 14px; padding: 16px;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    }
+    .gate-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .input, .select {
+      padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 10px;
+      font-size: 13px; background: #fff; font-family: inherit;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px;
+      border-radius: 10px; border: 1px solid transparent; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .btn.primary { background: var(--indigo); color: #fff; }
+    .btn.teal { background: var(--teal); color: #fff; }
+    .btn.outline { background: #fff; border-color: #cbd5e1; color: var(--navy); }
+    .btn.danger { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+
+    .roster-toolbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      margin: 14px 0 10px;
+    }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; font-weight: 800; color: var(--navy); }
+    tr:last-child td { border-bottom: 0; }
+    .badge-ok { background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+
+    .add-member-form {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px;
+      margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f5f9;
+    }
+    .status-msg { margin-top: 8px; font-size: 12.5px; font-weight: 700; color: var(--teal); min-height: 18px; }
+
+    .bottom-nav { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 32px; align-items: center; }
+    .btn-return {
+      display: inline-flex; align-items: center; gap: 7px; padding: 9px 15px;
+      border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: var(--navy);
+      text-decoration: none; font-weight: 700; font-size: 13px;
+    }
+
+    footer { background: #0f172a; color: #cbd5e1; padding: 26px 0; font-size: 13px; }
+    .foot-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; }
+    footer a { color: #93c5fd; text-decoration: none; }
+    .copy { border-top: 1px solid rgba(255,255,255,0.12); padding-top: 12px; font-size: 12px; color: #94a3b8; }
+    .govph-footer { background: #1e293b; color: #cbd5e1; font-size: 12.5px; padding: 0; }
+    .govph-footer__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; padding: 24px 18px; }
+    .govph-footer h4 { margin: 0 0 8px; color: #fff; font-size: 13px; text-transform: uppercase; }
+    .govph-footer__links { list-style: none; padding: 0; margin: 0; }
+    .govph-footer__links li { margin-bottom: 5px; }
+    .govph-footer__bar { background: #0b1120; padding: 11px 0; text-align: center; color: #94a3b8; }
+
+    @media print {
+      .top-nav, .gate-box, .add-member-form, .roster-toolbar .btn, .bottom-nav, footer, .govph-footer { display: none !important; }
+      body { background: #fff; }
+      .panel { box-shadow: none; border-color: #cbd5e1; }
+    }
   </style>
 </head>
 <body>
-  <header class="subhead">
+  <header class="org-hero">
     <div class="wrap">
+      <div class="top-nav">
+        <a class="nav-btn" href="organizations.html"><i class="fas fa-arrow-left"></i> All Organizations</a>
+        <a class="nav-btn" href="index.html"><i class="fas fa-house"></i> Students Home</a>
+      </div>
       <h1 id="orgName">Organization</h1>
       <p id="orgType" class="meta"></p>
     </div>
   </header>
 
   <main class="wrap">
-    <section class="card" id="orgAbout"></section>
+    <div class="grid-2">
+      <div>
+        <section class="panel" id="orgAbout"></section>
 
-    <section class="card" style="margin-top:16px">
-      <h3>Links</h3>
-      <div id="orgLinks" class="link-row"></div>
-    </section>
+        <section class="panel" id="sslgRosterPanel">
+          <h2><i class="fas fa-users-gear" style="color:var(--amber);"></i> SSLG &amp; Officer Student Roster</h2>
+          <p class="meta" style="margin:0 0 12px;color:var(--muted);font-size:13px;">
+            Demo access PINs for testing: <strong>SSLG-2026</strong> (SSLG Officer) or <strong>ADVISER</strong> (Club Adviser). For production, wire this gate to Firebase Auth + Firestore rules.
+          </p>
 
-    <nav class="links" style="margin-top:12px">
-      <a class="btn-return" href="organizations.html">← Back to Organizations</a>
+          <div id="gateBox" class="gate-box">
+            <div>
+              <strong><i class="fas fa-lock"></i> Roster Access Locked</strong><br/>
+              <span style="font-size:12.5px;color:#78350f;">Unlock to view full member list, add/edit students, and export CSV.</span>
+            </div>
+            <div class="gate-controls">
+              <select id="accessRole" class="select" aria-label="Officer role">
+                <option value="sslg">SSLG Officer</option>
+                <option value="adviser">Club Adviser</option>
+              </select>
+              <input id="accessPin" class="input" type="password" placeholder="Enter PIN" style="width:130px;" />
+              <button id="unlockBtn" type="button" class="btn primary"><i class="fas fa-unlock"></i> Unlock</button>
+            </div>
+          </div>
+
+          <div id="rosterWorkspace" style="display:none;">
+            <div class="roster-toolbar">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input id="memberSearch" class="input" type="search" placeholder="Search name or section..." />
+                <select id="gradeFilter" class="select">
+                  <option value="all">All Grades</option>
+                  <option value="7">Grade 7</option>
+                  <option value="8">Grade 8</option>
+                  <option value="9">Grade 9</option>
+                  <option value="10">Grade 10</option>
+                  <option value="11">Grade 11</option>
+                  <option value="12">Grade 12</option>
+                </select>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="exportCsvBtn" type="button" class="btn teal"><i class="fas fa-file-csv"></i> Export CSV</button>
+                <button id="printRosterBtn" type="button" class="btn outline"><i class="fas fa-print"></i> Print</button>
+                <button id="lockBtn" type="button" class="btn outline"><i class="fas fa-lock"></i> Lock</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Student Name</th>
+                    <th>Grade</th>
+                    <th>Section</th>
+                    <th>Role / Position</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="rosterBody"></tbody>
+              </table>
+            </div>
+
+            <form id="addMemberForm" class="add-member-form">
+              <input id="mName" class="input" type="text" placeholder="Full Name" required />
+              <select id="mGrade" class="select">
+                <option value="7">Grade 7</option>
+                <option value="8">Grade 8</option>
+                <option value="9">Grade 9</option>
+                <option value="10">Grade 10</option>
+                <option value="11">Grade 11</option>
+                <option value="12">Grade 12</option>
+              </select>
+              <input id="mSection" class="input" type="text" placeholder="Section (e.g., STEM-A)" required />
+              <input id="mPosition" class="input" type="text" placeholder="Position (e.g., Member)" value="Member" />
+              <button type="submit" class="btn primary"><i class="fas fa-user-plus"></i> Add to Roster</button>
+            </form>
+            <div id="rosterStatus" class="status-msg"></div>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <section class="panel">
+          <h3><i class="fas fa-link"></i> Official Links</h3>
+          <div id="orgLinks" class="link-row"></div>
+        </section>
+
+        <section class="panel">
+          <h3><i class="fas fa-user-plus"></i> Request Membership</h3>
+          <p style="font-size:13px;color:var(--muted);margin:0 0 10px;">Submit an interest slip; SSLG / advisers can review and approve it in the roster.</p>
+          <form id="joinForm" style="display:grid;gap:8px;">
+            <input id="jName" class="input" type="text" placeholder="Your Full Name" required />
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <select id="jGrade" class="select">
+                <option value="7">Grade 7</option>
+                <option value="8">Grade 8</option>
+                <option value="9">Grade 9</option>
+                <option value="10">Grade 10</option>
+                <option value="11">Grade 11</option>
+                <option value="12">Grade 12</option>
+              </select>
+              <input id="jSection" class="input" type="text" placeholder="Section" required />
+            </div>
+            <button type="submit" class="btn teal"><i class="fas fa-paper-plane"></i> Submit Join Request</button>
+          </form>
+          <div id="joinStatus" class="status-msg"></div>
+        </section>
+      </div>
+    </div>
+
+    <nav class="bottom-nav">
+      <a class="btn-return" href="organizations.html"><i class="fas fa-arrow-left"></i> Back to Organizations</a>
       <span>·</span>
-      <a href="index.html">Students Home</a>
+      <a class="btn-return" href="index.html">Students Home</a>
     </nav>
   </main>
 
-  <script src="../assets/js/students-data.js"></script>
-  <script>
-    function esc(s=''){ return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
-    function q(k){ return new URLSearchParams(location.search).get(k) || ''; }
-    (function(){
-      const id = q('id');
-      const list = (window.STUDENTS_DATA?.organizations)||[];
-      const org = list.find(o => (o.id||'') === id);
-
-      const nameEl = document.getElementById('orgName');
-      const typeEl = document.getElementById('orgType');
-      const aboutEl= document.getElementById('orgAbout');
-      const linksEl= document.getElementById('orgLinks');
-
-      if (!org){
-        nameEl.textContent='Organization not found';
-        typeEl.textContent='';
-        aboutEl.innerHTML='<div class="meta">Invalid or missing ID.</div>';
-        return;
-      }
-
-      nameEl.textContent = org.name;
-      typeEl.textContent = `${org.type} • ${org.category}`;
-      aboutEl.innerHTML = `<p>${esc(org.about||'')}</p><p class="meta">Adviser: ${esc(org.adviser||'TBA')}</p>`;
-
-      const links = org.links || {};
-      linksEl.innerHTML = '';
-      const keys = Object.keys(links);
-      if (!keys.length){ linksEl.innerHTML = '<span class="meta">No links provided.</span>'; }
-      else {
-        keys.forEach(k => {
-          const a = document.createElement('a');
-          a.className='pill'; a.href=links[k]; a.target='_blank'; a.rel='noopener';
-          a.textContent = k.toUpperCase();
-          linksEl.appendChild(a);
-        });
-      }
-    })();
-  </script>
-</body>
-</html>
-
-<!-- ======================= END ABOUT SECTION ======================= -->
-
-  <!-- School Footer (SCPHS) -->
   <footer>
     <div class="wrap">
       <div class="foot-grid">
@@ -94,11 +266,10 @@
           <a href="https://www.facebook.com/p/Santa-Cruz-Pingkian-High-School-Official-61554495084090/" target="_blank" rel="noopener">Facebook</a>
         </div>
       </div>
-      <div class="copy">© 2026 SCPHS. All rights reserved.</div>
+      <div class="copy">© <span id="yearNowCopy">2026</span> SCPHS. All rights reserved.</div>
     </div>
   </footer>
 
-  <!-- ================== GOVPH FOOTER (final, official) ================== -->
   <footer class="govph-footer" role="contentinfo">
     <div class="wrap govph-footer__grid">
       <div class="govph-footer__col">
@@ -124,10 +295,209 @@
         </ul>
       </div>
     </div>
-
     <div class="govph-footer__bar">
       <div class="wrap">
         <small>© <span id="yearNow"></span> Sta. Cruz Pingkian High School • A Philippine Government Website</small>
       </div>
     </div>
   </footer>
+
+  <script src="../assets/js/students-data.js"></script>
+  <script>
+    (function () {
+      const y = new Date().getFullYear();
+      document.getElementById('yearNow').textContent = y;
+      document.getElementById('yearNowCopy').textContent = y;
+
+      const params = new URLSearchParams(location.search);
+      const id = params.get('id') || 'sslg';
+      const wantsOfficer = params.get('portal') === 'officer';
+
+      const FALLBACK = [
+        { id: 'sslg', name: 'Supreme Secondary Learner Government (SSLG)', type: 'Learner Government', category: 'Governance', adviser: 'SSLG Teacher-Adviser', schedule: 'Fridays • 3:30 PM', room: 'Student Center', about: 'Official student governance body leading campus consultations, civic campaigns, and cross-club coordination.', links: {}, members: [{ name: 'Elena R. Mendoza', grade: '12', section: 'STEM-A', position: 'President', status: 'Active' }] },
+        { id: 'yes-o', name: 'Youth for Environment in Schools Organization (YES-O)', type: 'Eco-Brigade', category: 'Environment', adviser: 'YES-O Coordinator', schedule: 'Wednesdays • 3:45 PM', room: 'Eco-Garden', about: 'Leads environmental advocacy, tree planting, and campus waste segregation.', links: {}, members: [] },
+        { id: 'campus-journalism', name: 'The Pingkian Gazette (Campus Journalism)', type: 'Publication & Media', category: 'Media & Arts', adviser: 'School Paper Adviser', schedule: 'Thursdays • 3:30 PM', room: 'Publications Room', about: 'Campus journalism, editorial production, photojournalism, and broadcasting.', links: {}, members: [] }
+      ];
+
+      const list = Array.isArray(window.STUDENTS_DATA?.organizations) && window.STUDENTS_DATA.organizations.length
+        ? window.STUDENTS_DATA.organizations
+        : FALLBACK;
+      const org = list.find((o) => (o.id || '') === id) || list[0];
+
+      function esc(s = '') {
+        return String(s ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      document.title = `Students • ${org.name} | SCPHS`;
+      document.getElementById('orgName').textContent = org.name;
+      document.getElementById('orgType').textContent = `${org.type || 'Organization'} • ${org.category || 'Club'}`;
+      document.getElementById('orgAbout').innerHTML = `
+        <h2><i class="fas fa-circle-info"></i> About &amp; Meetings</h2>
+        <p>${esc(org.about || 'Recognized SCPHS student organization.')}</p>
+        <p style="margin:0;color:var(--muted);font-size:13.5px;">
+          <strong>Adviser:</strong> ${esc(org.adviser || 'TBA')} &nbsp;•&nbsp;
+          <strong>Schedule:</strong> ${esc(org.schedule || 'TBA')} &nbsp;•&nbsp;
+          <strong>Venue:</strong> ${esc(org.room || 'TBA')}
+        </p>
+      `;
+
+      const linksEl = document.getElementById('orgLinks');
+      const links = org.links || {};
+      const keys = Object.keys(links);
+      linksEl.innerHTML = keys.length
+        ? keys.map((k) => `<a class="pill" href="${esc(links[k])}" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i> ${esc(k.toUpperCase())}</a>`).join('')
+        : '<span style="color:var(--muted);font-size:13px;">No external links provided yet.</span>';
+
+      const storageKey = `scphs_org_roster_${org.id}`;
+      let roster = [];
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+        roster = Array.isArray(saved) ? saved : (Array.isArray(org.members) ? [...org.members] : []);
+      } catch (_) {
+        roster = Array.isArray(org.members) ? [...org.members] : [];
+      }
+
+      function saveRoster() {
+        localStorage.setItem(storageKey, JSON.stringify(roster));
+      }
+
+      const gateBox = document.getElementById('gateBox');
+      const workspace = document.getElementById('rosterWorkspace');
+      const rosterStatus = document.getElementById('rosterStatus');
+      const sessionKey = `scphs_org_auth_${org.id}`;
+
+      function setUnlocked(unlocked, roleLabel = '') {
+        gateBox.style.display = unlocked ? 'none' : 'flex';
+        workspace.style.display = unlocked ? 'block' : 'none';
+        if (unlocked && roleLabel) {
+          rosterStatus.textContent = `Unlocked as ${roleLabel}. Changes are saved locally in this browser.`;
+        }
+      }
+
+      if (sessionStorage.getItem(sessionKey) === '1') {
+        setUnlocked(true, 'Authorized Officer');
+      } else if (wantsOfficer) {
+        document.getElementById('accessPin').focus();
+      }
+
+      document.getElementById('unlockBtn').addEventListener('click', () => {
+        const role = document.getElementById('accessRole').value;
+        const pin = (document.getElementById('accessPin').value || '').trim().toUpperCase();
+        const valid = (role === 'sslg' && pin === 'SSLG-2026') || (role === 'adviser' && pin === 'ADVISER');
+        if (!valid) {
+          alert('Invalid PIN. Use SSLG-2026 for SSLG Officer or ADVISER for Club Adviser.');
+          return;
+        }
+        sessionStorage.setItem(sessionKey, '1');
+        setUnlocked(true, role === 'sslg' ? 'SSLG Officer' : 'Club Adviser');
+        renderRoster();
+      });
+
+      document.getElementById('lockBtn').addEventListener('click', () => {
+        sessionStorage.removeItem(sessionKey);
+        setUnlocked(false);
+      });
+
+      function renderRoster() {
+        const q = (document.getElementById('memberSearch').value || '').trim().toLowerCase();
+        const g = document.getElementById('gradeFilter').value;
+        const tbody = document.getElementById('rosterBody');
+
+        const rows = roster.filter((m) => {
+          const gOk = g === 'all' || String(m.grade) === g;
+          const qOk = !q || `${m.name} ${m.section} ${m.position}`.toLowerCase().includes(q);
+          return gOk && qOk;
+        });
+
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No members match the current filter.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = rows.map((m) => {
+          const idx = roster.indexOf(m);
+          return `
+            <tr>
+              <td><strong>${esc(m.name)}</strong></td>
+              <td>Grade ${esc(m.grade)}</td>
+              <td>${esc(m.section)}</td>
+              <td>${esc(m.position || 'Member')}</td>
+              <td><span class="badge-ok">${esc(m.status || 'Active')}</span></td>
+              <td><button type="button" class="btn danger" data-del="${idx}" style="padding:4px 9px;font-size:12px;">Remove</button></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('rosterBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-del]');
+        if (!btn) return;
+        const idx = Number(btn.dataset.del);
+        if (!Number.isNaN(idx)) {
+          roster.splice(idx, 1);
+          saveRoster();
+          renderRoster();
+        }
+      });
+
+      document.getElementById('addMemberForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        roster.push({
+          name: document.getElementById('mName').value.trim(),
+          grade: document.getElementById('mGrade').value,
+          section: document.getElementById('mSection').value.trim(),
+          position: document.getElementById('mPosition').value.trim() || 'Member',
+          status: 'Active'
+        });
+        saveRoster();
+        e.target.reset();
+        document.getElementById('mPosition').value = 'Member';
+        rosterStatus.textContent = 'Member added to roster.';
+        renderRoster();
+      });
+
+      document.getElementById('exportCsvBtn').addEventListener('click', () => {
+        const lines = ['Name,Grade,Section,Position,Status'];
+        roster.forEach((m) => {
+          const vals = [m.name, `Grade ${m.grade}`, m.section, m.position || 'Member', m.status || 'Active']
+            .map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`);
+          lines.push(vals.join(','));
+        });
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${org.id}-roster.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('printRosterBtn').addEventListener('click', () => window.print());
+      document.getElementById('memberSearch').addEventListener('input', renderRoster);
+      document.getElementById('gradeFilter').addEventListener('change', renderRoster);
+
+      document.getElementById('joinForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        roster.push({
+          name: document.getElementById('jName').value.trim(),
+          grade: document.getElementById('jGrade').value,
+          section: document.getElementById('jSection').value.trim(),
+          position: 'Member',
+          status: 'Pending SSLG Review'
+        });
+        saveRoster();
+        e.target.reset();
+        document.getElementById('joinStatus').textContent = 'Request submitted! SSLG / Adviser will review it in the roster.';
+        if (workspace.style.display !== 'none') renderRoster();
+      });
+
+      renderRoster();
+    })();
+  </script>
+</body>
+</html>
