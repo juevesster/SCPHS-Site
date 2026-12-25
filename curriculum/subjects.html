@@ -1243,7 +1243,46 @@
     persistSavedIds();
     hydrateStateFromUrl();
     document.querySelectorAll(".hero-chip[data-preset]").forEach(b => b.classList.toggle("active", b.dataset.preset === presetFilter));
-    loadData();
+    function withTimeout(promise, ms = 8000) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore sync timed out")), ms))
+      ]);
+    }
+
+    async function loadData({ force = false } = {}) {
+      const cached = !force ? readCache() : null;
+      if (cached && cached.length) {
+        SUBJECTS = cached.filter(s => isAdminUser || s.active !== false);
+        setSourceBadge("Hybrid • Cached");
+        renderStats();
+        render();
+      } else if (!SUBJECTS.length) {
+        // Paint immediately on cold load so the page never stalls on a spinner
+        SUBJECTS = mergeHybrid([]);
+        setSourceBadge("Hybrid • Baseline (Syncing)");
+        renderStats();
+        render();
+      }
+
+      try {
+        const colRef = collection(db, "subjects");
+        const qRef = isAdminUser ? colRef : query(colRef, where("active", "==", true));
+        const snap = await withTimeout(getDocs(qRef), 8000);
+        const fsItems = snap.docs.map(d => ({ code: d.id, ...d.data() }));
+        SUBJECTS = mergeHybrid(fsItems);
+        writeCache(SUBJECTS);
+        setSourceBadge(fsItems.length ? `Hybrid • Firestore (${fsItems.length})` : "Hybrid • Baseline");
+      } catch (err) {
+        console.warn("[curriculum] Firestore fallback:", err?.message || err);
+        if (!SUBJECTS.length) SUBJECTS = mergeHybrid([]);
+        const code = err?.code === "permission-denied" ? "Rules Blocked" : "Offline / Timeout";
+        setSourceBadge(`Hybrid • ${code}`);
+      }
+
+      renderStats();
+      render();
+    }
   </script>
 </body>
 </html>
