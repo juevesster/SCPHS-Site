@@ -332,275 +332,281 @@
   </button>
 
   <script type="module">
-    import { auth, db } from "./assets/js/firebase-config.js";
-    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import { collection, getDocs, query, where, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-    import { getCurrentUserProfile } from "./assets/js/roles.js";
+  import { auth, db } from "./assets/js/firebase-config.js";
+  import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { collection, getDocs, query, where, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getCurrentUserProfile } from "./assets/js/roles.js";
 
-    let CURRENT_USER = null;
-    let CURRENT_PROFILE = null;
-    let MY_CLASSES = [];
-    let CURRENT_TERM = 1;
+  let CURRENT_USER = null;
+  let CURRENT_PROFILE = null;
+  let MY_CLASSES = [];
+  let CURRENT_TERM = 1;
 
-    async function init() {
-      onAuthStateChanged(auth, async (user) => {
-        if (!user) {
-          location.replace("login.html");
-          return;
-        }
-        CURRENT_USER = user;
-        CURRENT_PROFILE = await getCurrentUserProfile();
+  function hideLoader() {
+    const loader = document.getElementById("loader");
+    if (!loader) return;
+    loader.style.opacity = "0";
+    setTimeout(() => { loader.style.display = "none"; }, 400);
+  }
 
-        const isStaff = CURRENT_PROFILE?.primaryRole === "teacher"
-          || CURRENT_PROFILE?.primaryRole === "admin"
-          || CURRENT_PROFILE?.isSuperAdmin;
-        if (!isStaff) {
-          document.getElementById("loader").innerHTML = `<h2 style="color:red;">Access Denied</h2>`;
-          return;
-        }
+  function showFatal(msg) {
+    const loader = document.getElementById("loader");
+    if (loader) {
+      loader.innerHTML = `
+        <div style="text-align:center; padding:24px; max-width:480px;">
+          <h2 style="color:#b91c1c; margin-bottom:8px;">Unable to Load Adviser Dashboard</h2>
+          <p style="color:#475569; font-size:0.95rem;">${msg}</p>
+          <button onclick="location.reload()" style="margin-top:14px; padding:10px 18px; border:none; border-radius:8px; background:#4f46e5; color:#fff; font-weight:700; cursor:pointer;">Retry</button>
+        </div>`;
+    }
+  }
 
-        const name = CURRENT_PROFILE.name || user.email.split('@')[0];
-        document.getElementById("navUserName").textContent = name;
-        document.getElementById("navUserRole").textContent = CURRENT_PROFILE.primaryRole || "Teacher";
-        document.getElementById("navAvatar").textContent = name.charAt(0).toUpperCase();
+  function updateTermLinks() {
+    // Consolidated grade editor
+    const linkConso = document.getElementById("linkConsolidatedGrades");
+    if (linkConso) linkConso.href = `sf9-consolidated.html?term=${CURRENT_TERM}`;
 
-        try {
-          const q = query(collection(db, "classes"), where("adviserUid", "==", user.uid));
-          const snap = await getDocs(q);
-          MY_CLASSES = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    // SF9 batch print
+    const linkConsol = document.getElementById("linkConsolidation");
+    if (linkConsol) linkConsol.href = `adviser-consolidation.html?term=${CURRENT_TERM}`;
 
-          for (const cls of MY_CLASSES) {
-            const studentsSnap = await getDocs(collection(db, "classes", cls.id, "students"));
-            cls.studentCount = studentsSnap.size;
-          }
-        } catch (e) {
-          console.error(e);
-        }
-
-        renderDashboard();
-        updateTermLinks();
-        document.getElementById("loader").style.opacity = "0";
-        setTimeout(() => document.getElementById("loader").style.display = "none", 500);
-
-        document.getElementById("termSelector").addEventListener("change", (e) => {
-          CURRENT_TERM = parseInt(e.target.value, 10);
-          renderDashboard();
-          updateTermLinks();
-        });
-      });
+    // Class program
+    const linkProg = document.getElementById("linkAdviserProgram");
+    if (linkProg) {
+      const primaryCls = MY_CLASSES[0];
+      linkProg.href = primaryCls
+        ? `program.html?id=${encodeURIComponent(primaryCls.id)}&term=${CURRENT_TERM}`
+        : `program.html?term=${CURRENT_TERM}`;
     }
 
-    function updateTermLinks() {
-      const linkConso = document.getElementById("linkConsolidatedGrades");
-      if (linkConso) linkConso.href = `sf9-consolidated.html?term=${CURRENT_TERM}`;
+    // Term labels
+    const consoTerm = document.getElementById("linkConsolidatedGradesTerm");
+    if (consoTerm) consoTerm.textContent = `Term ${CURRENT_TERM}`;
 
-      const linkConsol = document.getElementById("linkConsolidation");
-      if (linkConsol) linkConsol.href = `adviser-consolidation.html?term=${CURRENT_TERM}`;
+    const consolTerm = document.getElementById("linkConsolidationTerm");
+    if (consolTerm) consolTerm.textContent = `Term ${CURRENT_TERM}`;
 
-      const linkProg = document.getElementById("linkAdviserProgram");
-      if (linkProg) {
-        const primaryCls = MY_CLASSES[0];
-        linkProg.href = primaryCls
-          ? `program.html?id=${encodeURIComponent(primaryCls.id)}&term=${CURRENT_TERM}`
-          : `program.html?term=${CURRENT_TERM}`;
-      }
+    const progTerm = document.getElementById("linkAdviserProgramTerm");
+    if (progTerm) progTerm.textContent = `Term ${CURRENT_TERM}`;
+  }
 
-      const consoTermEl = document.getElementById("linkConsolidatedGradesTerm");
-      if (consoTermEl) consoTermEl.textContent = `Term ${CURRENT_TERM}`;
+  function renderDashboard() {
+    const totalClasses = MY_CLASSES.length;
+    const totalStudents = MY_CLASSES.reduce((sum, c) => sum + (c.studentCount || 0), 0);
 
-      const consolTermEl = document.getElementById("linkConsolidationTerm");
-      if (consolTermEl) consolTermEl.textContent = `Term ${CURRENT_TERM}`;
+    document.getElementById("statClasses").textContent = totalClasses;
+    document.getElementById("statStudents").textContent = totalStudents;
+    document.getElementById("statTerm").textContent = `Term ${CURRENT_TERM}`;
 
-      const progTermEl = document.getElementById("linkAdviserProgramTerm");
-      if (progTermEl) progTermEl.textContent = `Term ${CURRENT_TERM}`;
+    const container = document.getElementById("classListContainer");
+    if (totalClasses === 0) {
+      container.innerHTML = `
+        <div style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+          <div style="font-size: 3rem; margin-bottom: 12px;">🏫</div>
+          <div style="font-weight: 700; font-size: 1.1rem; color: var(--text-main);">No Advisory Classes</div>
+          <p style="font-size: 0.9rem;">You are not currently assigned as an adviser.</p>
+        </div>`;
+      return;
     }
 
-    function renderDashboard() {
-      const totalClasses = MY_CLASSES.length;
-      const totalStudents = MY_CLASSES.reduce((sum, c) => sum + (c.studentCount || 0), 0);
-      
-      document.getElementById("statClasses").textContent = totalClasses;
-      document.getElementById("statStudents").textContent = totalStudents;
-      document.getElementById("statTerm").textContent = `Term ${CURRENT_TERM}`;
-
-      const container = document.getElementById("classListContainer");
-      if (totalClasses === 0) {
-        container.innerHTML = `
-          <div style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
-            <div style="font-size: 3rem; margin-bottom: 12px;">🏫</div>
-            <div style="font-weight: 700; font-size: 1.1rem; color: var(--text-main);">No Advisory Classes</div>
-            <p style="font-size: 0.9rem;">You are not currently assigned as an adviser.</p>
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = MY_CLASSES.map(cls => `
-        <div class="class-item">
-          <div class="class-info">
-            <h3>${cls.classLabel || "Unnamed Class"}</h3>
-            <div class="class-meta">
-              <span><i class="fas fa-layer-group"></i> ${cls.gradeLevel || "N/A"}</span>
-              <span><i class="fas fa-users"></i> ${cls.studentCount} Students</span>
-            </div>
-          </div>
-          <div class="class-actions">
-            <a href="sf1-class.html?id=${cls.id}" class="btn-action btn-sf1"><i class="fas fa-list"></i> Roster</a>
-            <a href="program.html?id=${cls.id}&term=${CURRENT_TERM}" class="btn-action btn-prog"><i class="fas fa-calendar-alt"></i> Program</a>
-            <a href="sf9-consolidated.html?classId=${cls.id}&term=${CURRENT_TERM}" class="btn-action btn-grade"><i class="fas fa-table"></i> Grades</a>
+    container.innerHTML = MY_CLASSES.map(cls => `
+      <div class="class-item">
+        <div class="class-info">
+          <h3>${cls.classLabel || "Unnamed Class"}</h3>
+          <div class="class-meta">
+            <span><i class="fas fa-layer-group"></i> ${cls.gradeLevel || "N/A"}</span>
+            <span><i class="fas fa-users"></i> ${cls.studentCount} Students</span>
           </div>
         </div>
-      `).join("");
-    }
+        <div class="class-actions">
+          <a href="sf1-class.html?id=${cls.id}" class="btn-action btn-sf1"><i class="fas fa-list"></i> Roster</a>
+          <a href="program.html?id=${cls.id}&term=${CURRENT_TERM}" class="btn-action btn-prog"><i class="fas fa-calendar-alt"></i> Program</a>
+          <a href="sf9-consolidated.html?classId=${cls.id}&term=${CURRENT_TERM}" class="btn-action btn-grade"><i class="fas fa-table"></i> Grades</a>
+        </div>
+      </div>
+    `).join("");
+  }
 
-    function updateTermLinks() {
-  // Consolidated grade editor
-  const linkConso = document.getElementById("linkConsolidatedGrades");
-  if (linkConso) linkConso.href = `sf9-consolidated.html?term=${CURRENT_TERM}`;
-
-  // SF9 batch print — uses your existing adviser-consolidation.html
-  const linkConsol = document.getElementById("linkConsolidation");
-  if (linkConsol) linkConsol.href = `adviser-consolidation.html?term=${CURRENT_TERM}`;
-
-  const consoTerm = document.getElementById("linkConsolidatedGradesTerm");
-  if (consoTerm) consoTerm.textContent = `Term ${CURRENT_TERM}`;
-
-  const consolTerm = document.getElementById("linkConsolidationTerm");
-  if (consolTerm) consolTerm.textContent = `Term ${CURRENT_TERM}`;
-}
-
-    document.getElementById("btnLogout").addEventListener("click", (e) => {
-      e.preventDefault();
-      if (confirm("Logout?")) signOut(auth).then(() => location.replace("login.html"));
-    });
-
-    init();
-
-        // ============================================================
-    // PUBLISH TO SF10 ARCHIVE (REGISTRAR BRIDGE)
-    // ============================================================
-    document.getElementById('btnPublishSf10').addEventListener('click', async (e) => {
-      e.preventDefault();
-      
-      if (MY_CLASSES.length === 0) {
-        alert("⚠️ You don't have any advisory classes to publish.");
+  async function init() {
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        location.replace("login.html");
         return;
       }
 
-      // If they have multiple classes, ask which one to publish
-      let selectedClass = MY_CLASSES[0];
-      if (MY_CLASSES.length > 1) {
-        const options = MY_CLASSES.map((c, i) => `${i + 1}. ${c.classLabel}`).join('\n');
-        const choice = prompt(`Which class do you want to publish to the SF10 Archive?\n\n${options}\n\nEnter the number:`);
-        const idx = parseInt(choice) - 1;
-        if (isNaN(idx) || !MY_CLASSES[idx]) return;
-        selectedClass = MY_CLASSES[idx];
-      }
-
-      const confirmMsg = `🚀 PUBLISH TO REGISTRAR\n\nClass: ${selectedClass.classLabel}\nGrade: ${selectedClass.gradeLevel}\nSchool Year: ${selectedClass.schoolYear || 'Not Set'}\n\nThis will calculate the final grades from all 4 terms and save them to the Registrar's SF10 Archive.\n\nProceed?`;
-      
-      if (!confirm(confirmMsg)) return;
-
-      const btn = document.getElementById('btnPublishSf10');
-      const originalHTML = btn.innerHTML;
-      btn.innerHTML = `<div class="menu-icon" style="background: #e2e8f0;"><i class="fas fa-spinner fa-spin" style="color: #64748b;"></i></div><div class="menu-info"><h4>Publishing...</h4><p>Please wait</p></div>`;
-      btn.style.pointerEvents = 'none';
+      CURRENT_USER = user;
 
       try {
-        const classId = selectedClass.id;
-        const schoolYear = selectedClass.schoolYear || "2024-2025";
-        const gradeLevel = selectedClass.gradeLevel || "";
-        const section = selectedClass.section || "";
-        const trackStrand = selectedClass.trackStrand || "";
+        CURRENT_PROFILE = await getCurrentUserProfile();
+      } catch (e) {
+        console.warn("[adviser] profile error:", e);
+        CURRENT_PROFILE = null;
+      }
 
-        // 1. Get all students
-        const studentsSnap = await getDocs(collection(db, "classes", classId, "students"));
-        const students = studentsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const isStaff =
+        CURRENT_PROFILE?.primaryRole === "teacher" ||
+        CURRENT_PROFILE?.primaryRole === "admin" ||
+        CURRENT_PROFILE?.primaryRole === "adviser" ||
+        CURRENT_PROFILE?.isSuperAdmin ||
+        String(user.email || "").toLowerCase().endsWith("@deped.gov.ph");
 
-        if (students.length === 0) throw new Error("No students found in this class.");
+      if (!isStaff) {
+        showFatal("Your account is not authorized as an Adviser or Teacher.");
+        return;
+      }
 
-        // 2. Get all subjects (ECR documents)
-        const ecrSnap = await getDocs(collection(db, "classes", classId, "ecr"));
-        const subjects = ecrSnap.docs.map(d => ({ code: d.id, ...d.data() }));
+      const name = CURRENT_PROFILE?.name || user.displayName || user.email.split("@")[0];
+      document.getElementById("navUserName").textContent = name;
+      document.getElementById("navUserRole").textContent = CURRENT_PROFILE?.primaryRole || "Adviser";
+      document.getElementById("navAvatar").textContent = name.charAt(0).toUpperCase();
 
-        if (subjects.length === 0) throw new Error("No subjects found. Teachers must submit ECRs first.");
+      try {
+        const q = query(collection(db, "classes"), where("adviserUid", "==", user.uid));
+        const snap = await getDocs(q);
+        MY_CLASSES = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-        let publishedCount = 0;
+        for (const cls of MY_CLASSES) {
+          try {
+            const studentsSnap = await getDocs(collection(db, "classes", cls.id, "students"));
+            cls.studentCount = studentsSnap.size;
+          } catch (err) {
+            cls.studentCount = 0;
+          }
+        }
+      } catch (e) {
+        console.warn("[adviser] classes fetch failed:", e);
+        MY_CLASSES = [];
+      }
 
-        // 3. For each student, compile the grades from all 4 terms
-        for (const student of students) {
-          const gradesArray = [];
-          
-          for (const subject of subjects) {
-            const termGrades = { q1: null, q2: null, q3: null, q4: null };
-            
-            // Fetch scores for Term 1, 2, 3, 4
-            for (let term = 1; term <= 4; term++) {
-              try {
-                const scoreRef = doc(db, "classes", classId, "ecr", subject.code, "terms", String(term), "scores", student.id);
-                const scoreSnap = await getDoc(scoreRef);
-                if (scoreSnap.exists()) {
-                  const data = scoreSnap.data();
-                  const tg = data?.computed?.termGrade;
-                  if (tg != null && !isNaN(tg)) {
-                    termGrades[`q${term}`] = Math.round(tg);
-                  }
-                }
-              } catch (err) { /* ignore missing term */ }
-            }
+      renderDashboard();
+      updateTermLinks();
+      hideLoader();
+    });
 
-            // Calculate Final Grade
-            const validQuarters = [termGrades.q1, termGrades.q2, termGrades.q3, termGrades.q4].filter(q => q != null);
-            if (validQuarters.length === 0) continue; // Skip subject if no grades at all
+    document.getElementById("termSelector").addEventListener("change", (e) => {
+      CURRENT_TERM = parseInt(e.target.value, 10) || 1;
+      renderDashboard();
+      updateTermLinks();
+    });
+  }
 
-            const finalGrade = Math.round(validQuarters.reduce((a, b) => a + b, 0) / validQuarters.length);
+  // Logout
+  document.getElementById("btnLogout")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    if (confirm("Logout?")) {
+      signOut(auth).then(() => location.replace("login.html"));
+    }
+  });
 
-            gradesArray.push({
-              sub: subject.subjectName || subject.code,
-              subject: subject.subjectName || subject.code,
-              q1: termGrades.q1, q2: termGrades.q2, q3: termGrades.q3, q4: termGrades.q4,
-              final: finalGrade,
-              remarks: finalGrade >= 75 ? "Passed" : "Failed"
-            });
+  // Publish to SF10 Archive
+  document.getElementById("btnPublishSf10")?.addEventListener("click", async (e) => {
+    e.preventDefault();
+
+    if (MY_CLASSES.length === 0) {
+      alert("⚠️ You don't have any advisory classes to publish.");
+      return;
+    }
+
+    let selectedClass = MY_CLASSES[0];
+    if (MY_CLASSES.length > 1) {
+      const options = MY_CLASSES.map((c, i) => `${i + 1}. ${c.classLabel}`).join("\n");
+      const choice = prompt(`Which class do you want to publish to the SF10 Archive?\n\n${options}\n\nEnter the number:`);
+      const idx = parseInt(choice, 10) - 1;
+      if (isNaN(idx) || !MY_CLASSES[idx]) return;
+      selectedClass = MY_CLASSES[idx];
+    }
+
+    const confirmMsg = `🚀 PUBLISH TO REGISTRAR\n\nClass: ${selectedClass.classLabel}\nGrade: ${selectedClass.gradeLevel}\nSchool Year: ${selectedClass.schoolYear || "Not Set"}\n\nThis will calculate the final grades from all 4 terms and save them to the Registrar's SF10 Archive.\n\nProceed?`;
+    if (!confirm(confirmMsg)) return;
+
+    const btn = document.getElementById("btnPublishSf10");
+    const originalHTML = btn.innerHTML;
+    btn.innerHTML = `<div class="menu-icon" style="background:#e2e8f0;"><i class="fas fa-spinner fa-spin" style="color:#64748b;"></i></div><div class="menu-info"><h4>Publishing...</h4><p>Please wait</p></div>`;
+    btn.style.pointerEvents = "none";
+
+    try {
+      const classId = selectedClass.id;
+      const schoolYear = selectedClass.schoolYear || "2024-2025";
+      const gradeLevel = selectedClass.gradeLevel || "";
+      const section = selectedClass.section || "";
+      const trackStrand = selectedClass.trackStrand || "";
+
+      const studentsSnap = await getDocs(collection(db, "classes", classId, "students"));
+      const students = studentsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (students.length === 0) throw new Error("No students found in this class.");
+
+      const ecrSnap = await getDocs(collection(db, "classes", classId, "ecr"));
+      const subjects = ecrSnap.docs.map(d => ({ code: d.id, ...d.data() }));
+      if (subjects.length === 0) throw new Error("No subjects found. Teachers must submit ECRs first.");
+
+      let publishedCount = 0;
+
+      for (const student of students) {
+        const gradesArray = [];
+
+        for (const subject of subjects) {
+          const termGrades = { q1: null, q2: null, q3: null, q4: null };
+
+          for (let term = 1; term <= 4; term++) {
+            try {
+              const scoreRef = doc(db, "classes", classId, "ecr", subject.code, "terms", String(term), "scores", student.id);
+              const scoreSnap = await getDoc(scoreRef);
+              if (scoreSnap.exists()) {
+                const tg = scoreSnap.data()?.computed?.termGrade;
+                if (tg != null && !isNaN(tg)) termGrades[`q${term}`] = Math.round(tg);
+              }
+            } catch (_) {}
           }
 
-          if (gradesArray.length === 0) continue;
+          const validQuarters = [termGrades.q1, termGrades.q2, termGrades.q3, termGrades.q4].filter(q => q != null);
+          if (validQuarters.length === 0) continue;
 
-          // 4. Save to Registrar's sf10_archives
-          const docId = `${student.lrn}_${schoolYear}_${gradeLevel.replace(/\s+/g, '')}`;
-          const docRef = doc(db, "sf10_archives", docId);
+          const finalGrade = Math.round(validQuarters.reduce((a, b) => a + b, 0) / validQuarters.length);
 
-          await setDoc(docRef, {
-            lrn: student.lrn || "",
-            lastName: (student.fullName || "").split(",")[0]?.trim() || student.fullName || "",
-            firstName: (student.fullName || "").split(",")[1]?.trim() || "",
-            middleName: "",
-            extName: "",
-            gradeLevel: gradeLevel,
-            schoolYear: schoolYear,
-            section: section,
-            trackStrand: trackStrand,
-            gradingSystem: gradeLevel.includes("11") || gradeLevel.includes("12") ? "semestral" : "4q",
-            grades: gradesArray,
-            adviser: CURRENT_PROFILE.name || "",
-            publishedAt: Date.now(),
-            publishedBy: CURRENT_USER.email || "",
-            importedVia: "Adviser ECR Publish"
-          }, { merge: true });
-
-          publishedCount++;
+          gradesArray.push({
+            sub: subject.subjectName || subject.code,
+            subject: subject.subjectName || subject.code,
+            q1: termGrades.q1, q2: termGrades.q2, q3: termGrades.q3, q4: termGrades.q4,
+            final: finalGrade,
+            remarks: finalGrade >= 75 ? "Passed" : "Failed"
+          });
         }
 
-        alert(`✅ SUCCESS!\n\nPublished ${publishedCount} students to the SF10 Archive.\n\nThe Registrar can now print their official SF10s.`);
+        if (gradesArray.length === 0) continue;
 
-      } catch (error) {
-        console.error("Publish Error:", error);
-        alert(`❌ Publish Failed:\n\n${error.message}`);
-      } finally {
-        btn.innerHTML = originalHTML;
-        btn.style.pointerEvents = 'auto';
+        const docId = `${student.lrn}_${schoolYear}_${gradeLevel.replace(/\s+/g, "")}`;
+        await setDoc(doc(db, "sf10_archives", docId), {
+          lrn: student.lrn || "",
+          lastName: (student.fullName || "").split(",")[0]?.trim() || student.fullName || "",
+          firstName: (student.fullName || "").split(",")[1]?.trim() || "",
+          middleName: "",
+          extName: "",
+          gradeLevel,
+          schoolYear,
+          section,
+          trackStrand,
+          gradingSystem: gradeLevel.includes("11") || gradeLevel.includes("12") ? "semestral" : "4q",
+          grades: gradesArray,
+          adviser: CURRENT_PROFILE?.name || "",
+          publishedAt: Date.now(),
+          publishedBy: CURRENT_USER?.email || "",
+          importedVia: "Adviser ECR Publish"
+        }, { merge: true });
+
+        publishedCount++;
       }
-    });
-  </script>
+
+      alert(`✅ SUCCESS!\n\nPublished ${publishedCount} students to the SF10 Archive.\n\nThe Registrar can now print their official SF10s.`);
+    } catch (error) {
+      console.error("Publish Error:", error);
+      alert(`❌ Publish Failed:\n\n${error.message}`);
+    } finally {
+      btn.innerHTML = originalHTML;
+      btn.style.pointerEvents = "auto";
+    }
+  });
+
+  init();
+</script>
 </body>
 </html>
