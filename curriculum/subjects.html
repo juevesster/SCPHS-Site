@@ -74,7 +74,7 @@
       font-size: 0.98rem;
       line-height: 1.55;
       opacity: 0.94;
-      max-width: 700px;
+      max-width: 720px;
     }
     .sub-hero-crumb {
       display: inline-block;
@@ -174,6 +174,8 @@
       color: #fff;
       border-color: var(--brand);
     }
+    .sub-btn.admin-only { display: none; }
+    body.is-admin .sub-btn.admin-only { display: inline-flex; align-items: center; gap: 6px; }
 
     /* ---------- Stats ---------- */
     .sub-stats {
@@ -272,9 +274,19 @@
       box-shadow: 0 8px 20px rgba(15,76,129,0.10);
       border-color: #bfdbfe;
     }
+    .sub-card.saved-card {
+      border-color: #93c5fd;
+      background: #f8fbff;
+    }
     .sub-card:focus-visible {
       outline: 3px solid var(--brand-2);
       outline-offset: 2px;
+    }
+    .sub-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
     .sub-code {
       font-size: 10.5px;
@@ -282,6 +294,21 @@
       letter-spacing: 0.06em;
       color: #9ca3af;
       text-transform: uppercase;
+    }
+    .save-btn {
+      border: 1px solid #e5e7eb;
+      background: #fff;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      color: #4b5563;
+      font-weight: 700;
+    }
+    .save-btn.active {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
     }
     .sub-name {
       font-size: 0.98rem;
@@ -302,7 +329,7 @@
     .sub-badge.level { background: #eff6ff; color: #1e40af; }
     .sub-badge.curric { background: #f0fdf4; color: #166534; }
     .sub-badge.type { background: #fef3c7; color: #92400e; }
-    .sub-badge.origin { background: #f3f4f6; color: #4b5563; }
+    .sub-badge.inactive { background: #fee2e2; color: #991b1b; }
 
     .sub-footer-note {
       font-size: 11px;
@@ -342,8 +369,8 @@
     table.sub-table tbody tr { cursor: pointer; }
     table.sub-table tbody tr:hover { background: #eff6ff; }
 
-    /* ---------- Drawer ---------- */
-    .sub-drawer {
+    /* ---------- Drawer & Admin Modal ---------- */
+    .sub-drawer, .admin-modal {
       position: fixed;
       inset: 0;
       background: rgba(15,23,42,0.55);
@@ -354,17 +381,17 @@
       padding: 20px;
       backdrop-filter: blur(2px);
     }
-    .sub-drawer.show { display: flex; }
-    .sub-drawer-panel {
+    .sub-drawer.show, .admin-modal.show { display: flex; }
+    .sub-drawer-panel, .admin-modal-panel {
       background: #fff;
       border-radius: 14px;
       width: 100%;
-      max-width: 580px;
-      max-height: 88vh;
+      max-width: 600px;
+      max-height: 90vh;
       overflow-y: auto;
       box-shadow: 0 24px 48px rgba(0,0,0,0.25);
     }
-    .sub-drawer-head {
+    .sub-drawer-head, .admin-modal-head {
       padding: 18px 22px;
       border-bottom: 1px solid var(--line);
       display: flex;
@@ -376,8 +403,8 @@
       background: #fff;
       z-index: 2;
     }
-    .sub-drawer-head h3 { margin: 0; font-size: 1.15rem; color: var(--navy); }
-    .sub-drawer-body { padding: 20px 22px 24px; }
+    .sub-drawer-head h3, .admin-modal-head h3 { margin: 0; font-size: 1.15rem; color: var(--navy); }
+    .sub-drawer-body, .admin-modal-body { padding: 20px 22px 24px; }
     .sub-drawer-close {
       background: #f3f4f6;
       border: none;
@@ -401,6 +428,33 @@
     }
     .drawer-kv small { display: block; font-size: 10.5px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
     .drawer-kv strong { font-size: 13.5px; color: var(--navy); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .form-field { display: flex; flex-direction: column; gap: 5px; }
+    .form-field label { font-size: 12px; font-weight: 700; color: var(--navy); }
+    .form-field input, .form-field select, .form-field textarea {
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-family: inherit;
+    }
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    .form-status {
+      margin-top: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
 
     .sub-info-box {
       margin-top: 14px;
@@ -433,7 +487,7 @@
     @keyframes subSpin { to { transform: rotate(360deg); } }
 
     @media print {
-      .ph-strip, .sub-toolbar, .hero-chips, .sub-drawer, .govph-footer { display: none !important; }
+      .ph-strip, .sub-toolbar, .hero-chips, .sub-drawer, .admin-modal, .govph-footer { display: none !important; }
       .sub-hero { background: #fff !important; color: #000 !important; }
     }
   </style>
@@ -466,6 +520,7 @@
         <button type="button" class="hero-chip" data-preset="Strengthened-SHS">Strengthened SHS</button>
         <button type="button" class="hero-chip" data-preset="jhs">JHS (Grades 7–10)</button>
         <button type="button" class="hero-chip" data-preset="shs">SHS (Grades 11–12)</button>
+        <button type="button" class="hero-chip" data-preset="saved">★ Saved (<span id="savedCount">0</span>)</button>
         <span class="source-pill" id="sourcePill">Syncing…</span>
       </div>
     </div>
@@ -503,8 +558,10 @@
         <option value="aral">ARAL</option>
       </select>
       <button class="sub-btn" id="viewToggle" type="button" title="Toggle cards or table">☰ Table</button>
+      <button class="sub-btn" id="copyLinkBtn" type="button" title="Copy shareable filter URL">🔗 Share</button>
       <button class="sub-btn" id="exportCsv" type="button" title="Export filtered subjects as CSV">⬇ CSV</button>
       <button class="sub-btn primary" id="subRefresh" type="button" title="Force sync from Firestore">↻ Sync</button>
+      <button class="sub-btn admin-only" id="openAdminModal" type="button">+ Add / Edit Subject</button>
       <button class="sub-btn" id="subReset" type="button">↺ Reset</button>
     </div>
 
@@ -525,7 +582,7 @@
     </div>
   </main>
 
-  <!-- Drawer -->
+  <!-- Detail Drawer -->
   <div class="sub-drawer" id="subDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
     <div class="sub-drawer-panel">
       <div class="sub-drawer-head">
@@ -536,6 +593,80 @@
         <button class="sub-drawer-close" id="drawerClose" aria-label="Close">✕</button>
       </div>
       <div class="sub-drawer-body" id="drawerBody"></div>
+    </div>
+  </div>
+
+  <!-- Admin Upsert Modal -->
+  <div class="admin-modal" id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+    <div class="admin-modal-panel">
+      <div class="admin-modal-head">
+        <div>
+          <div class="sub-code">ADMIN / REGISTRAR</div>
+          <h3 id="adminModalTitle">Add or Update Subject</h3>
+        </div>
+        <button class="sub-drawer-close" id="adminModalClose" aria-label="Close">✕</button>
+      </div>
+      <form class="admin-modal-body" id="subjectForm">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="fCode">Subject Code *</label>
+            <input id="fCode" required placeholder="e.g., MATH-8-M" />
+          </div>
+          <div class="form-field">
+            <label for="fName">Display Name *</label>
+            <input id="fName" required placeholder="e.g., Mathematics 8 (MATATAG)" />
+          </div>
+          <div class="form-field">
+            <label for="fFamily">Learning Area / Family *</label>
+            <input id="fFamily" required placeholder="e.g., Mathematics" />
+          </div>
+          <div class="form-field">
+            <label for="fLevel">Grade Level *</label>
+            <input id="fLevel" required placeholder="K, 7, 8, 9, 10, 11, 12" />
+          </div>
+          <div class="form-field">
+            <label for="fCurriculum">Curriculum *</label>
+            <select id="fCurriculum" required>
+              <option value="MATATAG">MATATAG</option>
+              <option value="Strengthened-SHS">Strengthened-SHS</option>
+              <option value="K-12">K-12</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="fType">Type *</label>
+            <select id="fType" required>
+              <option value="core">core</option>
+              <option value="tle">tle</option>
+              <option value="techpro">techpro</option>
+              <option value="elective">elective</option>
+              <option value="shs-core">shs-core</option>
+              <option value="shs-elective">shs-elective</option>
+              <option value="hgp">hgp</option>
+              <option value="aral">aral</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="fQuarters">Quarters / Term</label>
+            <input id="fQuarters" placeholder="Q1–Q4 or Sem 1–2" />
+          </div>
+          <div class="form-field">
+            <label for="fActive">Status</label>
+            <select id="fActive">
+              <option value="true">Active (Public)</option>
+              <option value="false">Inactive (Hidden)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field" style="margin-top:12px;">
+          <label for="fDesc">Description</label>
+          <textarea id="fDesc" rows="3" placeholder="Competencies, prerequisites, or strand notes…"></textarea>
+        </div>
+        <div class="form-status" id="formStatus" role="status"></div>
+        <div class="form-actions">
+          <button type="button" class="sub-btn" id="adminCancel">Cancel</button>
+          <button type="submit" class="sub-btn primary" id="saveSubjectBtn">Save to Firestore</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -593,18 +724,27 @@
 
   <!-- ===================== HYBRID SCRIPT ===================== -->
   <script type="module">
-    import { db } from "../assets/js/firebase-config.js";
-    import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { auth, db } from "../assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import {
+      collection,
+      doc,
+      getDoc,
+      getDocs,
+      query,
+      where
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { upsertSubject } from "../assets/js/subjects-admin.js";
 
     const CACHE_KEY = "scphs_curriculum_hybrid_v1";
-    const CACHE_TTL_MS = 1000 * 60 * 30; // 30 minutes
+    const SAVED_KEY = "scphs_saved_subjects_v1";
+    const CACHE_TTL_MS = 1000 * 60 * 30;
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;")
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-    // Baseline fallback catalog (used when Firestore is empty or unreachable)
     const BASELINE_SUBJECTS = [
       { code: "MATH-7-M", displayName: "Mathematics 7 (MATATAG)", family: "Mathematics", level: "7", curriculum: "MATATAG", type: "core", quarters: "Q1–Q4", description: "Number sense, measurement, geometry, data & probability, and algebraic reasoning." },
       { code: "ENG-7-M", displayName: "English 7 (MATATAG)", family: "English", level: "7", curriculum: "MATATAG", type: "core", quarters: "Q1–Q4", description: "Literary texts, informational reading, academic writing, and multimodal communication." },
@@ -627,24 +767,27 @@
       "Values Education": { emoji: "💛", color: "#0891b2" },
       "GMRC": { emoji: "💛", color: "#0891b2" },
       "TLE": { emoji: "🛠️", color: "#14b8a6" },
-      "EPP": { emoji: "🛠️", color: "#14b8a6" },
       "TechPro": { emoji: "⚙️", color: "#7c3aed" },
       "STEM": { emoji: "🧪", color: "#0ea5e9" },
-      "ABM": { emoji: "💼", color: "#eab308" },
-      "HUMSS": { emoji: "🎭", color: "#a855f7" },
-      "Sports": { emoji: "🏀", color: "#ef4444" },
-      "Homeroom Guidance": { emoji: "🏠", color: "#64748b" },
-      "ARAL": { emoji: "📘", color: "#94a3b8" },
-      "SHS Core": { emoji: "🎓", color: "#6366f1" },
-      "SHS Academic": { emoji: "🎓", color: "#6366f1" }
+      "SHS Core": { emoji: "🎓", color: "#6366f1" }
     };
     const familyMeta = fam => FAMILY_META[fam] || { emoji: "📘", color: "#6b7280" };
 
     let SUBJECTS = [];
+    let SAVED = new Set(loadSavedIds());
+    let isAdminUser = false;
     let viewMode = "grid";
     let presetFilter = "all";
     let lastTriggerEl = null;
     let searchTimer = null;
+
+    function loadSavedIds() {
+      try { return JSON.parse(localStorage.getItem(SAVED_KEY) || "[]"); } catch { return []; }
+    }
+    function persistSavedIds() {
+      try { localStorage.setItem(SAVED_KEY, JSON.stringify(Array.from(SAVED))); } catch {}
+      $("savedCount").textContent = SAVED.size;
+    }
 
     function readCache() {
       try {
@@ -655,38 +798,37 @@
         return parsed.items || null;
       } catch { return null; }
     }
-
     function writeCache(items) {
       try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), items })); } catch {}
     }
 
     function mergeHybrid(firestoreItems) {
       const byCode = new Map();
-      BASELINE_SUBJECTS.forEach(item => byCode.set(item.code, { ...item, _origin: "Baseline" }));
+      BASELINE_SUBJECTS.forEach(item => byCode.set(item.code, { ...item, active: true, _origin: "Baseline" }));
       firestoreItems.forEach(item => {
         const existing = byCode.get(item.code) || {};
         byCode.set(item.code, { ...existing, ...item, _origin: "Firestore" });
       });
-      return Array.from(byCode.values()).filter(s => s.active !== false);
+      return Array.from(byCode.values()).filter(s => isAdminUser || s.active !== false);
     }
 
     function setSourceBadge(text) {
-      const pill = $("sourcePill");
-      if (pill) pill.textContent = text;
+      $("sourcePill").textContent = text;
     }
 
     async function loadData({ force = false } = {}) {
       const cached = !force ? readCache() : null;
       if (cached && cached.length) {
-        SUBJECTS = cached;
+        SUBJECTS = cached.filter(s => isAdminUser || s.active !== false);
         setSourceBadge("Hybrid • Cached");
-        syncUrlFromState();
         renderStats();
         render();
       }
 
       try {
-        const snap = await getDocs(collection(db, "subjects"));
+        const colRef = collection(db, "subjects");
+        const qRef = isAdminUser ? colRef : query(colRef, where("active", "==", true));
+        const snap = await getDocs(qRef);
         const fsItems = snap.docs.map(d => ({ code: d.id, ...d.data() }));
         SUBJECTS = mergeHybrid(fsItems);
         writeCache(SUBJECTS);
@@ -697,7 +839,6 @@
         setSourceBadge("Hybrid • Offline Baseline");
       }
 
-      syncUrlFromState();
       renderStats();
       render();
     }
@@ -724,8 +865,7 @@
       if (type) p.set("type", type);
       if (viewMode !== "grid") p.set("view", viewMode);
       if (presetFilter !== "all") p.set("preset", presetFilter);
-      const next = `${location.pathname}${p.toString() ? "?" + p.toString() : ""}`;
-      history.replaceState(null, "", next);
+      history.replaceState(null, "", `${location.pathname}${p.toString() ? "?" + p.toString() : ""}`);
     }
 
     function renderStats() {
@@ -766,6 +906,8 @@
         list = list.filter(s => ["7", "8", "9", "10"].includes(String(s.level)));
       } else if (presetFilter === "shs") {
         list = list.filter(s => ["11", "12"].includes(String(s.level)));
+      } else if (presetFilter === "saved") {
+        list = list.filter(s => SAVED.has(s.code));
       }
 
       if (search) {
@@ -805,7 +947,7 @@
           <div class="sub-table-wrap">
             <table class="sub-table">
               <thead>
-                <tr><th>Code</th><th>Subject</th><th>Family</th><th>Level</th><th>Curriculum</th><th>Type</th></tr>
+                <tr><th>Code</th><th>Subject</th><th>Family</th><th>Level</th><th>Curriculum</th><th>Type</th><th>Saved</th></tr>
               </thead>
               <tbody>
                 ${list.map(s => `
@@ -816,6 +958,7 @@
                     <td>${s.level === "K" ? "Kinder" : (s.level ? "Grade " + esc(s.level) : "—")}</td>
                     <td>${esc(s.curriculum || "—")}</td>
                     <td>${esc(s.type || "—")}</td>
+                    <td>${SAVED.has(s.code) ? "★" : "☆"}</td>
                   </tr>
                 `).join("")}
               </tbody>
@@ -847,23 +990,41 @@
       }
 
       host.querySelectorAll("[data-code]").forEach(el => {
-        el.addEventListener("click", () => openDrawer(el.dataset.code, el));
+        el.addEventListener("click", (e) => {
+          if (e.target.closest(".save-btn")) return;
+          openDrawer(el.dataset.code, el);
+        });
         el.addEventListener("keydown", e => {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDrawer(el.dataset.code, el); }
+        });
+      });
+
+      host.querySelectorAll(".save-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const code = btn.dataset.saveCode;
+          if (SAVED.has(code)) SAVED.delete(code); else SAVED.add(code);
+          persistSavedIds();
+          render();
         });
       });
     }
 
     function renderCard(s, accent) {
       const levelLabel = s.level === "K" ? "Kinder" : (s.level ? "Grade " + s.level : "");
+      const isSaved = SAVED.has(s.code);
       return `
-        <article class="sub-card" data-code="${esc(s.code)}" style="--card-accent:${accent};" tabindex="0" role="button">
-          <div class="sub-code">${esc(s.code)}</div>
+        <article class="sub-card ${isSaved ? "saved-card" : ""}" data-code="${esc(s.code)}" style="--card-accent:${accent};" tabindex="0" role="button">
+          <div class="sub-card-top">
+            <span class="sub-code">${esc(s.code)}</span>
+            <button type="button" class="save-btn ${isSaved ? "active" : ""}" data-save-code="${esc(s.code)}" aria-pressed="${isSaved}">${isSaved ? "★ Saved" : "☆ Save"}</button>
+          </div>
           <h3 class="sub-name">${esc(s.displayName || s.code)}</h3>
           <div class="sub-badges">
             ${levelLabel ? `<span class="sub-badge level">${esc(levelLabel)}</span>` : ""}
             ${s.curriculum ? `<span class="sub-badge curric">${esc(s.curriculum)}</span>` : ""}
             ${s.type ? `<span class="sub-badge type">${esc(s.type)}</span>` : ""}
+            ${s.active === false ? `<span class="sub-badge inactive">Inactive</span>` : ""}
           </div>
           <div class="sub-footer-note"><span>👁️ Details</span><span>${esc(s._origin || "Catalog")}</span></div>
         </article>
@@ -887,11 +1048,25 @@
         <p style="font-size:14px;color:#374151;line-height:1.6;margin:10px 0 0;">
           ${esc(s.description || "DepEd-aligned subject competencies offered under SCPHS academic and technical tracks.")}
         </p>
+        ${isAdminUser ? `
+          <div class="form-actions" style="justify-content:flex-start;">
+            <button type="button" class="sub-btn primary" id="drawerEditBtn">✎ Edit in Firestore</button>
+          </div>
+        ` : ""}
         <div class="sub-info-box">
           <strong>📘 Section Offerings &amp; Advisers</strong>
           Sign in to <a href="../login.html">SCPHS Portal</a> to check assigned teachers, room schedules, or enrollment availability.
         </div>
       `;
+
+      const editBtn = $("drawerEditBtn");
+      if (editBtn) {
+        editBtn.addEventListener("click", () => {
+          closeDrawer();
+          openAdminModal(s);
+        });
+      }
+
       $("subDrawer").classList.add("show");
       document.body.style.overflow = "hidden";
       $("drawerClose").focus();
@@ -903,9 +1078,31 @@
       if (lastTriggerEl && typeof lastTriggerEl.focus === "function") lastTriggerEl.focus();
     }
 
+    function openAdminModal(existing = null) {
+      $("formStatus").textContent = "";
+      $("adminModalTitle").textContent = existing ? `Edit Subject (${existing.code})` : "Add or Update Subject";
+      $("fCode").value = existing?.code || "";
+      $("fCode").readOnly = Boolean(existing?.code);
+      $("fName").value = existing?.displayName || "";
+      $("fFamily").value = existing?.family || "";
+      $("fLevel").value = existing?.level || "";
+      $("fCurriculum").value = existing?.curriculum || "MATATAG";
+      $("fType").value = existing?.type || "core";
+      $("fQuarters").value = existing?.quarters || "Q1–Q4";
+      $("fActive").value = String(existing?.active !== false);
+      $("fDesc").value = existing?.description || "";
+      $("adminModal").classList.add("show");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeAdminModal() {
+      $("adminModal").classList.remove("show");
+      document.body.style.overflow = "";
+    }
+
     function exportCsv() {
       const rows = getFiltered();
-      const headers = ["code", "displayName", "family", "level", "curriculum", "type", "quarters"];
+      const headers = ["code", "displayName", "family", "level", "curriculum", "type", "quarters", "active"];
       const csv = [
         headers.join(","),
         ...rows.map(r => headers.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))
@@ -918,6 +1115,31 @@
       a.click();
       URL.revokeObjectURL(url);
     }
+
+    // Auth role check for admin-only controls
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        isAdminUser = false;
+        document.body.classList.remove("is-admin");
+        return;
+      }
+      try {
+        const token = await user.getIdTokenResult();
+        const claimRole = String(token.claims?.role || "").toLowerCase();
+        let allowed = token.claims?.admin === true || ["admin", "superadmin", "registrar"].includes(claimRole);
+        if (!allowed) {
+          const snap = await getDoc(doc(db, "users", user.uid));
+          const docRole = String(snap.data()?.role || "").toLowerCase();
+          allowed = ["admin", "superadmin", "registrar"].includes(docRole);
+        }
+        isAdminUser = allowed;
+        document.body.classList.toggle("is-admin", isAdminUser);
+        if (isAdminUser) loadData({ force: true });
+      } catch {
+        isAdminUser = false;
+        document.body.classList.remove("is-admin");
+      }
+    });
 
     // Wire events
     $("subSearch").addEventListener("input", () => {
@@ -940,8 +1162,51 @@
       syncUrlFromState();
       render();
     });
+    $("copyLinkBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        $("copyLinkBtn").textContent = "✓ Copied";
+        setTimeout(() => { $("copyLinkBtn").textContent = "🔗 Share"; }, 1600);
+      } catch {}
+    });
     $("exportCsv").addEventListener("click", exportCsv);
     $("subRefresh").addEventListener("click", () => loadData({ force: true }));
+    $("openAdminModal").addEventListener("click", () => openAdminModal(null));
+    $("adminModalClose").addEventListener("click", closeAdminModal);
+    $("adminCancel").addEventListener("click", closeAdminModal);
+    $("adminModal").addEventListener("click", e => { if (e.target === $("adminModal")) closeAdminModal(); });
+
+    $("subjectForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = $("saveSubjectBtn");
+      const status = $("formStatus");
+      btn.disabled = true;
+      status.style.color = "#0f4c81";
+      status.textContent = "Saving to Firestore…";
+      try {
+        const res = await upsertSubject({
+          code: $("fCode").value,
+          displayName: $("fName").value,
+          family: $("fFamily").value,
+          level: $("fLevel").value,
+          curriculum: $("fCurriculum").value,
+          type: $("fType").value,
+          quarters: $("fQuarters").value,
+          active: $("fActive").value === "true",
+          description: $("fDesc").value
+        });
+        status.style.color = "#166534";
+        status.textContent = `Saved ${res.code} (${res.mode}).`;
+        await loadData({ force: true });
+        setTimeout(closeAdminModal, 700);
+      } catch (err) {
+        status.style.color = "#991b1b";
+        status.textContent = err?.message || "Failed to save subject.";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
     $("subReset").addEventListener("click", () => {
       $("subSearch").value = "";
       $("subLevel").value = "";
@@ -954,7 +1219,12 @@
     });
     $("drawerClose").addEventListener("click", closeDrawer);
     $("subDrawer").addEventListener("click", e => { if (e.target === $("subDrawer")) closeDrawer(); });
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && $("subDrawer").classList.contains("show")) closeDrawer(); });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        if ($("adminModal").classList.contains("show")) closeAdminModal();
+        else if ($("subDrawer").classList.contains("show")) closeDrawer();
+      }
+    });
 
     // Footer years & PH time
     const y = new Date().getFullYear();
@@ -970,6 +1240,7 @@
     tickTime();
     setInterval(tickTime, 1000);
 
+    persistSavedIds();
     hydrateStateFromUrl();
     document.querySelectorAll(".hero-chip[data-preset]").forEach(b => b.classList.toggle("active", b.dataset.preset === presetFilter));
     loadData();
