@@ -489,6 +489,7 @@
     @media print {
       .ph-strip, .sub-toolbar, .hero-chips, .sub-drawer, .admin-modal, .govph-footer { display: none !important; }
       .sub-hero { background: #fff !important; color: #000 !important; }
+      .sub-card { break-inside: avoid; box-shadow: none; }
     }
   </style>
 </head>
@@ -512,7 +513,7 @@
         <span>Curriculum &amp; Subjects</span>
       </div>
       <h1>📚 Curriculum &amp; Subjects</h1>
-      <p>Hybrid DepEd catalog combining live Firestore offerings with verified MATATAG, K-12, and Strengthened SHS baseline subjects.</p>
+      <p>Live DepEd catalog powered by Firestore with MATATAG, K-12, and Strengthened SHS offline fallback.</p>
 
       <div class="hero-chips" role="group" aria-label="Quick curriculum filters">
         <button type="button" class="hero-chip active" data-preset="all">All Offerings</button>
@@ -534,7 +535,7 @@
         type="search"
         id="subSearch"
         class="sub-search"
-        placeholder="🔍 Search by code, subject name, family, or competency…"
+        placeholder="🔍 Search code, subject, or family…"
         aria-label="Search subjects"
       />
       <select id="subLevel" class="sub-select" aria-label="Filter by level">
@@ -560,6 +561,7 @@
       <button class="sub-btn" id="viewToggle" type="button" title="Toggle cards or table">☰ Table</button>
       <button class="sub-btn" id="copyLinkBtn" type="button" title="Copy shareable filter URL">🔗 Share</button>
       <button class="sub-btn" id="exportCsv" type="button" title="Export filtered subjects as CSV">⬇ CSV</button>
+      <button class="sub-btn" id="printBtn" type="button" title="Print catalog">🖨 Print</button>
       <button class="sub-btn primary" id="subRefresh" type="button" title="Force sync from Firestore">↻ Sync</button>
       <button class="sub-btn admin-only" id="openAdminModal" type="button">+ Add / Edit Subject</button>
       <button class="sub-btn" id="subReset" type="button">↺ Reset</button>
@@ -577,7 +579,7 @@
     <div id="subResults">
       <div class="sub-loading">
         <div class="sub-spinner"></div>
-        <div>Loading hybrid curriculum catalog…</div>
+        <div>Loading curriculum catalog…</div>
       </div>
     </div>
   </main>
@@ -722,7 +724,43 @@
     </div>
   </footer>
 
-  <!-- ===================== HYBRID SCRIPT ===================== -->
+  <!-- ===================== STANDALONE CLOCK & ERROR GUARD ===================== -->
+  <script>
+    (function () {
+      const y = String(new Date().getFullYear());
+      const y1 = document.getElementById("yearCopy");
+      const y2 = document.getElementById("yearNow");
+      if (y1) y1.textContent = y;
+      if (y2) y2.textContent = y;
+
+      const el = document.getElementById("phTime");
+      if (el) {
+        const tick = () => {
+          try {
+            el.textContent = new Date().toLocaleString("en-PH", {
+              timeZone: "Asia/Manila",
+              dateStyle: "medium",
+              timeStyle: "medium"
+            });
+          } catch {
+            el.textContent = new Date().toLocaleTimeString();
+          }
+        };
+        tick();
+        setInterval(tick, 1000);
+      }
+
+      window.addEventListener("error", (ev) => {
+        const pill = document.getElementById("sourcePill");
+        if (pill && pill.textContent.includes("Syncing")) {
+          pill.textContent = "Script Error";
+        }
+        console.error("[subjects boot error]", ev.message || ev.error);
+      });
+    })();
+  </script>
+
+  <!-- ===================== HYBRID FIRESTORE MODULE ===================== -->
   <script type="module">
     import { auth, db } from "../assets/js/firebase-config.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -731,12 +769,13 @@
       doc,
       getDoc,
       getDocs,
+      onSnapshot,
       query,
       where
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { upsertSubject } from "../assets/js/subjects-admin.js";
 
-    const CACHE_KEY = "scphs_curriculum_hybrid_v1";
+    const CACHE_KEY = "scphs_curriculum_hybrid_v2";
     const SAVED_KEY = "scphs_saved_subjects_v1";
     const CACHE_TTL_MS = 1000 * 60 * 30;
 
@@ -769,6 +808,9 @@
       "TLE": { emoji: "🛠️", color: "#14b8a6" },
       "TechPro": { emoji: "⚙️", color: "#7c3aed" },
       "STEM": { emoji: "🧪", color: "#0ea5e9" },
+      "ABM": { emoji: "💼", color: "#eab308" },
+      "HUMSS": { emoji: "🎭", color: "#a855f7" },
+      "Sports": { emoji: "🏀", color: "#ef4444" },
       "SHS Core": { emoji: "🎓", color: "#6366f1" }
     };
     const familyMeta = fam => FAMILY_META[fam] || { emoji: "📘", color: "#6b7280" };
@@ -780,6 +822,7 @@
     let presetFilter = "all";
     let lastTriggerEl = null;
     let searchTimer = null;
+    let adminUnsub = null;
 
     function loadSavedIds() {
       try { return JSON.parse(localStorage.getItem(SAVED_KEY) || "[]"); } catch { return []; }
@@ -802,36 +845,88 @@
       try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), items })); } catch {}
     }
 
-    function mergeHybrid(firestoreItems) {
+    // Firestore is strictly primary; baseline only fills in when Firestore is empty or offline
+    function buildCatalog(firestoreItems, { isFallback = false } = {}) {
+      if (firestoreItems.length && !isFallback) {
+        return firestoreItems
+          .map(item => ({ ...item, _origin: "Firestore" }))
+          .filter(s => isAdminUser || s.active !== false);
+      }
       const byCode = new Map();
       BASELINE_SUBJECTS.forEach(item => byCode.set(item.code, { ...item, active: true, _origin: "Baseline" }));
-      firestoreItems.forEach(item => {
-        const existing = byCode.get(item.code) || {};
-        byCode.set(item.code, { ...existing, ...item, _origin: "Firestore" });
-      });
+      firestoreItems.forEach(item => byCode.set(item.code, { ...item, _origin: "Firestore" }));
       return Array.from(byCode.values()).filter(s => isAdminUser || s.active !== false);
+    }
+
+    function withTimeout(promise, ms = 8000) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore sync timed out")), ms))
+      ]);
     }
 
     function setSourceBadge(text) {
       $("sourcePill").textContent = text;
     }
 
+    function stopAdminListener() {
+      if (typeof adminUnsub === "function") {
+        adminUnsub();
+        adminUnsub = null;
+      }
+    }
+
+    function startAdminListener() {
+      stopAdminListener();
+      adminUnsub = onSnapshot(
+        collection(db, "subjects"),
+        (snap) => {
+          const fsItems = snap.docs.map(d => ({ code: d.id, ...d.data() }));
+          SUBJECTS = buildCatalog(fsItems, { isFallback: false });
+          writeCache(SUBJECTS);
+          setSourceBadge(fsItems.length ? `Live • Firestore (${fsItems.length})` : "Live • Baseline");
+          renderStats();
+          render();
+        },
+        (err) => {
+          console.warn("[curriculum] live listener fallback:", err?.message || err);
+          loadData({ force: true });
+        }
+      );
+    }
+
+    async function loadData({ force = false } = {}) {
+      const cached = !force ? readCache() : null;
+      if (cached && cached.length) {
+        SUBJECTS = cached.filter(s => isAdminUser || s.active !== false);
+        setSourceBadge("Hybrid • Cached");
+        renderStats();
+        render();
+      } else if (!SUBJECTS.length) {
+        SUBJECTS = buildCatalog([], { isFallback: true });
+        setSourceBadge("Syncing Firestore…");
+        renderStats();
+        render();
+      }
+
       try {
         const colRef = collection(db, "subjects");
         const qRef = isAdminUser ? colRef : query(colRef, where("active", "==", true));
-        const snap = await getDocs(qRef);
+        const snap = await withTimeout(getDocs(qRef), 8000);
         const fsItems = snap.docs.map(d => ({ code: d.id, ...d.data() }));
-        SUBJECTS = mergeHybrid(fsItems);
+        SUBJECTS = buildCatalog(fsItems, { isFallback: false });
         writeCache(SUBJECTS);
-        setSourceBadge(fsItems.length ? `Hybrid • Firestore (${fsItems.length})` : "Hybrid • Baseline");
+        setSourceBadge(fsItems.length ? `Firestore (${fsItems.length})` : "Baseline (Empty DB)");
       } catch (err) {
         console.warn("[curriculum] Firestore fallback:", err?.message || err);
-        if (!SUBJECTS.length) SUBJECTS = mergeHybrid([]);
-        setSourceBadge("Hybrid • Offline Baseline");
+        if (!SUBJECTS.length) SUBJECTS = buildCatalog([], { isFallback: true });
+        const reason = err?.code === "permission-denied" ? "Rules Blocked" : "Offline / Timeout";
+        setSourceBadge(`Baseline • ${reason}`);
       }
 
       renderStats();
       render();
+    }
 
     function hydrateStateFromUrl() {
       const p = new URLSearchParams(location.search);
@@ -1106,11 +1201,12 @@
       URL.revokeObjectURL(url);
     }
 
-    // Auth role check for admin-only controls
+    // Auth role check: admins get live onSnapshot listener, public gets cached/timeout read
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         isAdminUser = false;
         document.body.classList.remove("is-admin");
+        stopAdminListener();
         return;
       }
       try {
@@ -1124,10 +1220,12 @@
         }
         isAdminUser = allowed;
         document.body.classList.toggle("is-admin", isAdminUser);
-        if (isAdminUser) loadData({ force: true });
+        if (isAdminUser) startAdminListener();
+        else stopAdminListener();
       } catch {
         isAdminUser = false;
         document.body.classList.remove("is-admin");
+        stopAdminListener();
       }
     });
 
@@ -1160,6 +1258,7 @@
       } catch {}
     });
     $("exportCsv").addEventListener("click", exportCsv);
+    $("printBtn").addEventListener("click", () => window.print());
     $("subRefresh").addEventListener("click", () => loadData({ force: true }));
     $("openAdminModal").addEventListener("click", () => openAdminModal(null));
     $("adminModalClose").addEventListener("click", closeAdminModal);
@@ -1187,7 +1286,6 @@
         });
         status.style.color = "#166534";
         status.textContent = `Saved ${res.code} (${res.mode}).`;
-        await loadData({ force: true });
         setTimeout(closeAdminModal, 700);
       } catch (err) {
         status.style.color = "#991b1b";
@@ -1216,63 +1314,11 @@
       }
     });
 
-    // Footer years & PH time
-    const y = new Date().getFullYear();
-    $("yearCopy").textContent = y;
-    $("yearNow").textContent = y;
-    function tickTime() {
-      try {
-        $("phTime").textContent = new Date().toLocaleString("en-PH", {
-          timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "medium"
-        });
-      } catch { $("phTime").textContent = new Date().toLocaleString(); }
-    }
-    tickTime();
-    setInterval(tickTime, 1000);
-
+    // Boot
     persistSavedIds();
     hydrateStateFromUrl();
     document.querySelectorAll(".hero-chip[data-preset]").forEach(b => b.classList.toggle("active", b.dataset.preset === presetFilter));
-    function withTimeout(promise, ms = 8000) {
-      return Promise.race([
-        promise,
-        new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore sync timed out")), ms))
-      ]);
-    }
-
-    async function loadData({ force = false } = {}) {
-      const cached = !force ? readCache() : null;
-      if (cached && cached.length) {
-        SUBJECTS = cached.filter(s => isAdminUser || s.active !== false);
-        setSourceBadge("Hybrid • Cached");
-        renderStats();
-        render();
-      } else if (!SUBJECTS.length) {
-        // Paint immediately on cold load so the page never stalls on a spinner
-        SUBJECTS = mergeHybrid([]);
-        setSourceBadge("Hybrid • Baseline (Syncing)");
-        renderStats();
-        render();
-      }
-
-      try {
-        const colRef = collection(db, "subjects");
-        const qRef = isAdminUser ? colRef : query(colRef, where("active", "==", true));
-        const snap = await withTimeout(getDocs(qRef), 8000);
-        const fsItems = snap.docs.map(d => ({ code: d.id, ...d.data() }));
-        SUBJECTS = mergeHybrid(fsItems);
-        writeCache(SUBJECTS);
-        setSourceBadge(fsItems.length ? `Hybrid • Firestore (${fsItems.length})` : "Hybrid • Baseline");
-      } catch (err) {
-        console.warn("[curriculum] Firestore fallback:", err?.message || err);
-        if (!SUBJECTS.length) SUBJECTS = mergeHybrid([]);
-        const code = err?.code === "permission-denied" ? "Rules Blocked" : "Offline / Timeout";
-        setSourceBadge(`Hybrid • ${code}`);
-      }
-
-      renderStats();
-      render();
-    }
+    loadData();
   </script>
 </body>
 </html>
