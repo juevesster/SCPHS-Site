@@ -4,421 +4,719 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SCPHS Bulletin Board</title>
+  <link rel="icon" href="assets/images/scphslogo.png" />
   <link rel="stylesheet" href="assets/css/styles.css" />
 
   <style>
-    .bb-container{ max-width:1160px; margin:0 auto; padding:16px }
-    .bb-header{ display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:10px 0 14px }
-    .bb-title{ margin:0; font-weight:800; color:#0f2b4f; display:flex; align-items:center; gap:12px; flex-wrap:wrap }
-    .bb-count{
-      background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe;
-      border-radius:999px; padding:4px 12px; font-size:12px; font-weight:700;
-      letter-spacing:.02em;
+    :root {
+      --fb-bg: #f0f2f5;
+      --fb-card: #ffffff;
+      --fb-line: #dadde1;
+      --fb-text: #050505;
+      --fb-muted: #65676b;
+      --fb-blue: #1877f2;
+      --fb-brand: #0f4c81;
+      --fb-brand-2: #1e6bb8;
+      --fb-hover: #f2f3f5;
     }
-    .bb-toolbar{ display:flex; gap:8px; align-items:center; flex-wrap:wrap }
-    .bb-filters{ display:flex; gap:8px; flex-wrap:wrap }
-    .bb-filter{ padding:6px 12px; border-radius:999px; border:1px solid var(--brand); background:#fff; cursor:pointer; font-size:14px; transition:all .15s }
-    .bb-filter:hover{ background:#eff6ff }
-    .bb-filter.active{ background:var(--brand); color:#fff }
-    .bb-search{ width:260px }
-    .bb-search input{ width:100%; padding:9px 12px; border-radius:8px; border:1px solid var(--line) }
 
-    .bb-postform, .bb-manage { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; box-shadow:0 4px 12px rgba(0,0,0,.04); margin-bottom:16px }
-    .bb-postform textarea{ width:100%; min-height:90px; padding:10px; border:1px solid var(--line); border-radius:8px }
-    .bb-row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap }
-    .bb-meta{ color:#6b7280; font-size:13px }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--fb-bg);
+      color: var(--fb-text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
 
-    /* ============================================
-       FEED — two-column post cards
-       ============================================ */
-    .bb-feed{ display: grid; gap: 18px; margin-top: 12px }
-
-    .bb-card{
+    /* ---------- Top App Bar ---------- */
+    .bb-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
       background: #fff;
-      border: 1px solid var(--line, #e5e7eb);
-      border-radius: 14px;
-      box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 12px rgba(16,24,40,.06);
-      overflow: hidden;
-      transition: box-shadow .18s ease, transform .18s ease;
-      position: relative;
-      cursor: pointer;
+      border-bottom: 1px solid #e4e6eb;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
     }
-    .bb-card:hover{
-      box-shadow: 0 4px 8px rgba(16,24,40,.06), 0 12px 24px rgba(16,24,40,.1);
-      transform: translateY(-2px);
-    }
-    .bb-card.has-media{
-      display: grid;
-      grid-template-columns: 300px 1fr;
-      gap: 0;
-      min-height: 200px;
-    }
-    .bb-card .bb-media{
-      background: #f3f4f6;
-      position: relative;
-      overflow: hidden;
+    .bb-topbar__inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 10px 16px;
       display: flex;
       align-items: center;
-      justify-content: center;
-    }
-    .bb-card .bb-media img{
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      transition: transform .4s ease;
-    }
-    .bb-card:hover .bb-media img{ transform: scale(1.03) }
-
-    .bb-card .bb-media img[loading="lazy"]:not([src]){
-      background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%);
-      background-size: 200% 100%;
-      animation: shimmer 1.5s infinite;
-    }
-    @keyframes shimmer{
-      0% { background-position: 200% 0 }
-      100% { background-position: -200% 0 }
-    }
-
-    .bb-card .bb-content{
-      padding: 18px 20px;
-      display: flex;
-      flex-direction: column;
       justify-content: space-between;
       gap: 12px;
-      min-width: 0;
+      flex-wrap: wrap;
     }
-    .bb-card:not(.has-media) .bb-content{ padding: 18px 20px }
-
-    .bb-card .bb-card-header{
+    .bb-brand {
       display: flex;
       align-items: center;
       gap: 10px;
-      flex-wrap: wrap;
-      font-size: 12px;
-      color: #6b7280;
-    }
-
-    .bb-card .bb-tag{
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      background: var(--brand, #0f4c81);
-      color: #fff;
-      border-radius: 999px;
-      padding: 3px 10px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: .02em;
-      text-transform: uppercase;
-    }
-    .bb-card .bb-tag .tag-icon{ font-size: 12px; line-height: 1 }
-    .bb-card .bb-date{ font-weight: 600; color: #4b5563 }
-    .bb-card .bb-author{ color: #6b7280 }
-
-    .bb-card .bb-card-body{ flex: 1; min-width: 0 }
-    .bb-card .bb-card-body h4{
-      margin: 0 0 8px;
-      font-size: 1.05rem;
-      line-height: 1.4;
-      color: #0f2b4f;
-      font-weight: 700;
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      word-break: break-word;
-    }
-    .bb-card .bb-card-body p{
-      margin: 0;
-      font-size: .92rem;
-      line-height: 1.55;
-      color: #4b5563;
-      display: -webkit-box;
-      -webkit-line-clamp: 4;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      word-break: break-word;
-    }
-    .bb-card .bb-readmore{
-      display: inline-block;
-      margin-top: 8px;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--brand, #0f4c81);
-      cursor: pointer;
       text-decoration: none;
+      color: var(--fb-brand);
     }
-    .bb-card .bb-readmore:hover{ text-decoration: underline }
+    .bb-brand img {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid #e4e6eb;
+    }
+    .bb-brand-title {
+      font-weight: 800;
+      font-size: 1.08rem;
+      line-height: 1.15;
+      color: #0f2b4f;
+    }
+    .bb-brand-sub {
+      font-size: 12px;
+      color: var(--fb-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .bb-count-pill {
+      background: #e7f3ff;
+      color: var(--fb-brand);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .bb-search-wrap {
+      flex: 1;
+      max-width: 340px;
+      min-width: 180px;
+    }
+    .bb-search-wrap input {
+      width: 100%;
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: none;
+      background: var(--fb-bg);
+      font-size: 14px;
+      outline: none;
+    }
+    .bb-search-wrap input:focus {
+      box-shadow: 0 0 0 2px #bfdbfe;
+      background: #fff;
+    }
+    .bb-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
 
-    .bb-card .bb-actions{
+    /* ---------- Category Filter Strip ---------- */
+    .bb-filter-strip {
+      background: #fff;
+      border-bottom: 1px solid #e4e6eb;
+    }
+    .bb-filter-strip__inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 8px 16px;
       display: flex;
       gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .bb-filter-strip__inner::-webkit-scrollbar { display: none; }
+    .bb-filter {
+      white-space: nowrap;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: var(--fb-bg);
+      color: #374151;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, color .15s;
+    }
+    .bb-filter:hover { background: #e4e6eb; }
+    .bb-filter.active {
+      background: #e7f3ff;
+      color: var(--fb-brand);
+      border-color: #bfdbfe;
+    }
+
+    /* ---------- Main Layout ---------- */
+    .bb-shell {
+      max-width: 1120px;
+      margin: 18px auto 40px;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: minmax(0, 680px) 320px;
+      gap: 20px;
+      align-items: start;
+      justify-content: center;
+    }
+    .bb-main-col { min-width: 0; }
+    .bb-side-col {
+      position: sticky;
+      top: 76px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .bb-surface {
+      background: var(--fb-card);
+      border: 1px solid #e4e6eb;
+      border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    /* ---------- Sign-in Banner ---------- */
+    .bb-signin-prompt {
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-left: 4px solid var(--fb-brand);
+    }
+    .bb-signin-prompt strong { color: #0f2b4f; font-size: 14.5px; }
+    .bb-meta { color: var(--fb-muted); font-size: 13px; }
+
+    /* ---------- Composer (Admin) ---------- */
+    .bb-postform {
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .bb-composer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .bb-composer-user {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .bb-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid #e4e6eb;
+      background: #e7f3ff;
+      flex-shrink: 0;
+    }
+    .bb-composer-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .bb-postform textarea {
+      width: 100%;
+      min-height: 92px;
+      padding: 12px 14px;
+      border: 1px solid #e4e6eb;
+      border-radius: 10px;
+      background: var(--fb-bg);
+      font-family: inherit;
+      font-size: 15px;
+      resize: vertical;
+      outline: none;
+    }
+    .bb-postform textarea:focus {
+      background: #fff;
+      border-color: var(--fb-brand-2);
+    }
+    .bb-preview-wrap {
+      position: relative;
+      margin-top: 10px;
+      display: none;
+    }
+    .bb-preview-wrap img {
+      width: 100%;
+      max-height: 320px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid #e4e6eb;
+      display: block;
+    }
+    .bb-composer-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
       flex-wrap: wrap;
       padding-top: 10px;
-      border-top: 1px solid #f3f4f6;
-      opacity: 1;
-      transition: opacity .15s;
-    }
-    .bb-card .bb-actions .bb-admin-action{
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity .15s;
-    }
-    .bb-card:hover .bb-actions .bb-admin-action,
-    .bb-card:focus-within .bb-actions .bb-admin-action{
-      opacity: 1;
-      pointer-events: auto;
-    }
-    @media (hover: none){
-      .bb-card .bb-actions .bb-admin-action{
-        opacity: 1;
-        pointer-events: auto;
-      }
+      margin-top: 10px;
+      border-top: 1px solid #e4e6eb;
     }
 
-    .bb-card .bb-actions .btn.small{ padding: 6px 12px; border-radius: 8px; font-size: 13px }
+    /* ---------- Facebook-Style Feed Post ---------- */
+    .bb-feed {
+      display: grid;
+      gap: 14px;
+    }
+    .bb-card {
+      background: var(--fb-card);
+      border: 1px solid #e4e6eb;
+      border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+    }
+    .bb-post-head {
+      padding: 12px 16px 8px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .bb-post-author {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .bb-author-name {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--fb-text);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .bb-verified {
+      display: inline-grid;
+      place-items: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--fb-blue);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 900;
+    }
+    .bb-post-sub {
+      font-size: 12.5px;
+      color: var(--fb-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .bb-cat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #e7f3ff;
+      color: var(--fb-brand);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .bb-cat-badge.cat-Events { background: #fef3c7; color: #92400e; }
+    .bb-cat-badge.cat-Activities { background: #dcfce7; color: #166534; }
+    .bb-cat-badge.cat-Accomplishments { background: #f3e8ff; color: #6b21a8; }
+    .bb-cat-badge.cat-Sports { background: #ffe4e6; color: #9f1239; }
 
-    /* ============================================
-       MANAGE LIST — compact rows
-       ============================================ */
-    .bb-manage .bb-feed{ gap: 10px }
-    .bb-manage .bb-card{ grid-template-columns: 100px 1fr; min-height: 100px; cursor: default }
-    .bb-manage .bb-card:not(.has-media){ grid-template-columns: 1fr }
-    .bb-manage .bb-media img{ object-fit: cover }
-    .bb-manage .bb-card-body h4{ -webkit-line-clamp: 2; font-size: .95rem }
-    .bb-manage .bb-card-body p{ -webkit-line-clamp: 2 }
-    .bb-manage .bb-actions .bb-admin-action{ opacity: 1; pointer-events: auto }
+    .bb-post-text {
+      padding: 4px 16px 12px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: #1c1e21;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .bb-readmore {
+      color: var(--fb-brand);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-block;
+      margin-top: 4px;
+    }
+    .bb-readmore:hover { text-decoration: underline; }
 
-    /* ============================================
-       DETAIL MODAL
-       ============================================ */
-    .bb-detail{
+    .bb-post-media {
+      background: #0f172a;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-height: 520px;
+      overflow: hidden;
+    }
+    .bb-post-media img {
+      width: 100%;
+      height: auto;
+      max-height: 520px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .bb-post-stats {
+      padding: 8px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--fb-muted);
+      border-bottom: 1px solid #e4e6eb;
+    }
+    .bb-reaction-dot {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--fb-blue);
+      color: #fff;
+      font-size: 10px;
+      margin-right: 4px;
+    }
+
+    .bb-post-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 4px 8px;
+      gap: 4px;
+    }
+    .bb-action-btn {
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      padding: 9px 6px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--fb-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background .15s, color .15s;
+    }
+    .bb-action-btn:hover { background: var(--fb-hover); color: #1c1e21; }
+
+    .bb-admin-bar {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 8px 14px;
+      background: #f8fafc;
+      border-top: 1px solid #e4e6eb;
+    }
+
+    /* ---------- Sidebar Widgets ---------- */
+    .side-card { padding: 14px 16px; }
+    .side-card h3 {
+      margin: 0 0 10px;
+      font-size: 14.5px;
+      color: #0f2b4f;
+      font-weight: 800;
+    }
+    .side-stat-list {
+      display: grid;
+      gap: 8px;
+    }
+    .side-stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+      padding: 5px 0;
+      border-bottom: 1px dashed #e5e7eb;
+    }
+    .side-stat-row:last-child { border-bottom: none; }
+    .side-link {
+      display: block;
+      padding: 8px 10px;
+      border-radius: 8px;
+      text-decoration: none;
+      color: #1f2937;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .side-link:hover { background: var(--fb-hover); color: var(--fb-brand); }
+
+    /* ---------- Buttons ---------- */
+    .btn {
+      padding: 8px 13px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      background: var(--fb-brand);
+      color: #fff;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn.alt { background: #e4e6eb; color: #050505; border-color: #d1d5db; }
+    .btn.outline { background: #fff; border-color: var(--fb-brand); color: var(--fb-brand); }
+    .btn.small { padding: 5px 10px; font-size: 12.5px; }
+    .btn.danger { background: #fff; color: #b91c1c; border-color: #fecaca; }
+    .btn.danger:hover { background: #fef2f2; }
+
+    /* ---------- Manage Section ---------- */
+    .bb-manage { padding: 14px 16px; margin-bottom: 14px; }
+    .bb-manage-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 1px solid #e4e6eb;
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+    .bb-manage-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #0f2b4f;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+    }
+
+    /* ---------- Modals ---------- */
+    .bb-dialog, .bb-detail {
       position: fixed;
       inset: 0;
       display: none;
       align-items: center;
       justify-content: center;
-      background: rgba(10,15,30,.65);
+      background: rgba(15, 23, 42, 0.65);
       z-index: 10000;
-      padding: 20px;
-      animation: fadeIn .2s ease;
+      padding: 16px;
+      backdrop-filter: blur(2px);
     }
-    .bb-detail.show{ display: flex }
-    @keyframes fadeIn{
-      from { opacity: 0 }
-      to { opacity: 1 }
-    }
-    .bb-detail__panel{
+    .bb-detail.show { display: flex; }
+    .bb-dialog__panel, .bb-detail__panel {
       background: #fff;
-      border-radius: 16px;
-      max-width: 900px;
+      border-radius: 14px;
+      max-width: 680px;
       width: 100%;
       max-height: 90vh;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 24px 48px rgba(0,0,0,.25);
-      animation: slideUp .25s ease;
+      overflow-y: auto;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.28);
     }
-    @keyframes slideUp{
-      from { transform: translateY(20px); opacity: 0 }
-      to { transform: translateY(0); opacity: 1 }
-    }
-    .bb-detail__head{
+    .bb-dialog__panel { padding: 18px; max-width: 560px; }
+    .bb-dialog__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+    .bb-detail__head {
+      padding: 14px 18px;
+      border-bottom: 1px solid #e4e6eb;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 16px 22px;
-      border-bottom: 1px solid #e5e7eb;
-      gap: 12px;
+      position: sticky;
+      top: 0;
+      background: #fff;
     }
-    .bb-detail__head h3{
-      margin: 0;
-      font-size: 1rem;
-      color: #0f2b4f;
-      font-weight: 700;
-    }
-    .bb-detail__close{
-      background: none;
+    .bb-detail__close {
+      background: var(--fb-bg);
       border: none;
-      font-size: 22px;
-      line-height: 1;
-      color: #6b7280;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 18px;
       cursor: pointer;
-      padding: 4px 10px;
-      border-radius: 6px;
     }
-    .bb-detail__close:hover{ background: #f3f4f6; color: #111827 }
-    .bb-detail__body{
-      padding: 22px;
-      overflow-y: auto;
-      display: grid;
-      gap: 16px;
-    }
-    @media (min-width: 720px){
-      .bb-detail__body.has-media{
-        grid-template-columns: 380px 1fr;
-        align-items: start;
-      }
-    }
-    .bb-detail__body img{
-      max-width: 100%;
-      border-radius: 12px;
+    .bb-detail__body { padding: 16px 18px 20px; }
+    .bb-detail__body img {
+      width: 100%;
+      border-radius: 10px;
+      margin-bottom: 14px;
       display: block;
     }
-    .bb-detail__meta{
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
-      font-size: 13px;
-      color: #6b7280;
-      margin-bottom: 8px;
-    }
-    .bb-detail__text{
-      font-size: 1rem;
+    .bb-detail__text {
+      font-size: 15.5px;
       line-height: 1.65;
-      color: #1f2937;
       white-space: pre-wrap;
       word-break: break-word;
-    }
-    .bb-detail__actions{
-      display: flex;
-      gap: 8px;
-      padding-top: 12px;
-      border-top: 1px solid #f3f4f6;
-      flex-wrap: wrap;
+      color: #1c1e21;
     }
 
-    /* ============================================
-       Buttons
-       ============================================ */
-    .btn{ padding:8px 12px; border:1px solid var(--line,#d1d5db); border-radius:8px; background:#fff; cursor:pointer }
-    .btn.alt{ background:#f3f4f6 }
-    .btn.outline{ background:#fff; border-color:var(--brand,#2563eb); color:var(--brand,#2563eb) }
-    .btn.small{ padding:6px 10px; font-size:13px }
-    .btn.danger{
-      background: #fff;
-      color: #b91c1c;
-      border-color: #fecaca;
+    .bb-toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f2b4f;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease;
+      z-index: 12000;
     }
-    .btn.danger:hover{
-      background: #fef2f2;
-      border-color: #b91c1c;
+    .bb-toast.show { opacity: 1; }
+
+    @media (max-width: 920px) {
+      .bb-shell { grid-template-columns: minmax(0, 680px); }
+      .bb-side-col { position: static; }
     }
-
-    .bb-dialog{ position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.4); z-index:9999; padding:16px }
-    .bb-dialog__panel{ background:#fff; border-radius:12px; padding:16px; max-width:560px; width:100%; border:1px solid var(--line) }
-    .bb-dialog__actions{ display:flex; gap:8px; justify-content:flex-end; margin-top:12px }
-
-    .bb-signin-prompt{
-      background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af;
-      padding:14px 18px; border-radius:12px; margin-bottom:16px;
-      display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
-    }
-    .bb-signin-prompt strong{ color:#0f4c81 }
-
-    @media (max-width: 720px){
-      .bb-card.has-media{ grid-template-columns: 1fr }
-      .bb-card .bb-media{ aspect-ratio: 16 / 9 }
-      .bb-manage .bb-card{ grid-template-columns: 1fr }
-      .bb-search{ width: 100% }
+    @media (max-width: 600px) {
+      .bb-search-wrap { order: 3; max-width: 100%; width: 100%; }
+      .bb-manage-title { max-width: 180px; }
     }
   </style>
 </head>
 <body>
 
-  <main class="bb-container">
-    <div class="bb-header">
-      <h1 class="bb-title">
-        SCPHS Bulletin Board
-        <span class="bb-count" id="bb-count">—</span>
-      </h1>
-      <div class="bb-toolbar">
-        <div class="bb-filters" id="bb-filters">
-          <button class="bb-filter active" data-filter="All">All</button>
-          <button class="bb-filter" data-filter="Announcements">📢 Announcements</button>
-          <button class="bb-filter" data-filter="Events">📅 Events</button>
-          <button class="bb-filter" data-filter="Activities">🎯 Activities</button>
-          <button class="bb-filter" data-filter="Accomplishments">🏆 Accomplishments</button>
-          <button class="bb-filter" data-filter="Sports">⚽ Sports Champions</button>
+  <!-- Top Facebook-style Header -->
+  <header class="bb-topbar">
+    <div class="bb-topbar__inner">
+      <a class="bb-brand" href="index.html" title="Return to SCPHS Home">
+        <img src="assets/images/scphslogo.png" alt="SCPHS Logo" />
+        <div>
+          <div class="bb-brand-title">SCPHS Bulletin Board</div>
+          <div class="bb-brand-sub">
+            Official Updates
+            <span class="bb-count-pill" id="bb-count">—</span>
+          </div>
         </div>
-        <div class="bb-search">
-          <input id="bb-search" type="search" placeholder="Search posts…" />
-        </div>
-        <a class="btn outline" href="index.html" title="Return to Home">Home</a>
+      </a>
+
+      <div class="bb-search-wrap">
+        <input id="bb-search" type="search" placeholder="🔍 Search announcements, events…" aria-label="Search posts" />
+      </div>
+
+      <div class="bb-top-actions">
+        <a class="btn outline small" href="index.html">Home</a>
+        <a class="btn small" id="bb-signin-top" href="login.html">Sign in</a>
       </div>
     </div>
+  </header>
 
-    <div id="bb-signin-prompt" class="bb-signin-prompt" hidden>
-      <div>
-        <strong>Want to post a bulletin?</strong>
-        <div class="bb-meta">Sign in with your school account to add, edit, or delete posts.</div>
+  <!-- Category Filter Strip -->
+  <nav class="bb-filter-strip" aria-label="Filter announcements by category">
+    <div class="bb-filter-strip__inner" id="bb-filters">
+      <button class="bb-filter active" data-filter="All" type="button">All Posts</button>
+      <button class="bb-filter" data-filter="Announcements" type="button">📢 Announcements</button>
+      <button class="bb-filter" data-filter="Events" type="button">📅 Events</button>
+      <button class="bb-filter" data-filter="Activities" type="button">🎯 Activities</button>
+      <button class="bb-filter" data-filter="Accomplishments" type="button">🏆 Accomplishments</button>
+      <button class="bb-filter" data-filter="Sports" type="button">⚽ Sports</button>
+    </div>
+  </nav>
+
+  <!-- Main Two-Column Shell -->
+  <main class="bb-shell">
+    <div class="bb-main-col">
+
+      <!-- Sign-in prompt -->
+      <div id="bb-signin-prompt" class="bb-surface bb-signin-prompt" hidden>
+        <div>
+          <strong>Want to post an announcement?</strong>
+          <div class="bb-meta">Sign in with your school admin account to publish, edit, or remove updates.</div>
+        </div>
+        <a class="btn" id="bb-signin-link" href="login.html">Sign in</a>
       </div>
-      <a class="btn" id="bb-signin-link" href="login.html">Sign in</a>
+
+      <!-- Admin Composer -->
+      <section id="bb-postform" class="bb-surface bb-postform" hidden>
+        <div class="bb-composer-head">
+          <div class="bb-composer-user">
+            <img class="bb-avatar" src="assets/images/scphslogo.png" alt="SCPHS" />
+            <div>
+              <strong style="display:block;font-size:14px;">Create Announcement</strong>
+              <span class="bb-meta" id="bb-current-user">Admin</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="bb-logout-btn" class="btn alt small" type="button">Logout</button>
+            <button id="bb-delete-all-btn" class="btn danger small" type="button">Delete All</button>
+          </div>
+        </div>
+
+        <div class="bb-composer-row">
+          <select id="bb-category" class="btn alt small" style="background:#fff;">
+            <option>Announcements</option>
+            <option>Events</option>
+            <option>Activities</option>
+            <option>Accomplishments</option>
+            <option>Sports</option>
+          </select>
+          <label class="btn outline small" for="bb-image-input">🖼️ Add Photo</label>
+          <input id="bb-image-input" type="file" accept="image/*" style="display:none" />
+          <span class="bb-meta" id="bb-char-count" style="margin-left:auto;">0 chars</span>
+        </div>
+
+        <textarea id="bb-text" placeholder="What's the latest announcement or event at SCPHS?"></textarea>
+
+        <div class="bb-preview-wrap" id="bb-preview-wrap">
+          <img id="bb-preview" alt="Attachment preview" />
+        </div>
+
+        <div class="bb-composer-foot">
+          <span class="bb-meta">Tip: Clear landscape photos look best in the feed.</span>
+          <div style="display:flex;gap:8px;">
+            <button id="bb-clear-btn" type="button" class="btn alt small">Clear</button>
+            <button id="bb-post-btn" type="button" class="btn">Publish Post</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Admin Manage Compact List -->
+      <section id="bb-manage" class="bb-surface bb-manage" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h3 style="margin:0;font-size:15px;color:#0f2b4f;">Manage Posts</h3>
+          <span class="bb-meta">Quick edit &amp; delete</span>
+        </div>
+        <div id="bb-manage-list" style="display:grid;gap:8px;"></div>
+      </section>
+
+      <!-- Public Feed -->
+      <section id="bb-feed" class="bb-feed" aria-live="polite"></section>
     </div>
 
-    <section id="bb-postform" class="bb-postform" hidden>
-      <div class="bb-row" style="justify-content:space-between; width:100%;">
-        <h3 style="margin:0">Create a Post</h3>
-        <div class="bb-row" style="margin-left:auto; gap:8px;">
-          <span class="bb-meta" id="bb-current-user"></span>
-          <button id="bb-logout-btn" class="btn outline" type="button" title="Log out">Logout</button>
-          <button id="bb-delete-all-btn" class="btn outline" type="button" title="Delete all posts">Delete All</button>
-        </div>
+    <!-- Right Sidebar -->
+    <aside class="bb-side-col">
+      <div class="bb-surface side-card">
+        <h3>About SCPHS Bulletin</h3>
+        <p class="bb-meta" style="margin:0 0 10px;line-height:1.5;">
+          Official announcements, school events, student accomplishments, and sports updates from Sta. Cruz Pingkian High School.
+        </p>
+        <div class="side-stat-list" id="bb-cat-stats"></div>
       </div>
 
-      <div class="bb-row" style="margin:8px 0;">
-        <select id="bb-category" class="bb-input">
-          <option>Announcements</option>
-          <option>Events</option>
-          <option>Activities</option>
-          <option>Accomplishments</option>
-          <option>Sports</option>
-        </select>
-        <label class="btn outline" for="bb-image-input">Attach Image</label>
-        <input id="bb-image-input" type="file" accept="image/*" style="display:none" />
-        <span class="bb-meta">Recommended image ≥ 1600×600 for hero-like banners.</span>
+      <div class="bb-surface side-card">
+        <h3>Quick Links</h3>
+        <a class="side-link" href="index.html">🏠 School Home</a>
+        <a class="side-link" href="students/index.html">🎓 Students Portal</a>
+        <a class="side-link" href="curriculum/subjects.html">📚 Curriculum &amp; Subjects</a>
+        <a class="side-link" href="https://www.facebook.com/p/Santa-Cruz-Pingkian-High-School-Official-61554495084090/" target="_blank" rel="noopener">📘 Official Facebook Page ↗</a>
       </div>
-
-      <textarea id="bb-text" placeholder="Write your content…"></textarea>
-      <img id="bb-preview" alt="" style="display:none; width:220px; margin-top:10px; border-radius:10px;" />
-
-      <div class="bb-actions">
-        <button id="bb-post-btn" class="btn">Post</button>
-        <button id="bb-clear-btn" type="button" class="btn alt">Clear</button>
-      </div>
-    </section>
-
-    <section id="bb-manage" class="bb-manage" hidden>
-      <h3 style="margin-top:0">Manage Posts</h3>
-      <p class="bb-meta">Edit or delete posts below.</p>
-      <div id="bb-manage-list" class="bb-feed"></div>
-    </section>
-
-    <section>
-      <div id="bb-feed" class="bb-feed"></div>
-    </section>
+    </aside>
   </main>
 
   <!-- Edit dialog -->
   <div id="bb-edit-dialog" class="bb-dialog" role="dialog" aria-modal="true" aria-labelledby="bb-edit-title">
     <div class="bb-dialog__panel">
-      <h3 id="bb-edit-title" style="margin-top:0">Edit Post</h3>
-      <div class="bb-row" style="margin:8px 0;">
-        <select id="bb-edit-category" class="bb-input" style="flex:1">
-          <option>Announcements</option>
-          <option>Events</option>
-          <option>Activities</option>
-          <option>Accomplishments</option>
-          <option>Sports</option>
-        </select>
-      </div>
-      <textarea id="bb-edit-text" class="bb-input" style="min-height:110px"></textarea>
+      <h3 id="bb-edit-title" style="margin:0 0 10px;color:#0f2b4f;">Edit Post</h3>
+      <select id="bb-edit-category" style="width:100%;padding:9px;border:1px solid #d1d5db;border-radius:8px;margin-bottom:10px;">
+        <option>Announcements</option>
+        <option>Events</option>
+        <option>Activities</option>
+        <option>Accomplishments</option>
+        <option>Sports</option>
+      </select>
+      <textarea id="bb-edit-text" style="width:100%;min-height:120px;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-family:inherit;font-size:14.5px;"></textarea>
       <div class="bb-dialog__actions">
         <button id="bb-edit-cancel" class="btn alt" type="button">Cancel</button>
-        <button id="bb-edit-save" class="btn" type="button">Save</button>
+        <button id="bb-edit-save" class="btn" type="button">Save Changes</button>
       </div>
     </div>
   </div>
@@ -427,233 +725,288 @@
   <div id="bb-detail" class="bb-detail" role="dialog" aria-modal="true" aria-labelledby="bb-detail-title">
     <div class="bb-detail__panel">
       <div class="bb-detail__head">
-        <h3 id="bb-detail-title">Post</h3>
+        <h3 id="bb-detail-title" style="margin:0;font-size:15.5px;color:#0f2b4f;">Announcement</h3>
         <button class="bb-detail__close" id="bb-detail-close" aria-label="Close">✕</button>
       </div>
       <div class="bb-detail__body" id="bb-detail-body"></div>
     </div>
   </div>
 
+  <div class="bb-toast" id="bb-toast" role="status"></div>
+
   <script type="module">
     import { initMemoGuard, memoSignOut } from "./assets/js/memo-guard.js";
     import "./assets/js/bulletin.js";
 
-    const $  = id => document.getElementById(id);
+    const $ = id => document.getElementById(id);
 
-    const PROMPT   = $('bb-signin-prompt');
+    const PROMPT = $('bb-signin-prompt');
+    const SIGNIN_TOP = $('bb-signin-top');
     const POSTFORM = $('bb-postform');
-    const MANAGE   = $('bb-manage');
-    const WHO      = $('bb-current-user');
-    const LOGOUT   = $('bb-logout-btn');
+    const MANAGE = $('bb-manage');
+    const WHO = $('bb-current-user');
+    const LOGOUT = $('bb-logout-btn');
     const DELETE_ALL = $('bb-delete-all-btn');
-    const COUNT      = $('bb-count');
+    const COUNT = $('bb-count');
+    const CAT_STATS = $('bb-cat-stats');
 
-    const FEED       = $('bb-feed');
+    const FEED = $('bb-feed');
     const MANAGE_LIST = $('bb-manage-list');
-    const SEARCH     = $('bb-search');
-    const FILTERS    = $('bb-filters');
+    const SEARCH = $('bb-search');
+    const FILTERS = $('bb-filters');
 
-    const CAT   = $('bb-category');
-    const TEXT  = $('bb-text');
+    const CAT = $('bb-category');
+    const TEXT = $('bb-text');
+    const CHAR_COUNT = $('bb-char-count');
     const IMG_IN = $('bb-image-input');
-    const PREV  = $('bb-preview');
+    const PREV = $('bb-preview');
+    const PREV_WRAP = $('bb-preview-wrap');
     const POST_BTN = $('bb-post-btn');
     const CLEAR_BTN = $('bb-clear-btn');
 
     const DLG = $('bb-edit-dialog');
     const DLG_TEXT = $('bb-edit-text');
-    const DLG_CAT  = $('bb-edit-category');
+    const DLG_CAT = $('bb-edit-category');
     const DLG_CANCEL = $('bb-edit-cancel');
     const DLG_SAVE = $('bb-edit-save');
 
     const DETAIL = $('bb-detail');
     const DETAIL_BODY = $('bb-detail-body');
     const DETAIL_CLOSE = $('bb-detail-close');
+    const TOAST = $('bb-toast');
 
     let CURRENT_USER = null;
     let POSTS = [];
     let editingId = null;
 
-    // Category → icon map
     const CATEGORY_ICONS = {
-      'Announcements': '📢',
-      'Events': '📅',
-      'Activities': '🎯',
-      'Accomplishments': '🏆',
-      'Sports': '⚽',
+      Announcements: '📢',
+      Events: '📅',
+      Activities: '🎯',
+      Accomplishments: '🏆',
+      Sports: '⚽',
     };
-    function iconFor(cat) {
-      return CATEGORY_ICONS[cat] || '📌';
+    const iconFor = cat => CATEGORY_ICONS[cat] || '📌';
+
+    function showToast(msg) {
+      if (!TOAST) return;
+      TOAST.textContent = msg;
+      TOAST.classList.add('show');
+      setTimeout(() => TOAST.classList.remove('show'), 2000);
     }
 
-    // Auth gating
+    function timeAgo(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return window.Bulletin.formatDate(iso);
+      const sec = Math.floor((Date.now() - d.getTime()) / 1000);
+      if (sec < 60) return 'Just now';
+      if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+      if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
+      if (sec < 604800) return `${Math.floor(sec / 86400)}d ago`;
+      return window.Bulletin.formatDate(iso);
+    }
+
     function showSignedOut() {
       CURRENT_USER = null;
       PROMPT.hidden = false;
+      if (SIGNIN_TOP) SIGNIN_TOP.hidden = false;
       POSTFORM.hidden = true;
       MANAGE.hidden = true;
     }
     async function showSignedIn(user) {
       CURRENT_USER = user;
       PROMPT.hidden = true;
+      if (SIGNIN_TOP) SIGNIN_TOP.hidden = true;
       POSTFORM.hidden = false;
       MANAGE.hidden = false;
-      if (WHO) WHO.textContent = user.displayName || user.email || 'user';
+      if (WHO) WHO.textContent = user.displayName || user.email || 'Admin';
       await renderManage();
     }
 
     initMemoGuard({
       onLoading: () => { PROMPT.hidden = true; POSTFORM.hidden = true; MANAGE.hidden = true; },
-      onDenied:  () => { showSignedOut(); },
-      onAdmin:   (user) => { showSignedIn(user); },
+      onDenied: () => showSignedOut(),
+      onAdmin: (user) => showSignedIn(user),
     });
 
-    // Feed rendering
     function currentFilter() {
-      const active = FILTERS ? FILTERS.querySelector('.bb-filter.active') : null;
+      const active = FILTERS?.querySelector('.bb-filter.active');
       return active ? active.dataset.filter : 'All';
     }
 
-    function buildCard(p, { compact = false } = {}) {
+    function buildFacebookCard(p) {
       const hasImg = !!p.image;
       const plain = (p.text || '').replace(/<[^>]*>/g, '');
-      const short = window.Bulletin.truncate(plain, 240);
-      const needsReadMore = plain.length > 240;
-
-      const media = hasImg
-        ? `<div class="bb-media"><img src="${p.image}" alt="" loading="lazy"></div>`
-        : '';
-
-      const adminActions = CURRENT_USER
-        ? `<button class="btn small outline bb-admin-action" data-edit="${p.id}" type="button">✎ Edit</button>
-           <button class="btn small danger bb-admin-action" data-del="${p.id}" type="button">✕ Delete</button>`
-        : '';
+      const short = window.Bulletin.truncate(plain, 320);
+      const needsReadMore = plain.length > 320;
+      const cat = p.category || 'Announcements';
+      const esc = window.Bulletin.escapeHTML;
 
       return `
-        <article class="bb-card${hasImg ? ' has-media' : ''}" data-id="${p.id}" tabindex="0">
-          ${media}
-          <div class="bb-content">
-            <div class="bb-card-header">
-              <span class="bb-tag">
-                <span class="tag-icon">${iconFor(p.category)}</span>
-                ${window.Bulletin.escapeHTML(p.category)}
-              </span>
-              <span class="bb-date">${window.Bulletin.formatDate(p.dateISO)}</span>
-              <span class="bb-author">• by ${window.Bulletin.escapeHTML(p.author || 'Admin')}</span>
-            </div>
-            <div class="bb-card-body">
-              <h4>${window.Bulletin.escapeHTML(short)}</h4>
-              ${needsReadMore ? `<span class="bb-readmore" data-readmore="${p.id}">Read more →</span>` : ''}
-            </div>
-            <div class="bb-actions">
-              <button class="btn small" data-like="${p.id}" type="button">👍 Like <span>(${p.likes || 0})</span></button>
-              ${adminActions}
+        <article class="bb-card" data-id="${p.id}">
+          <div class="bb-post-head">
+            <div class="bb-post-author">
+              <img class="bb-avatar" src="assets/images/scphslogo.png" alt="SCPHS" />
+              <div>
+                <div class="bb-author-name">
+                  Sta. Cruz Pingkian High School
+                  <span class="bb-verified" title="Official School Account">✓</span>
+                </div>
+                <div class="bb-post-sub">
+                  <span>${esc(timeAgo(p.dateISO))}</span>
+                  <span>•</span>
+                  <span class="bb-cat-badge cat-${esc(cat)}">${iconFor(cat)} ${esc(cat)}</span>
+                  <span>• by ${esc(p.author || 'Admin')}</span>
+                </div>
+              </div>
             </div>
           </div>
+
+          <div class="bb-post-text">${esc(short)}${needsReadMore ? `<br><span class="bb-readmore" data-readmore="${p.id}">See more</span>` : ''}</div>
+
+          ${hasImg ? `<div class="bb-post-media" data-readmore="${p.id}"><img src="${p.image}" alt="" loading="lazy" /></div>` : ''}
+
+          <div class="bb-post-stats">
+            <span><span class="bb-reaction-dot">👍</span> ${p.likes || 0}</span>
+            <span>${window.Bulletin.formatDate(p.dateISO)}</span>
+          </div>
+
+          <div class="bb-post-actions">
+            <button class="bb-action-btn" data-like="${p.id}" type="button">👍 Like</button>
+            <button class="bb-action-btn" data-readmore="${p.id}" type="button">📖 View Full Post</button>
+            <button class="bb-action-btn" data-share="${p.id}" type="button">↗ Share</button>
+          </div>
+
+          ${CURRENT_USER ? `
+            <div class="bb-admin-bar">
+              <button class="btn outline small" data-edit="${p.id}" type="button">✎ Edit</button>
+              <button class="btn danger small" data-del="${p.id}" type="button">✕ Delete</button>
+            </div>
+          ` : ''}
         </article>`;
     }
 
-    function updateCount(n) {
-      if (COUNT) COUNT.textContent = n === 1 ? '1 post' : `${n} posts`;
+    function renderSideStats() {
+      if (!CAT_STATS) return;
+      const counts = { Announcements: 0, Events: 0, Activities: 0, Accomplishments: 0, Sports: 0 };
+      POSTS.forEach(p => { if (counts[p.category] != null) counts[p.category] += 1; });
+      CAT_STATS.innerHTML = Object.entries(counts)
+        .map(([k, v]) => `<div class="side-stat-row"><span>${iconFor(k)} ${k}</span><strong>${v}</strong></div>`)
+        .join('');
     }
 
     function renderFeed() {
       if (!FEED) return;
-      const term = (SEARCH?.value || '').toLowerCase();
+      const term = (SEARCH?.value || '').toLowerCase().trim();
       const cat = currentFilter();
 
       const filtered = POSTS.filter(p => {
-        const okCat = (cat === 'All') ? true : (p.category === cat);
+        const okCat = cat === 'All' || p.category === cat;
         const plain = (p.text || '').replace(/<[^>]*>/g, '');
-        const okTerm = term ? plain.toLowerCase().includes(term) : true;
+        const okTerm = !term || plain.toLowerCase().includes(term) || (p.category || '').toLowerCase().includes(term);
         return okCat && okTerm;
       });
 
-      updateCount(filtered.length);
+      if (COUNT) COUNT.textContent = filtered.length === 1 ? '1 post' : `${filtered.length} posts`;
 
       if (!filtered.length) {
-        FEED.innerHTML = '<div class="bb-meta" style="padding:20px; text-align:center;">No posts yet.</div>';
+        FEED.innerHTML = `<div class="bb-surface" style="padding:36px 20px;text-align:center;color:#65676b;">No matching announcements found.</div>`;
         return;
       }
 
-      FEED.innerHTML = filtered.map(p => buildCard(p)).join('');
+      FEED.innerHTML = filtered.map(buildFacebookCard).join('');
     }
 
     async function renderManage() {
-      if (!MANAGE_LIST) return;
-      if (!CURRENT_USER) { MANAGE_LIST.innerHTML = ''; return; }
+      if (!MANAGE_LIST || !CURRENT_USER) return;
       if (!POSTS.length) {
         MANAGE_LIST.innerHTML = '<div class="bb-meta">No posts to manage.</div>';
         return;
       }
-      MANAGE_LIST.innerHTML = POSTS.map(p => buildCard(p, { compact: true })).join('');
+      MANAGE_LIST.innerHTML = POSTS.slice(0, 8).map(p => {
+        const plain = (p.text || '').replace(/<[^>]*>/g, '');
+        return `
+          <div class="bb-manage-row">
+            <div style="min-width:0;">
+              <div class="bb-manage-title">${window.Bulletin.escapeHTML(plain || '(No text)')}</div>
+              <div class="bb-meta">${iconFor(p.category)} ${window.Bulletin.escapeHTML(p.category)} • ${window.Bulletin.formatDate(p.dateISO)}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="btn outline small" data-edit="${p.id}" type="button">Edit</button>
+              <button class="btn danger small" data-del="${p.id}" type="button">Delete</button>
+            </div>
+          </div>`;
+      }).join('');
     }
 
     async function refreshAll() {
       POSTS = await window.Bulletin.list();
+      renderSideStats();
       renderFeed();
       await renderManage();
     }
 
-    // Detail modal
     function openDetail(id) {
       const p = POSTS.find(x => x.id === id);
       if (!p || !DETAIL || !DETAIL_BODY) return;
-
       const plain = (p.text || '').replace(/<[^>]*>/g, '');
-      const adminActions = CURRENT_USER
-        ? `<button class="btn outline" data-edit="${p.id}" type="button">✎ Edit</button>
-           <button class="btn danger" data-del="${p.id}" type="button">✕ Delete</button>`
-        : '';
+      const esc = window.Bulletin.escapeHTML;
+      const cat = p.category || 'Announcements';
 
-      const hasImg = !!p.image;
-      DETAIL_BODY.className = 'bb-detail__body' + (hasImg ? ' has-media' : '');
       DETAIL_BODY.innerHTML = `
-        ${hasImg ? `<img src="${p.image}" alt="" loading="lazy">` : ''}
-        <div>
-          <div class="bb-detail__meta">
-            <span class="bb-tag">
-              <span class="tag-icon">${iconFor(p.category)}</span>
-              ${window.Bulletin.escapeHTML(p.category)}
-            </span>
-            <span>${window.Bulletin.formatDate(p.dateISO)}</span>
-            <span>• by ${window.Bulletin.escapeHTML(p.author || 'Admin')}</span>
-          </div>
-          <div class="bb-detail__text">${window.Bulletin.escapeHTML(plain)}</div>
-          <div class="bb-detail__actions">
-            <button class="btn" data-like="${p.id}" type="button">👍 Like (${p.likes || 0})</button>
-            ${adminActions}
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+          <img class="bb-avatar" src="assets/images/scphslogo.png" alt="SCPHS" />
+          <div>
+            <div class="bb-author-name">Sta. Cruz Pingkian High School <span class="bb-verified">✓</span></div>
+            <div class="bb-post-sub">
+              <span>${window.Bulletin.formatDate(p.dateISO)}</span>
+              <span>•</span>
+              <span class="bb-cat-badge cat-${esc(cat)}">${iconFor(cat)} ${esc(cat)}</span>
+            </div>
           </div>
         </div>
-      `;
+        ${p.image ? `<img src="${p.image}" alt="" loading="lazy" />` : ''}
+        <div class="bb-detail__text">${esc(plain)}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid #e4e6eb;">
+          <button class="btn" data-like="${p.id}" type="button">👍 Like (${p.likes || 0})</button>
+          <button class="btn alt" data-share="${p.id}" type="button">↗ Copy Link</button>
+          ${CURRENT_USER ? `<button class="btn outline" data-edit="${p.id}" type="button">✎ Edit</button>` : ''}
+          ${CURRENT_USER ? `<button class="btn danger" data-del="${p.id}" type="button">✕ Delete</button>` : ''}
+        </div>`;
       DETAIL.classList.add('show');
       document.body.style.overflow = 'hidden';
     }
     function closeDetail() {
-      if (!DETAIL) return;
-      DETAIL.classList.remove('show');
+      DETAIL?.classList.remove('show');
       document.body.style.overflow = '';
     }
 
     DETAIL_CLOSE?.addEventListener('click', closeDetail);
     DETAIL?.addEventListener('click', e => { if (e.target === DETAIL) closeDetail(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDetail(); closeDialog(); } });
 
-    // Post form
+    TEXT?.addEventListener('input', () => {
+      if (CHAR_COUNT) CHAR_COUNT.textContent = `${TEXT.value.length} chars`;
+    });
+
     POST_BTN?.addEventListener('click', async () => {
       if (!CURRENT_USER) return;
       const text = (TEXT?.value || '').trim();
-      const cat  = CAT?.value || 'Announcements';
-      const img  = (PREV && PREV.src && PREV.style.display !== 'none') ? PREV.src : null;
+      const cat = CAT?.value || 'Announcements';
+      const img = (PREV && PREV.src && PREV_WRAP.style.display !== 'none') ? PREV.src : null;
       if (!text) { alert('Write something first.'); return; }
 
       POST_BTN.disabled = true;
       try {
         await window.Bulletin.add({ text, category: cat, image: img });
         if (TEXT) TEXT.value = '';
-        if (PREV) { PREV.src = ''; PREV.style.display = 'none'; }
+        if (CHAR_COUNT) CHAR_COUNT.textContent = '0 chars';
+        if (PREV) PREV.src = '';
+        if (PREV_WRAP) PREV_WRAP.style.display = 'none';
         if (IMG_IN) IMG_IN.value = '';
         await refreshAll();
+        showToast('Announcement published!');
       } catch (e) {
         alert('Error: ' + (e.message || e));
       } finally {
@@ -663,7 +1016,9 @@
 
     CLEAR_BTN?.addEventListener('click', () => {
       if (TEXT) TEXT.value = '';
-      if (PREV) { PREV.src = ''; PREV.style.display = 'none'; }
+      if (CHAR_COUNT) CHAR_COUNT.textContent = '0 chars';
+      if (PREV) PREV.src = '';
+      if (PREV_WRAP) PREV_WRAP.style.display = 'none';
       if (IMG_IN) IMG_IN.value = '';
     });
 
@@ -673,7 +1028,8 @@
       if (!file.type.startsWith('image/')) { alert('Please choose an image file.'); return; }
       try {
         const dataUrl = await window.Bulletin.fileToDataURL(file);
-        if (PREV) { PREV.src = dataUrl; PREV.style.display = 'block'; }
+        if (PREV) PREV.src = dataUrl;
+        if (PREV_WRAP) PREV_WRAP.style.display = 'block';
       } catch { alert('Failed to load image preview.'); }
     });
 
@@ -686,7 +1042,6 @@
     });
     SEARCH?.addEventListener('input', renderFeed);
 
-    // Card + detail action handler
     async function handleAction(e) {
       const editBtn = e.target.closest?.('[data-edit]');
       if (editBtn) {
@@ -698,7 +1053,7 @@
       if (delBtn) {
         e.stopPropagation();
         if (confirm('Delete this post?')) {
-          try { await window.Bulletin.remove(delBtn.dataset.del); await refreshAll(); closeDetail(); }
+          try { await window.Bulletin.remove(delBtn.dataset.del); await refreshAll(); closeDetail(); showToast('Post deleted'); }
           catch (err) { alert('Error: ' + (err.message || err)); }
         }
         return;
@@ -710,29 +1065,25 @@
         catch (err) { alert('Error: ' + (err.message || err)); }
         return;
       }
+      const shareBtn = e.target.closest?.('[data-share]');
+      if (shareBtn) {
+        e.stopPropagation();
+        const url = `${location.origin}${location.pathname}#post-${shareBtn.dataset.share}`;
+        try { await navigator.clipboard.writeText(url); showToast('Link copied to clipboard'); }
+        catch { showToast('Copy link unavailable'); }
+        return;
+      }
       const readMore = e.target.closest?.('[data-readmore]');
       if (readMore) {
         e.stopPropagation();
         openDetail(readMore.dataset.readmore);
-        return;
-      }
-      const card = e.target.closest?.('.bb-card');
-      if (card && !e.target.closest('button')) {
-        openDetail(card.dataset.id);
       }
     }
 
     FEED?.addEventListener('click', handleAction);
     MANAGE_LIST?.addEventListener('click', handleAction);
+    DETAIL_BODY?.addEventListener('click', handleAction);
 
-    FEED?.addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        const card = e.target.closest?.('.bb-card');
-        if (card) openDetail(card.dataset.id);
-      }
-    });
-
-    // Edit dialog
     function openEditDialog(id) {
       const p = POSTS.find(x => x.id === id);
       if (!p || !DLG) return;
@@ -750,30 +1101,22 @@
     DLG_SAVE?.addEventListener('click', async () => {
       if (editingId == null) return closeDialog();
       try {
-        await window.Bulletin.updatePost(editingId, {
-          text: DLG_TEXT.value,
-          category: DLG_CAT.value,
-        });
+        await window.Bulletin.updatePost(editingId, { text: DLG_TEXT.value, category: DLG_CAT.value });
         closeDialog();
         await refreshAll();
+        showToast('Post updated');
       } catch (e) {
         alert('Error: ' + (e.message || e));
       }
     });
 
     DELETE_ALL?.addEventListener('click', async () => {
-      if (!CURRENT_USER) return;
-      if (!POSTS.length) { alert('No posts to delete.'); return; }
+      if (!CURRENT_USER || !POSTS.length) return;
       if (!confirm('Delete ALL posts? This cannot be undone.')) return;
       DELETE_ALL.disabled = true;
-      try {
-        await window.Bulletin.removeAll();
-        await refreshAll();
-      } catch (e) {
-        alert('Error: ' + (e.message || e));
-      } finally {
-        DELETE_ALL.disabled = false;
-      }
+      try { await window.Bulletin.removeAll(); await refreshAll(); showToast('All posts deleted'); }
+      catch (e) { alert('Error: ' + (e.message || e)); }
+      finally { DELETE_ALL.disabled = false; }
     });
 
     LOGOUT?.addEventListener('click', async () => {
@@ -782,10 +1125,14 @@
     });
 
     (async () => {
-      try { await refreshAll(); }
-      catch (e) {
+      try {
+        await refreshAll();
+        if (location.hash.startsWith('#post-')) {
+          openDetail(location.hash.replace('#post-', ''));
+        }
+      } catch (e) {
         console.error('[bulletin] initial load failed:', e);
-        if (FEED) FEED.innerHTML = '<div class="bb-meta" style="color:#b91c1c;">Failed to load posts.</div>';
+        if (FEED) FEED.innerHTML = '<div class="bb-surface" style="padding:20px;color:#b91c1c;text-align:center;">Failed to load posts.</div>';
       }
     })();
   </script>
@@ -844,44 +1191,44 @@
   <div id="scphs-chatbot-root"></div>
 
   <script>
-  (function(){
-    const rootId = 'scphs-chatbot-root';
-    if (!document.getElementById(rootId)) {
-      const m = document.createElement('div');
-      m.id = rootId;
-      document.body.appendChild(m);
-    }
-    const tried = {};
-    function load(src, onOk, onFail){
-      if (tried[src]) return onFail && onFail();
-      tried[src] = true;
-      const s = document.createElement('script');
-      s.src = src; s.defer = true;
-      s.onload = onOk;
-      s.onerror = onFail;
-      document.body.appendChild(s);
-    }
-    load('/assets/js/chatbot.js', null, () =>
-      load('assets/js/chatbot.js', null, () =>
-        load('../assets/js/chatbot.js', null, () =>
-          load('../../assets/js/chatbot.js', null, () =>
-            console.warn('SCPHS chatbot: unable to load script from any known path.')
+    (function () {
+      const rootId = 'scphs-chatbot-root';
+      if (!document.getElementById(rootId)) {
+        const m = document.createElement('div');
+        m.id = rootId;
+        document.body.appendChild(m);
+      }
+      const tried = {};
+      function load(src, onOk, onFail) {
+        if (tried[src]) return onFail && onFail();
+        tried[src] = true;
+        const s = document.createElement('script');
+        s.src = src; s.defer = true;
+        s.onload = onOk; s.onerror = onFail;
+        document.body.appendChild(s);
+      }
+      load('/assets/js/chatbot.js', null, () =>
+        load('assets/js/chatbot.js', null, () =>
+          load('../assets/js/chatbot.js', null, () =>
+            load('../../assets/js/chatbot.js', null, () =>
+              console.warn('SCPHS chatbot: unable to load script from any known path.')
+            )
           )
         )
-      )
-    );
-  })();
+      );
+    })();
   </script>
 
   <script>
     (function () {
-      const a = document.getElementById('bb-signin-link');
-      if (!a) return;
       const next = encodeURIComponent(location.pathname + location.search);
-      a.href = 'login.html?next=' + next;
+      const a = document.getElementById('bb-signin-link');
+      const t = document.getElementById('bb-signin-top');
+      if (a) a.href = 'login.html?next=' + next;
+      if (t) t.href = 'login.html?next=' + next;
+      const y = document.getElementById('yearNow');
+      if (y) y.textContent = new Date().getFullYear();
     })();
-    const y = document.getElementById('yearNow');
-    if (y) y.textContent = new Date().getFullYear();
   </script>
 </body>
 </html>
