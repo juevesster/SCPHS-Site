@@ -603,6 +603,38 @@
       .bb-search-wrap { order: 3; max-width: 100%; width: 100%; }
       .bb-manage-title { max-width: 180px; }
     }
+
+    /* ---------- Embedded Facebook Post ---------- */
+    .bb-fb-embed {
+      padding: 0 16px 12px;
+    }
+    .bb-fb-embed .fb-post {
+      width: 100%;
+    }
+    .bb-fb-fallback {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #dbeafe;
+      background: #f8fafc;
+      font-size: 13px;
+      color: #334155;
+    }
+    .bb-fb-fallback a {
+      color: var(--fb-blue);
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .bb-fb-fallback a:hover { text-decoration: underline; }
+    .bb-fb-note {
+      font-size: 12px;
+      color: var(--fb-muted);
+      margin-top: 6px;
+    }
   </style>
 </head>
 <body>
@@ -882,6 +914,61 @@
     };
     const iconFor = cat => CATEGORY_ICONS[cat] || "📌";
 
+
+    function isSpecificFbPostUrl(url) {
+      const safe = window.Bulletin.sanitizeUrl(url);
+      if (!safe) return false;
+      try {
+        const u = new URL(safe);
+        const host = u.hostname.replace(/^www\.|^m\.|^web\./, "");
+        if (host !== "facebook.com" && host !== "fb.watch") return false;
+        // Skip bare profile/page URLs that cannot render as an Embedded Post
+        if (u.pathname === "/profile.php" && !u.searchParams.has("story_fbid")) return false;
+        if (u.pathname === "/" || u.pathname === "") return false;
+        return (
+          host === "fb.watch" ||
+          /\/(posts|videos|reel|reels|photo|photos|permalink\.php|story\.php|share)/i.test(u.pathname) ||
+          u.searchParams.has("story_fbid") ||
+          u.searchParams.has("fbid")
+        );
+      } catch {
+        return false;
+      }
+    }
+
+    function buildFacebookEmbed(sourceUrl) {
+      const safe = window.Bulletin.sanitizeUrl(sourceUrl);
+      if (!safe) return "";
+      const esc = window.Bulletin.escapeHTML;
+
+      // Non-post links (e.g. Page URL or external link) get a clean fallback card
+      if (!isSpecificFbPostUrl(safe)) {
+        return `
+          <div class="bb-fb-embed">
+            <div class="bb-fb-fallback">
+              <span>📘 Linked Facebook Page</span>
+              <a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">Open on Facebook ↗</a>
+            </div>
+          </div>`;
+      }
+
+      // Specific post permalink gets Meta's official Embedded Post + graceful fallback
+      return `
+        <div class="bb-fb-embed">
+          <div class="fb-post" data-href="${esc(safe)}" data-width="auto" data-show-text="true">
+            <blockquote cite="${esc(safe)}" class="fb-xfbml-parse-ignore">
+              <div class="bb-fb-fallback">
+                <span>📘 Facebook post preview unavailable or blocked by browser.</span>
+                <a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">View Original Facebook Post ↗</a>
+              </div>
+            </blockquote>
+          </div>
+          <div class="bb-fb-note">
+            If the preview stays blank, <a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">open it directly on Facebook ↗</a>.
+          </div>
+        </div>`;
+    }
+
     function showToast(msg) {
       if (!TOAST) return;
       TOAST.textContent = msg;
@@ -977,11 +1064,7 @@
             <button class="bb-action-btn" data-share="${esc(p.id)}" type="button">↗ Share</button>
           </div>
 
-          ${safeSource ? `
-            <div class="bb-source-row">
-              <a href="${esc(safeSource)}" target="_blank" rel="noopener noreferrer">📘 View Original Facebook Post ↗</a>
-            </div>
-          ` : ""}
+          ${safeSource ? buildFacebookEmbed(safeSource) : ""}
 
           ${CURRENT_USER ? `
             <div class="bb-admin-bar">
@@ -1022,6 +1105,9 @@
       }
 
       FEED.innerHTML = filtered.map(buildFacebookCard).join("");
+      if (window.FB && window.FB.XFBML && typeof window.FB.XFBML.parse === "function") {
+        window.FB.XFBML.parse(FEED);
+      }
       void esc;
     }
 
