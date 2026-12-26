@@ -165,6 +165,8 @@
       background: linear-gradient(145deg, #0f2b4f, #1e6bb8);
       border: 3px solid #fff;
       box-shadow: var(--p-shadow-lg);
+      display: grid;
+      place-items: center;
     }
     .portrait-frame img {
       width: 100%;
@@ -172,6 +174,27 @@
       object-fit: cover;
       object-position: top center;
       display: block;
+    }
+    .portrait-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 24px;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.92);
+    }
+    .portrait-initials {
+      font-size: 3rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      line-height: 1;
+    }
+    .portrait-note {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.78);
+      max-width: 190px;
     }
     .portrait-ribbon {
       position: absolute;
@@ -411,9 +434,13 @@
       </div>
 
       <div id="view-mode" class="spotlight">
-        <div class="portrait-frame">
+        <div class="portrait-frame" id="ap-portrait-frame">
           <span class="portrait-ribbon">In Office</span>
-          <img id="ap-photo" src="../assets/images/officials/assistant-principal.jpg" alt="Assistant Principal" loading="lazy">
+          <img id="ap-photo" alt="Assistant Principal" loading="lazy" hidden>
+          <div class="portrait-placeholder" id="ap-placeholder">
+            <div class="portrait-initials" id="ap-initials">AP</div>
+            <div class="portrait-note">No photo yet — click Edit Profile to add a photo URL.</div>
+          </div>
           <div class="portrait-caption" id="ap-caption">Sta. Cruz Pingkian High School • Region II</div>
         </div>
 
@@ -478,9 +505,9 @@
             <input id="edit-wiki" type="text" placeholder="Leave blank unless verified">
           </div>
           <div class="edit-field full">
-            <label for="edit-photo-url">Photo URL (optional, for index.html sync)</label>
-            <input id="edit-photo-url" type="text" placeholder="https://… or ../assets/images/officials/assistant-principal.jpg">
-            <div class="hint">Local SCPHS official portraits are kept by default unless overridden.</div>
+            <label for="edit-photo-url">Photo URL (optional, leave blank until uploaded)</label>
+            <input id="edit-photo-url" type="text" placeholder="https://… or ../assets/images/officials/…">
+            <div class="hint">No default image is assigned; initials are shown until an admin adds a photo URL.</div>
           </div>
           <div class="edit-field full">
             <label for="edit-bio">Overview / Biography</label>
@@ -553,7 +580,7 @@
           </div>
           <div class="edit-field full">
             <label for="pm-photo">Photo Path / URL (optional)</label>
-            <input id="pm-photo" type="text" placeholder="../assets/images/officials/...">
+            <input id="pm-photo" type="text" placeholder="Leave blank for initials">
           </div>
           <div class="edit-field full">
             <label for="pm-desc">Key Highlights</label>
@@ -623,7 +650,7 @@
   (() => {
     'use strict';
 
-    const STORAGE_KEY = 'scphs_assistant_principal_data_v2';
+    const STORAGE_KEY = 'scphs_assistant_principal_data_v3';
 
     const DEFAULTS = {
       current: {
@@ -634,7 +661,7 @@
         school: 'Sta. Cruz Pingkian High School',
         wikiTitle: '',
         bio: 'The Assistant Principal supports the Principal in leading the school\'s academic and operational programs, helping ensure a safe, supportive, and effective learning environment.',
-        photo: '../assets/images/officials/assistant-principal.jpg',
+        photo: '',
         responsibilities: [
           'Assists in supervising teachers and non-teaching staff.',
           'Coordinates schedules, programs, testing, and campus events.',
@@ -652,6 +679,7 @@
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const getInitials = name => (name || 'AP').split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'AP';
 
     let state = loadState();
     let activeEra = 'all';
@@ -681,10 +709,27 @@
     function renderCurrent() {
       const c = state.current;
       const img = $('ap-photo');
-      const fallback = '../assets/images/officials/assistant-principal.jpg';
-      img.onerror = () => { img.onerror = null; img.src = fallback; };
-      img.src = c.photo || fallback;
+      const placeholder = $('ap-placeholder');
+      const photoUrl = (c.photo || '').trim();
+
+      $('ap-initials').textContent = getInitials(c.name);
       img.alt = c.name || 'Assistant Principal';
+
+      if (photoUrl) {
+        img.onerror = () => {
+          img.hidden = true;
+          placeholder.hidden = false;
+        };
+        img.onload = () => {
+          img.hidden = false;
+          placeholder.hidden = true;
+        };
+        img.src = photoUrl;
+      } else {
+        img.removeAttribute('src');
+        img.hidden = true;
+        placeholder.hidden = false;
+      }
 
       $('ap-name').textContent = c.name || 'Assistant Principal';
       $('ap-term').textContent = c.term || '';
@@ -712,7 +757,7 @@
       }
 
       host.innerHTML = filtered.map(p => {
-        const initials = (p.name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+        const initials = getInitials(p.name);
         const avatar = p.photo
           ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}" onerror="this.parentElement.textContent='${initials}'">`
           : initials;
@@ -749,7 +794,7 @@
       const title = (state.current.wikiTitle || '').trim();
       if (!title) {
         setSyncStatus('Manual / Local');
-        if (force) toast('No Wikipedia title set — edit profile to add one or keep local portrait');
+        if (force) toast('No Wikipedia title set — edit profile to add one or keep initials');
         return;
       }
       setSyncStatus('Syncing…');
@@ -768,7 +813,7 @@
     }
 
     function openDetail(p) {
-      const initials = (p.name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+      const initials = getInitials(p.name);
       $('detail-title').textContent = p.name;
       $('detail-body').innerHTML = `
         <div style="display:flex;gap:16px;align-items:center;margin-bottom:14px;">
@@ -843,7 +888,7 @@
         division: $('edit-division').value.trim() || 'SDO Nueva Vizcaya',
         school: $('edit-school').value.trim() || 'Sta. Cruz Pingkian High School',
         wikiTitle: $('edit-wiki').value.trim(),
-        photo: $('edit-photo-url').value.trim() || '../assets/images/officials/assistant-principal.jpg',
+        photo: $('edit-photo-url').value.trim(),
         bio: $('edit-bio').value.trim(),
         responsibilities: $('edit-resp').value.split('\n').map(s => s.trim()).filter(Boolean)
       };
