@@ -1,6 +1,6 @@
-// memo-guard.js — Firebase-backed admin gate for the memo page.
-// - Not signed in → redirect to login.html?next=…
-// - Signed in but not admin → show denied
+// memo-guard.js — Firebase-backed admin gate for the memo / bulletin pages.
+// - Not signed in → redirect to login.html?next=… (unless allowGuest: true)
+// - Signed in but not admin → show denied / student UI
 // - Signed in as admin → show admin UI
 
 import { auth, db } from "./firebase-config.js";
@@ -30,12 +30,16 @@ function isAdminEmail(email) {
 // ------------------------------------------------------------
 // Public API
 // ------------------------------------------------------------
-export function initMemoGuard({ onLoading, onAdmin, onDenied } = {}) {
+export function initMemoGuard({ onLoading, onAdmin, onDenied, allowGuest = false } = {}) {
   onLoading?.();
 
   onAuthStateChanged(auth, async (user) => {
-    // 1) Not signed in → bounce to login
+    // 1) Not signed in
     if (!user) {
+      if (allowGuest) {
+        onDenied?.(null, "guest");
+        return;
+      }
       const next = encodeURIComponent(location.pathname + location.search);
       location.replace("login.html?next=" + next);
       return;
@@ -45,7 +49,10 @@ export function initMemoGuard({ onLoading, onAdmin, onDenied } = {}) {
     let role = "student";
     try {
       const snap = await getDoc(doc(db, "users", user.uid));
-      if (snap.exists()) role = snap.data().role || "student";
+      if (snap.exists()) {
+        const data = snap.data() || {};
+        role = data.primaryRole || data.role || "student";
+      }
     } catch (e) {
       console.warn("[memo-guard] role lookup failed:", e?.code || e?.message);
     }
@@ -53,7 +60,7 @@ export function initMemoGuard({ onLoading, onAdmin, onDenied } = {}) {
     // 3) Decide
     const ok = role === "admin" || isAdminEmail(user.email);
     if (ok) onAdmin?.(user);
-    else    onDenied?.(user);
+    else    onDenied?.(user, role);
   });
 }
 
