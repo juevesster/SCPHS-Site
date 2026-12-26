@@ -6,6 +6,7 @@
   <title>SCPHS Bulletin Board</title>
   <link rel="icon" href="assets/images/scphslogo.png" />
   <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/share-hub.js" defer></script>
 
   <style>
     :root {
@@ -1121,11 +1122,11 @@
             <span>${esc(window.Bulletin.formatDate(p.dateISO))}</span>
           </div>
 
-          <div class="bb-post-actions">
+            <div class="bb-post-actions">
             <button class="bb-action-btn" data-like="${esc(p.id)}" type="button">👍 Like</button>
             <button class="bb-action-btn" data-readmore="${esc(p.id)}" type="button">📖 View Full Post</button>
-            <button class="bb-action-btn" data-share="${esc(p.id)}" type="button">↗ Share</button>
-          </div>
+            <button class="bb-action-btn" data-share="${esc(p.id)}" data-share-title="${esc(short)}" type="button">↗ Share</button>
+            </div>
 
           ${CURRENT_USER ? `
             <div class="bb-admin-bar">
@@ -1405,11 +1406,21 @@
       }
       const shareBtn = e.target.closest?.("[data-share]");
       if (shareBtn) {
-        e.stopPropagation();
-        const url = `${location.origin}${location.pathname}#post-${shareBtn.dataset.share}`;
-        try { await navigator.clipboard.writeText(url); showToast("Link copied to clipboard"); }
-        catch { showToast("Copy link unavailable"); }
-        return;
+      e.stopPropagation();
+      const id = shareBtn.dataset.share;
+      const post = POSTS.find(x => x.id === id);
+      const url = `${location.origin}${location.pathname}#post-${encodeURIComponent(id)}`;
+      const title = (post?.text || shareBtn.dataset.shareTitle || "SCPHS Bulletin")
+      .replace(/^#+\s*/, "")
+      .trim();
+
+      if (window.SCPHSShare?.open) {
+      window.SCPHSShare.open({ title, url });
+      } else {
+      try { await navigator.clipboard.writeText(url); showToast("Link copied to clipboard"); }
+      catch { showToast("Copy link unavailable"); }
+      }
+      return;
       }
       const embedBtn = e.target.closest?.("[data-load-embed]");
       if (embedBtn) {

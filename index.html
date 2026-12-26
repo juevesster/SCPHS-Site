@@ -7,6 +7,7 @@
   <meta name="description" content="SCPHS – Official school community portal for announcements, issuances, downloads, and stakeholder info." />
   <link rel="stylesheet" href="assets/css/styles.css" />
   <script type="module" src="./assets/js/message-notifier.js"></script>
+  <script src="assets/js/share-hub.js" defer></script>
 
     <style>
 
@@ -2479,6 +2480,25 @@
         return /^https?:\/\//i.test(s) ? s : '';
       };
 
+      // Bind once via event delegation so re-renders never duplicate listeners
+      if (!list.dataset.shareBound) {
+        list.dataset.shareBound = '1';
+        list.addEventListener('click', (e) => {
+          const btn = e.target.closest('.js-share-post');
+          if (!btn) return;
+          e.preventDefault();
+          const payload = {
+            title: btn.dataset.title || 'SCPHS Bulletin',
+            url: btn.dataset.url || location.href
+          };
+          if (window.SCPHSShare?.open) {
+            window.SCPHSShare.open(payload);
+          } else if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(payload.url).catch(() => {});
+          }
+        });
+      }
+
       list.innerHTML = '<div class="meta">Loading latest bulletins…</div>';
 
       import("./assets/js/bulletin.js").then(() => {
@@ -2497,6 +2517,7 @@
             const title = cleanTitle(p.text) || 'Official School Update';
             const cat = p.category || 'Announcements';
             const postHref = `bulletin.html#post-${encodeURIComponent(p.id || '')}`;
+            const shareUrl = new URL(postHref, location.href).href;
             const dateStr = p.dateISO ? new Date(p.dateISO).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
             return `
               <article class="scphs-home-fb-card">
@@ -2523,7 +2544,9 @@
                 </div>
                 <div class="bb-post-actions">
                   <a class="bb-action-btn" href="${postHref}">📖 Open Post</a>
-                  <a class="bb-action-btn" href="bulletin.html">🗂 All Bulletins</a>
+                  <button type="button" class="bb-action-btn js-share-post"
+                    data-title="${esc(title)}"
+                    data-url="${esc(shareUrl)}">↗ Share</button>
                 </div>
               </article>
             `;
