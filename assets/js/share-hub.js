@@ -4,6 +4,7 @@
 
   const STYLE_ID = "scphs-share-style";
   const MODAL_ID = "scphs-share-backdrop";
+  let prevBodyOverflow = "";
 
   function injectStyles() {
     if (document.getElementById(STYLE_ID)) return;
@@ -14,7 +15,7 @@
         position: fixed; inset: 0; z-index: 10050;
         background: rgba(15, 23, 42, 0.58);
         display: none; align-items: center; justify-content: center;
-        padding: 16px;
+        padding: 16px; overflow: hidden;
       }
       #${MODAL_ID}.is-open { display: flex; }
       .scphs-share-box {
@@ -35,7 +36,7 @@
       .scphs-share-caption {
         font-size: 12.5px; color: #475569; background: #f8fafc;
         border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 11px;
-        margin-bottom: 12px; word-break: break-word;
+        margin-bottom: 12px; word-break: break-word; white-space: pre-line;
       }
       .scphs-share-list {
         display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px;
@@ -45,8 +46,16 @@
         padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1;
         background: #fff; color: #0f172a; font-size: 13px; font-weight: 700;
         text-decoration: none; cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
       }
       .scphs-share-item:hover { background: #eff6ff; border-color: #1877f2; }
+      .scphs-share-item:focus,
+      .scphs-share-x:focus { outline: none; }
+      .scphs-share-item:focus-visible,
+      .scphs-share-x:focus-visible {
+        outline: 2px solid #0f4c81;
+        outline-offset: 2px;
+      }
       .scphs-share-status { margin-top: 10px; font-size: 12px; color: #0f4c81; min-height: 16px; }
     `;
     document.head.appendChild(style);
@@ -81,18 +90,26 @@
     `;
     document.body.appendChild(el);
 
-    const close = () => el.classList.remove("is-open");
+    const close = () => {
+      el.classList.remove("is-open");
+      document.body.style.overflow = prevBodyOverflow;
+    };
     el.querySelector(".scphs-share-x").addEventListener("click", close);
     el.addEventListener("click", (e) => { if (e.target === el) close(); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && el.classList.contains("is-open")) close();
+    });
     return el;
   }
 
   function open(payload = {}) {
-    const title = String(payload.title || "SCPHS Bulletin").trim();
+    const title = String(payload.title || "SCPHS Bulletin")
+      .replace(/^#+\s*/, "")
+      .trim();
     const url = absUrl(payload.url);
     const encUrl = encodeURIComponent(url);
-    const encText = encodeURIComponent(`${title} — ${url}`);
+    const shareMessage = `📢 ${title}\n${url}`;
+    const encText = encodeURIComponent(shareMessage);
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
 
     const messengerUrl = isMobile
@@ -100,7 +117,7 @@
       : `https://www.facebook.com/dialog/send?link=${encUrl}&app_id=966242223397117&redirect_uri=${encUrl}`;
 
     const el = ensureBackdrop();
-    el.querySelector("#scphsShareCaption").textContent = `${title} • ${url}`;
+    el.querySelector("#scphsShareCaption").textContent = shareMessage;
     const status = el.querySelector("#scphsShareStatus");
     status.textContent = "";
 
@@ -108,7 +125,7 @@
       { label: "Facebook", ico: "📘", href: `https://www.facebook.com/sharer/sharer.php?u=${encUrl}` },
       { label: "Messenger", ico: "💬", href: messengerUrl },
       { label: "WhatsApp", ico: "🟢", href: `https://api.whatsapp.com/send?text=${encText}` },
-      { label: "X / Twitter", ico: "𝕏", href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encUrl}` },
+      { label: "X / Twitter", ico: "𝕏", href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(`📢 ${title}`)}&url=${encUrl}` },
       { label: "TikTok", ico: "🎵", action: "tiktok" },
       { label: "Copy Link", ico: "🔗", action: "copy" }
     ];
@@ -124,22 +141,27 @@
         const act = btn.dataset.act;
         if (act === "copy") {
           try {
-            await navigator.clipboard.writeText(url);
-            status.textContent = "Link copied! Paste it anywhere.";
+            await navigator.clipboard.writeText(shareMessage);
+            status.textContent = "Headline & link copied! Paste it anywhere.";
           } catch {
-            status.textContent = "Copy the link shown above.";
+            status.textContent = "Copy the text shown above.";
           }
         } else if (act === "tiktok") {
           if (navigator.share && isMobile) {
-            try { await navigator.share({ title, url }); return; } catch {}
+            try {
+              await navigator.share({ title, text: shareMessage, url });
+              return;
+            } catch {}
           }
-          try { await navigator.clipboard.writeText(url); } catch {}
-          status.textContent = "Link copied for TikTok. Opening TikTok…";
+          try { await navigator.clipboard.writeText(shareMessage); } catch {}
+          status.textContent = "Headline & link copied for TikTok. Opening TikTok…";
           window.open("https://www.tiktok.com/", "_blank", "noopener,noreferrer");
         }
       });
     });
 
+    prevBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     el.classList.add("is-open");
   }
 
