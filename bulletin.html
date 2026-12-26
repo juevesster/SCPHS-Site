@@ -380,11 +380,35 @@
     .bb-fb-embed {
       padding: 0 16px 12px;
     }
+    .bb-fb-gate {
+      max-width: 500px;
+      margin: 0 auto;
+      padding: 12px 14px;
+      border: 1px solid #dbeafe;
+      border-radius: 10px;
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .bb-fb-gate__meta {
+      font-size: 13px;
+      color: #334155;
+      line-height: 1.35;
+    }
+    .bb-fb-gate__actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
     .bb-fb-frame {
       width: 100%;
       max-width: 500px;
       display: block;
-      margin: 0 auto;
+      margin: 10px auto 0;
       border: 1px solid #e4e6eb;
       border-radius: 10px;
       overflow: hidden;
@@ -953,25 +977,43 @@
       const embedSrc = window.Bulletin.sanitizeUrl(p.embedSrc);
       const sourceUrl = window.Bulletin.sanitizeUrl(p.sourceUrl);
       const height = Math.min(1400, Math.max(360, Number(p.embedHeight) || 734));
+      const isLoaded = LOADED_EMBEDS.has(p.id);
 
       if (!embedSrc && !sourceUrl) return "";
 
       return `
-        <div class="bb-fb-embed">
-          ${embedSrc ? `
+        <div class="bb-fb-embed" data-embed-box="${esc(p.id)}">
+          <div class="bb-fb-gate">
+            <div class="bb-fb-gate__meta">
+              <strong>Facebook Post Preview</strong><br />
+              <span>${embedSrc ? "Click to load third-party embed (opt-in for privacy)." : "External Facebook link only."}</span>
+            </div>
+            <div class="bb-fb-gate__actions">
+              ${embedSrc ? `
+                <button class="btn outline small" type="button" data-load-embed="${esc(p.id)}">
+                  ${isLoaded ? "Hide Embed" : "Load Facebook Embed"}
+                </button>
+              ` : ""}
+              ${sourceUrl ? `
+                <a class="btn alt small" href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">Open on Facebook ↗</a>
+              ` : ""}
+            </div>
+          </div>
+
+          ${isLoaded && embedSrc ? `
             <iframe class="bb-fb-frame"
               src="${esc(embedSrc)}"
               height="${height}"
               scrolling="no"
               frameborder="0"
               allowfullscreen="true"
-              allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+              allow="picture-in-picture; web-share"
               loading="lazy"></iframe>
+            <div class="bb-fb-note">
+              <span>Embedded from Santa Cruz Pingkian High School Official</span>
+              ${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">View original post ↗</a>` : ""}
+            </div>
           ` : ""}
-          <div class="bb-fb-note">
-            <span>${embedSrc ? "Embedded from official Facebook Page" : "Linked Facebook announcement"}</span>
-            ${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">📘 Open on Facebook ↗</a>` : ""}
-          </div>
         </div>`;
     }
 
@@ -1302,6 +1344,24 @@
         catch { showToast("Copy link unavailable"); }
         return;
       }
+
+      const embedBtn = e.target.closest?.("[data-load-embed]");
+      if (embedBtn) {
+        e.stopPropagation();
+        const postId = embedBtn.dataset.loadEmbed;
+        if (LOADED_EMBEDS.has(postId)) {
+          LOADED_EMBEDS.delete(postId);
+        } else {
+          LOADED_EMBEDS.add(postId);
+        }
+        renderFeed();
+        if (DETAIL?.classList.contains("show")) {
+          const openId = DETAIL_BODY?.querySelector("[data-like]")?.dataset?.like;
+          if (openId === postId) openDetail(postId);
+        }
+        return;
+      }
+      
       const readMore = e.target.closest?.("[data-readmore]");
       if (readMore) {
         e.stopPropagation();
