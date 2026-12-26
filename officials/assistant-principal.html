@@ -154,6 +154,7 @@
       gap: 28px;
       padding: 24px;
       align-items: start;
+      text-align: left;
     }
     @media (max-width: 860px) { .spotlight { grid-template-columns: 1fr; } }
 
@@ -168,6 +169,7 @@
       display: grid;
       place-items: center;
     }
+    .portrait-frame [hidden] { display: none !important; }
     .portrait-frame img {
       width: 100%;
       height: 100%;
@@ -200,6 +202,7 @@
       position: absolute;
       top: 12px;
       left: 12px;
+      z-index: 2;
       background: var(--p-crimson);
       color: #fff;
       font-size: 11px;
@@ -212,6 +215,7 @@
     .portrait-caption {
       position: absolute;
       inset: auto 0 0 0;
+      z-index: 2;
       padding: 28px 14px 12px;
       background: linear-gradient(transparent, rgba(10, 37, 64, 0.92));
       color: #fff;
@@ -219,6 +223,14 @@
       font-weight: 600;
     }
 
+    .spotlight-info,
+    .spotlight-info h2,
+    .spotlight-info h4,
+    .spotlight-info p,
+    .spotlight-info ul,
+    .spotlight-info li {
+      text-align: left;
+    }
     .spotlight-meta-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
     .meta-pill {
       font-size: 12px;
@@ -436,8 +448,8 @@
       <div id="view-mode" class="spotlight">
         <div class="portrait-frame" id="ap-portrait-frame">
           <span class="portrait-ribbon">In Office</span>
-          <img id="ap-photo" alt="Assistant Principal" loading="lazy" hidden>
-          <div class="portrait-placeholder" id="ap-placeholder">
+          <img id="ap-photo" alt="Assistant Principal" loading="lazy" hidden style="display:none;">
+          <div class="portrait-placeholder" id="ap-placeholder" style="display:flex;">
             <div class="portrait-initials" id="ap-initials">AP</div>
             <div class="portrait-note">No photo yet — click Edit Profile to add a photo URL.</div>
           </div>
@@ -650,7 +662,7 @@
   (() => {
     'use strict';
 
-    const STORAGE_KEY = 'scphs_assistant_principal_data_v3';
+    const STORAGE_KEY = 'scphs_assistant_principal_data_v4';
 
     const DEFAULTS = {
       current: {
@@ -706,6 +718,18 @@
       $('sync-status').textContent = text;
     }
 
+    function showPlaceholder() {
+      const img = $('ap-photo');
+      const placeholder = $('ap-placeholder');
+      img.onload = null;
+      img.onerror = null;
+      img.removeAttribute('src');
+      img.hidden = true;
+      img.style.display = 'none';
+      placeholder.hidden = false;
+      placeholder.style.display = 'flex';
+    }
+
     function renderCurrent() {
       const c = state.current;
       const img = $('ap-photo');
@@ -716,19 +740,18 @@
       img.alt = c.name || 'Assistant Principal';
 
       if (photoUrl) {
-        img.onerror = () => {
-          img.hidden = true;
-          placeholder.hidden = false;
-        };
         img.onload = () => {
           img.hidden = false;
+          img.style.display = 'block';
           placeholder.hidden = true;
+          placeholder.style.display = 'none';
+        };
+        img.onerror = () => {
+          showPlaceholder();
         };
         img.src = photoUrl;
       } else {
-        img.removeAttribute('src');
-        img.hidden = true;
-        placeholder.hidden = false;
+        showPlaceholder();
       }
 
       $('ap-name').textContent = c.name || 'Assistant Principal';
