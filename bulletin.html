@@ -21,6 +21,8 @@
     }
 
     *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
     body {
       margin: 0;
       background: var(--fb-bg);
@@ -113,6 +115,26 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
+    }
+    .bb-user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #e7f3ff;
+      color: var(--fb-brand);
+      font-size: 12.5px;
+      font-weight: 700;
+      max-width: 220px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bb-user-pill.is-admin {
+      background: #fef3c7;
+      color: #92400e;
     }
 
     /* ---------- Category Filter Strip ---------- */
@@ -646,24 +668,6 @@
       .bb-search-wrap { order: 3; max-width: 100%; width: 100%; }
       .bb-manage-title { max-width: 180px; }
     }
-
-    .bb-user-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: #e7f3ff;
-      color: var(--fb-brand);
-      font-size: 12.5px;
-      font-weight: 700;
-      max-width: 220px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
@@ -690,8 +694,8 @@
 
       <div class="bb-top-actions">
         <a class="btn outline small" href="index.html">Home</a>
-        <span class="bb-user-pill" id="bb-student-badge" hidden></span>
-        <button class="btn alt small" id="bb-student-logout" type="button" hidden>Logout</button>
+        <span class="bb-user-pill" id="bb-user-badge" hidden></span>
+        <button class="btn alt small" id="bb-top-logout" type="button" hidden>Logout</button>
         <a class="btn small" id="bb-signin-top" href="login.html">Sign in</a>
       </div>
     </div>
@@ -713,7 +717,7 @@
   <main class="bb-shell">
     <div class="bb-main-col">
 
-      <!-- Sign-in prompt -->
+      <!-- Sign-in prompt (guests only) -->
       <div id="bb-signin-prompt" class="bb-surface bb-signin-prompt" hidden>
         <div>
           <strong>Want to post an announcement?</strong>
@@ -885,6 +889,8 @@
 
     const PROMPT = $("bb-signin-prompt");
     const SIGNIN_TOP = $("bb-signin-top");
+    const USER_BADGE = $("bb-user-badge");
+    const TOP_LOGOUT = $("bb-top-logout");
     const POSTFORM = $("bb-postform");
     const MANAGE = $("bb-manage");
     const WHO = $("bb-current-user");
@@ -930,10 +936,9 @@
     let CURRENT_USER = null;
     let POSTS = [];
     let editingId = null;
-    const STUDENT_BADGE = $("bb-student-badge");
-    const STUDENT_LOGOUT = $("bb-student-logout");
-    const LOADED_EMBEDS = new Set();
+    let detailPostId = null;
     let unsubscribeFeed = null;
+    const LOADED_EMBEDS = new Set();
 
     const CATEGORY_ICONS = {
       Announcements: "📢",
@@ -964,59 +969,66 @@
       return window.Bulletin.formatDate(iso);
     }
 
+    function setTopAuthState(mode, user = null) {
+      if (mode === "guest") {
+        if (SIGNIN_TOP) SIGNIN_TOP.hidden = false;
+        if (USER_BADGE) { USER_BADGE.hidden = true; USER_BADGE.textContent = ""; USER_BADGE.classList.remove("is-admin"); }
+        if (TOP_LOGOUT) TOP_LOGOUT.hidden = true;
+        return;
+      }
+
+      const label = user?.displayName || user?.email || (mode === "admin" ? "Admin" : "Student");
+      if (SIGNIN_TOP) SIGNIN_TOP.hidden = true;
+      if (USER_BADGE) {
+        USER_BADGE.textContent = mode === "admin" ? `Admin: ${label}` : `Student: ${label}`;
+        USER_BADGE.title = label;
+        USER_BADGE.classList.toggle("is-admin", mode === "admin");
+        USER_BADGE.hidden = false;
+      }
+      if (TOP_LOGOUT) TOP_LOGOUT.hidden = false;
+    }
+
+    function showLoadingState() {
+      PROMPT.hidden = true;
+      POSTFORM.hidden = true;
+      MANAGE.hidden = true;
+      if (USER_BADGE) USER_BADGE.hidden = true;
+      if (TOP_LOGOUT) TOP_LOGOUT.hidden = true;
+    }
+
     function showSignedOut() {
       CURRENT_USER = null;
       PROMPT.hidden = false;
-      if (SIGNIN_TOP) SIGNIN_TOP.hidden = false;
-      if (STUDENT_BADGE) { STUDENT_BADGE.hidden = true; STUDENT_BADGE.textContent = ""; }
-      if (STUDENT_LOGOUT) STUDENT_LOGOUT.hidden = true;
       POSTFORM.hidden = true;
       MANAGE.hidden = true;
+      setTopAuthState("guest");
       renderFeed();
     }
 
     function showSignedInStudent(user) {
       CURRENT_USER = null;
       PROMPT.hidden = true;
-      if (SIGNIN_TOP) SIGNIN_TOP.hidden = true;
-      if (STUDENT_BADGE) {
-        const label = user?.displayName || user?.email || "Student";
-        STUDENT_BADGE.textContent = `Student: ${label}`;
-        STUDENT_BADGE.title = label;
-        STUDENT_BADGE.hidden = false;
-      }
-      if (STUDENT_LOGOUT) STUDENT_LOGOUT.hidden = false;
       POSTFORM.hidden = true;
       MANAGE.hidden = true;
+      setTopAuthState("student", user);
       renderFeed();
     }
 
     function showSignedIn(user) {
       CURRENT_USER = user;
       PROMPT.hidden = true;
-      if (SIGNIN_TOP) SIGNIN_TOP.hidden = true;
-      if (STUDENT_BADGE) STUDENT_BADGE.hidden = true;
-      if (STUDENT_LOGOUT) STUDENT_LOGOUT.hidden = true;
       POSTFORM.hidden = false;
       MANAGE.hidden = false;
       if (WHO) WHO.textContent = user.displayName || user.email || "Admin";
+      setTopAuthState("admin", user);
       renderManage();
       renderFeed();
     }
 
     initMemoGuard({
-      onLoading: () => {
-        PROMPT.hidden = true;
-        POSTFORM.hidden = true;
-        MANAGE.hidden = true;
-        if (STUDENT_BADGE) STUDENT_BADGE.hidden = true;
-        if (STUDENT_LOGOUT) STUDENT_LOGOUT.hidden = true;
-      },
-      onDenied: (user) => {
-        if (user) showSignedInStudent(user);
-        else showSignedOut();
-      },
-      onAdmin: (user) => showSignedIn(user),
+      onLoading: showLoadingState,
+      onDenied: (user) => (user ? showSignedInStudent(user) : showSignedOut()),
+      onAdmin: showSignedIn,
     });
 
     function currentFilter() {
@@ -1178,6 +1190,7 @@
     function openDetail(id) {
       const p = POSTS.find(x => x.id === id);
       if (!p || !DETAIL || !DETAIL_BODY) return;
+      detailPostId = id;
       const esc = window.Bulletin.escapeHTML;
       const cat = p.category || "Announcements";
 
@@ -1207,6 +1220,7 @@
     }
 
     function closeDetail() {
+      detailPostId = null;
       DETAIL?.classList.remove("show");
       document.body.style.overflow = "";
     }
@@ -1396,24 +1410,18 @@
         catch { showToast("Copy link unavailable"); }
         return;
       }
-
       const embedBtn = e.target.closest?.("[data-load-embed]");
       if (embedBtn) {
         e.stopPropagation();
         const postId = embedBtn.dataset.loadEmbed;
-        if (LOADED_EMBEDS.has(postId)) {
-          LOADED_EMBEDS.delete(postId);
-        } else {
-          LOADED_EMBEDS.add(postId);
-        }
+        if (LOADED_EMBEDS.has(postId)) LOADED_EMBEDS.delete(postId);
+        else LOADED_EMBEDS.add(postId);
         renderFeed();
-        if (DETAIL?.classList.contains("show")) {
-          const openId = DETAIL_BODY?.querySelector("[data-like]")?.dataset?.like;
-          if (openId === postId) openDetail(postId);
+        if (DETAIL?.classList.contains("show") && detailPostId === postId) {
+          openDetail(postId);
         }
         return;
       }
-
       const readMore = e.target.closest?.("[data-readmore]");
       if (readMore) {
         e.stopPropagation();
@@ -1459,7 +1467,7 @@
     }
 
     LOGOUT?.addEventListener("click", handleLogout);
-    STUDENT_LOGOUT?.addEventListener("click", handleLogout);
+    TOP_LOGOUT?.addEventListener("click", handleLogout);
 
     window.addEventListener("pagehide", () => {
       if (unsubscribeFeed) unsubscribeFeed();
