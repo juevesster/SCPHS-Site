@@ -1,18 +1,14 @@
-// bulletin.js — Firestore-backed bulletin board store.
+// assets/js/bulletin.js — Firestore-backed bulletin board store.
 // Auth is handled by memo-guard.js (in bulletin.html).
-// This module only handles data operations. Rendered by the page's inline script.
 
 import { auth, db } from "./firebase-config.js";
 import {
-  collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
-  query, orderBy, serverTimestamp, writeBatch, increment
+  collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
+  query, orderBy, where, limit, serverTimestamp, writeBatch, increment, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const COLLECTION = "bulletins";
 
-// ------------------------------------------------------------
-// Helpers
-// ------------------------------------------------------------
 function requireUser() {
   const u = auth.currentUser;
   if (!u) throw new Error("Please sign in to post.");
@@ -21,15 +17,24 @@ function requireUser() {
 
 function escapeHTML(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({
-    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
 }
+
 function formatDate(iso) {
-  try { return new Date(iso).toLocaleString(); } catch { return ''; }
+  try {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? "" : d.toLocaleString();
+  } catch {
+    return "";
+  }
 }
+
 function truncate(s, n) {
-  return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  const str = String(s || "");
+  return str.length > n ? str.slice(0, n - 1) + "…" : str;
 }
+
 function fileToDataURL(file) {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
@@ -39,6 +44,17 @@ function fileToDataURL(file) {
   });
 }
 
+function sanitizeUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    return (parsed.protocol === "https:" || parsed.protocol === "http:") ? parsed.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
 function docToObj(snap) {
   const d = snap.data() || {};
   return {
@@ -46,6 +62,9 @@ function docToObj(snap) {
     text: d.text || "",
     category: d.category || "Announcements",
     image: d.image || null,
+    sourceUrl: sanitizeUrl(d.sourceUrl || ""),
+    source: d.source === "facebook" ? "facebook" : "manual",
+    externalId: d.externalId || "",
     author: d.author || "",
     authorUid: d.authorUid || "",
     likes: d.likes || 0,
@@ -54,24 +73,53 @@ function docToObj(snap) {
   };
 }
 
-// ------------------------------------------------------------
-// Public API (async)
-// ------------------------------------------------------------
+function buildFeedQuery() {
+  return query(collection(db, COLLECTION), orderBy("createdAt", "desc"));
+}
+
 async function list() {
-  const q = query(collection(db, COLLECTION), orderBy("createdAt", "desc"));
-  const snap = await getDocs(q);
+  const snap = await getDocs(buildFeedQuery());
   return snap.docs.map(docToObj);
 }
 
-async function add({ text, category, image }) {
+function subscribe(onData, onError) {
+  return onSnapshot(
+    buildFeedQuery(),
+    (snap) => {
+      onData(snap.docs.map(docToObj));
+    },
+    (err) => {
+      if (typeof onError === "function") onError(err);
+      else console.error("[bulletin] onSnapshot error:", err);
+    }
+  );
+}
+
+async function add({ text, category, image, sourceUrl = "", source = "manual", externalId = "" }) {
   const u = requireUser();
   const clean = String(text || "").trim();
   if (!clean) throw new Error("Write something first.");
 
+  const safeSourceUrl = sanitizeUrl(sourceUrl);
+  const cleanExtId = String(externalId || "").trim();
+
+  if (cleanExtId) {
+    const dupQuery = query(
+      collection(db, COLLECTION),
+      where("externalId", "==", cleanExtId),
+      limit(1)
+    );
+    const existing = await getDocs(dupQuery);
+    if (!existing.empty) return existing.docs[0].id;
+  }
+
   const ref = await addDoc(collection(db, COLLECTION), {
-    text: escapeHTML(clean),
+    text: clean,
     category: category || "Announcements",
     image: image || null,
+    sourceUrl: safeSourceUrl,
+    source: source === "facebook" || safeSourceUrl ? "facebook" : "manual",
+    externalId: cleanExtId,
     author: u.displayName || u.email || "user",
     authorUid: u.uid,
     likes: 0,
@@ -81,15 +129,22 @@ async function add({ text, category, image }) {
   return ref.id;
 }
 
-async function updatePost(id, { text, category }) {
+async function updatePost(id, { text, category, sourceUrl }) {
   requireUser();
   const clean = String(text || "").trim();
   if (!clean) throw new Error("Text cannot be empty.");
-  await updateDoc(doc(db, COLLECTION, id), {
-    text: escapeHTML(clean),
+
+  const patch = {
+    text: clean,
     category: category || "Announcements",
     updatedAt: serverTimestamp(),
-  });
+  };
+  if (sourceUrl !== undefined) {
+    const safeUrl = sanitizeUrl(sourceUrl);
+    patch.sourceUrl = safeUrl;
+    patch.source = safeUrl ? "facebook" : "manual";
+  }
+  await updateDoc(doc(db, COLLECTION, id), patch);
 }
 
 async function remove(id) {
@@ -108,14 +163,10 @@ async function removeAll() {
 }
 
 async function like(id) {
-  // Public — even signed-out visitors can like
   await updateDoc(doc(db, COLLECTION, id), { likes: increment(1) });
 }
 
-// ------------------------------------------------------------
-// Expose for the page's inline script
-// ------------------------------------------------------------
 window.Bulletin = {
-  list, add, updatePost, remove, removeAll, like,
-  escapeHTML, formatDate, truncate, fileToDataURL,
+  list, subscribe, add, updatePost, remove, removeAll, like,
+  escapeHTML, formatDate, truncate, fileToDataURL, sanitizeUrl,
 };
