@@ -646,6 +646,22 @@
       .bb-search-wrap { order: 3; max-width: 100%; width: 100%; }
       .bb-manage-title { max-width: 180px; }
     }
+
+    .bb-user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #e7f3ff;
+      color: var(--fb-brand);
+      font-size: 12.5px;
+      font-weight: 700;
+      max-width: 220px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   </style>
 </head>
 <body>
@@ -672,6 +688,8 @@
 
       <div class="bb-top-actions">
         <a class="btn outline small" href="index.html">Home</a>
+        <span class="bb-user-pill" id="bb-student-badge" hidden></span>
+        <button class="btn alt small" id="bb-student-logout" type="button" hidden>Logout</button>
         <a class="btn small" id="bb-signin-top" href="login.html">Sign in</a>
       </div>
     </div>
@@ -910,6 +928,9 @@
     let CURRENT_USER = null;
     let POSTS = [];
     let editingId = null;
+    const STUDENT_BADGE = $("bb-student-badge");
+    const STUDENT_LOGOUT = $("bb-student-logout");
+    const LOADED_EMBEDS = new Set();
     let unsubscribeFeed = null;
 
     const CATEGORY_ICONS = {
@@ -945,6 +966,24 @@
       CURRENT_USER = null;
       PROMPT.hidden = false;
       if (SIGNIN_TOP) SIGNIN_TOP.hidden = false;
+      if (STUDENT_BADGE) { STUDENT_BADGE.hidden = true; STUDENT_BADGE.textContent = ""; }
+      if (STUDENT_LOGOUT) STUDENT_LOGOUT.hidden = true;
+      POSTFORM.hidden = true;
+      MANAGE.hidden = true;
+      renderFeed();
+    }
+
+    function showSignedInStudent(user) {
+      CURRENT_USER = null;
+      PROMPT.hidden = true;
+      if (SIGNIN_TOP) SIGNIN_TOP.hidden = true;
+      if (STUDENT_BADGE) {
+        const label = user?.displayName || user?.email || "Student";
+        STUDENT_BADGE.textContent = `Student: ${label}`;
+        STUDENT_BADGE.title = label;
+        STUDENT_BADGE.hidden = false;
+      }
+      if (STUDENT_LOGOUT) STUDENT_LOGOUT.hidden = false;
       POSTFORM.hidden = true;
       MANAGE.hidden = true;
       renderFeed();
@@ -954,6 +993,8 @@
       CURRENT_USER = user;
       PROMPT.hidden = true;
       if (SIGNIN_TOP) SIGNIN_TOP.hidden = true;
+      if (STUDENT_BADGE) STUDENT_BADGE.hidden = true;
+      if (STUDENT_LOGOUT) STUDENT_LOGOUT.hidden = true;
       POSTFORM.hidden = false;
       MANAGE.hidden = false;
       if (WHO) WHO.textContent = user.displayName || user.email || "Admin";
@@ -962,8 +1003,17 @@
     }
 
     initMemoGuard({
-      onLoading: () => { PROMPT.hidden = true; POSTFORM.hidden = true; MANAGE.hidden = true; },
-      onDenied: () => showSignedOut(),
+      onLoading: () => {
+        PROMPT.hidden = true;
+        POSTFORM.hidden = true;
+        MANAGE.hidden = true;
+        if (STUDENT_BADGE) STUDENT_BADGE.hidden = true;
+        if (STUDENT_LOGOUT) STUDENT_LOGOUT.hidden = true;
+      },
+      onDenied: (user) => {
+        if (user) showSignedInStudent(user);
+        else showSignedOut();
+      },
       onAdmin: (user) => showSignedIn(user),
     });
 
@@ -1361,7 +1411,7 @@
         }
         return;
       }
-      
+
       const readMore = e.target.closest?.("[data-readmore]");
       if (readMore) {
         e.stopPropagation();
@@ -1400,11 +1450,14 @@
       finally { DELETE_ALL.disabled = false; }
     });
 
-    LOGOUT?.addEventListener("click", async () => {
+    async function handleLogout() {
       if (unsubscribeFeed) unsubscribeFeed();
       await memoSignOut();
       location.replace("bulletin.html");
-    });
+    }
+
+    LOGOUT?.addEventListener("click", handleLogout);
+    STUDENT_LOGOUT?.addEventListener("click", handleLogout);
 
     window.addEventListener("pagehide", () => {
       if (unsubscribeFeed) unsubscribeFeed();
