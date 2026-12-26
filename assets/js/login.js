@@ -1,6 +1,6 @@
 // login.js — SCPHS Portal authentication handlers
 // Handles: tab switching, sign-in, sign-up, password reset,
-// Protection password visibility, password strength, and login activity logging.
+// password visibility, password strength, and login activity logging.
 
 import { auth, db } from "./firebase-config.js";
 import {
@@ -31,8 +31,8 @@ const loginPassword = $("loginPassword");
 const signupName     = $("signupName");
 const signupEmail    = $("signupEmail");
 const signupPassword = $("signupPassword");
-const signupLrn      = $("signupLrn");      // 🆕 LRN Field
-const signupLrnField = $("signupLrnField"); // 🆕 LRN Field Container
+const signupLrn      = $("signupLrn");
+const signupLrnField = $("signupLrnField");
 
 const linkForgot = $("linkForgot");
 
@@ -89,12 +89,11 @@ document.querySelectorAll(".role-option").forEach(opt => {
     const input = opt.querySelector('input[type="radio"]');
     if (input) input.checked = true;
 
-    // 🆕 Show LRN field ONLY if Student is selected
     if (input && input.value === "student") {
       if (signupLrnField) signupLrnField.style.display = "block";
     } else {
       if (signupLrnField) signupLrnField.style.display = "none";
-      if (signupLrn) signupLrn.value = ""; // Clear it if they switch to Teacher
+      if (signupLrn) signupLrn.value = "";
     }
   });
 });
@@ -179,7 +178,6 @@ async function recordLoginEvent(user) {
     });
     sessionStorage.setItem(sessionKey, "1");
   } catch (err) {
-    // Non-blocking: do not prevent sign-in if audit log write fails
     console.warn("[login] Login audit log skipped:", err);
   }
 }
@@ -224,7 +222,7 @@ formSignup?.addEventListener("submit", async (e) => {
     const email    = signupEmail.value.trim();
     const password = signupPassword.value;
     const role     = document.querySelector('input[name="role"]:checked')?.value || "student";
-    const lrn      = signupLrn ? signupLrn.value.trim() : ""; // 🆕 Get LRN
+    const lrn      = signupLrn ? signupLrn.value.trim() : "";
 
     if (!name) {
       showMsg("Please enter your full name.", "error");
@@ -232,7 +230,6 @@ formSignup?.addEventListener("submit", async (e) => {
       return;
     }
 
-    // 🆕 Require LRN if they are a student
     if (role === "student" && !lrn) {
       showMsg("Please enter your LRN to link your account to your class.", "error");
       setLoading(btnSignup, false, "Create Account");
@@ -245,21 +242,19 @@ formSignup?.addEventListener("submit", async (e) => {
       return;
     }
 
-    // Create Firebase Auth account
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName: name });
 
-    // ⚠️ SECURITY: New accounts are ALWAYS "student".
+    // SECURITY: New accounts are restricted to "student" or "parent".
     // Teacher/admin roles are granted manually by admins via the pending queue.
-    // Determine role assignment
     const isParent = role === "parent";
     const assignedRole = isParent ? "parent" : "student";
-    const needsApproval = !isParent; // Parents don't need admin approval to view grades
+    const needsApproval = !isParent;
 
     await setDoc(doc(db, "users", cred.user.uid), {
-      name: name,
-      email: email,
-      lrn: isParent ? null : lrn,      // Only save LRN for students
+      name,
+      email,
+      lrn: isParent ? null : lrn,
       primaryRole: assignedRole,
       requestedRole: role,
       pendingApproval: needsApproval,
@@ -267,10 +262,9 @@ formSignup?.addEventListener("submit", async (e) => {
       createdAt: serverTimestamp(),
     }, { merge: true });
 
-    // Redirect to welcome questionnaire
+    const next = encodeURIComponent(getNextUrl());
     showMsg("Account created! Taking you to a quick setup…", "success");
-    setTimeout(() => location.href = "welcome.html", 700);
-
+    setTimeout(() => { location.href = `welcome.html?next=${next}`; }, 700);
   } catch (err) {
     console.error(err);
     let msg = "Sign up failed. Please try again.";
