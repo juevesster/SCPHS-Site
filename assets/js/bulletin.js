@@ -55,16 +55,91 @@ function sanitizeUrl(url) {
   }
 }
 
+function extractExternalId(url) {
+  if (!url) return "";
+  try {
+    const u = new URL(url);
+    const story = u.searchParams.get("story_fbid");
+    if (story) return story.trim();
+    const fbid = u.searchParams.get("fbid");
+    if (fbid) return fbid.trim();
+    const match = u.pathname.match(/\/(posts|videos|reel|reels|photos)\/([^/?#]+)/i);
+    return match ? match[2] : "";
+  } catch {
+    return "";
+  }
+}
+
+function parseFacebookInput(raw, fallbackHeight = 734) {
+  const input = String(raw || "").trim();
+  const safeFallbackH = Math.min(1400, Math.max(360, Number(fallbackHeight) || 734));
+  if (!input) {
+    return { sourceUrl: "", embedSrc: "", embedHeight: safeFallbackH, externalId: "" };
+  }
+
+  const srcMatch = input.match(/src=["']([^"']*facebook\.com\/plugins\/post\.php[^"']*)["']/i);
+  const heightMatch = input.match(/\bheight=["']?(\d{3,4})["']?/i);
+  const candidate = srcMatch ? srcMatch[1] : input;
+  const embedHeight = heightMatch
+    ? Math.min(1400, Math.max(360, Number(heightMatch[1])))
+    : safeFallbackH;
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return { sourceUrl: "", embedSrc: "", embedHeight, externalId: "" };
+    }
+
+    if (parsed.pathname.endsWith("/plugins/post.php")) {
+      const innerHref = sanitizeUrl(parsed.searchParams.get("href") || "");
+      // Enforce width=500 max per Meta plugin spec while preserving show_text
+      const params = new URLSearchParams(parsed.searchParams);
+      if (!params.get("href") && innerHref) params.set("href", innerHref);
+      const w = Number(params.get("width") || 500);
+      params.set("width", String(Math.min(500, Math.max(350, Number.isFinite(w) ? w : 500))));
+      if (!params.has("show_text")) params.set("show_text", "true");
+      const embedSrc = `https://www.facebook.com/plugins/post.php?${params.toString()}`;
+      const sourceUrl = innerHref || embedSrc;
+      return {
+        sourceUrl,
+        embedSrc,
+        embedHeight,
+        externalId: extractExternalId(sourceUrl),
+      };
+    }
+
+    const sourceUrl = sanitizeUrl(parsed.toString());
+    const embedSrc = sourceUrl
+      ? `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(sourceUrl)}&show_text=true&width=500`
+      : "";
+    return {
+      sourceUrl,
+      embedSrc,
+      embedHeight,
+      externalId: extractExternalId(sourceUrl),
+    };
+  } catch {
+    return { sourceUrl: "", embedSrc: "", embedHeight, externalId: "" };
+  }
+}
+
 function docToObj(snap) {
   const d = snap.data() || {};
+  const parsed = parseFacebookInput(d.embedSrc || d.sourceUrl || "", d.embedHeight || 734);
+  const sourceUrl = sanitizeUrl(d.sourceUrl || "") || parsed.sourceUrl;
+  const embedSrc = sanitizeUrl(d.embedSrc || "") || parsed.embedSrc;
+  const embedHeight = Math.min(1400, Math.max(360, Number(d.embedHeight) || parsed.embedHeight || 734));
+
   return {
     id: snap.id,
     text: d.text || "",
     category: d.category || "Announcements",
     image: d.image || null,
-    sourceUrl: sanitizeUrl(d.sourceUrl || ""),
-    source: d.source === "facebook" ? "facebook" : "manual",
-    externalId: d.externalId || "",
+    sourceUrl,
+    embedSrc,
+    embedHeight,
+    source: d.source === "facebook" || !!embedSrc || !!sourceUrl ? "facebook" : "manual",
+    externalId: d.externalId || parsed.externalId || "",
     author: d.author || "",
     authorUid: d.authorUid || "",
     likes: d.likes || 0,
@@ -85,9 +160,7 @@ async function list() {
 function subscribe(onData, onError) {
   return onSnapshot(
     buildFeedQuery(),
-    (snap) => {
-      onData(snap.docs.map(docToObj));
-    },
+    (snap) => onData(snap.docs.map(docToObj)),
     (err) => {
       if (typeof onError === "function") onError(err);
       else console.error("[bulletin] onSnapshot error:", err);
@@ -95,13 +168,25 @@ function subscribe(onData, onError) {
   );
 }
 
-async function add({ text, category, image, sourceUrl = "", source = "manual", externalId = "" }) {
+async function add({
+  text,
+  category,
+  image,
+  sourceUrl = "",
+  embedSrc = "",
+  embedHeight = 734,
+  source = "manual",
+  externalId = "",
+}) {
   const u = requireUser();
-  const clean = String(text || "").trim();
-  if (!clean) throw new Error("Write something first.");
+  const rawEmbedInput = embedSrc || sourceUrl;
+  const parsed = parseFacebookInput(rawEmbedInput, embedHeight);
+  const cleanText = String(text || "").trim() || (parsed.sourceUrl ? "Facebook Event / Announcement" : "");
+  if (!cleanText) throw new Error("Write something or paste a Facebook embed/link first.");
 
-  const safeSourceUrl = sanitizeUrl(sourceUrl);
-  const cleanExtId = String(externalId || "").trim();
+  const safeSourceUrl = sanitizeUrl(sourceUrl) || parsed.sourceUrl;
+  const safeEmbedSrc = sanitizeUrl(embedSrc) || parsed.embedSrc;
+  const cleanExtId = String(externalId || parsed.externalId || "").trim();
 
   if (cleanExtId) {
     const dupQuery = query(
@@ -114,11 +199,13 @@ async function add({ text, category, image, sourceUrl = "", source = "manual", e
   }
 
   const ref = await addDoc(collection(db, COLLECTION), {
-    text: clean,
+    text: cleanText,
     category: category || "Announcements",
     image: image || null,
     sourceUrl: safeSourceUrl,
-    source: source === "facebook" || safeSourceUrl ? "facebook" : "manual",
+    embedSrc: safeEmbedSrc,
+    embedHeight: parsed.embedHeight,
+    source: source === "facebook" || !!safeEmbedSrc || !!safeSourceUrl ? "facebook" : "manual",
     externalId: cleanExtId,
     author: u.displayName || u.email || "user",
     authorUid: u.uid,
@@ -129,7 +216,7 @@ async function add({ text, category, image, sourceUrl = "", source = "manual", e
   return ref.id;
 }
 
-async function updatePost(id, { text, category, sourceUrl }) {
+async function updatePost(id, { text, category, sourceUrl, embedSrc, embedHeight }) {
   requireUser();
   const clean = String(text || "").trim();
   if (!clean) throw new Error("Text cannot be empty.");
@@ -139,11 +226,18 @@ async function updatePost(id, { text, category, sourceUrl }) {
     category: category || "Announcements",
     updatedAt: serverTimestamp(),
   };
-  if (sourceUrl !== undefined) {
-    const safeUrl = sanitizeUrl(sourceUrl);
-    patch.sourceUrl = safeUrl;
-    patch.source = safeUrl ? "facebook" : "manual";
+
+  if (sourceUrl !== undefined || embedSrc !== undefined) {
+    const parsed = parseFacebookInput(embedSrc || sourceUrl || "", embedHeight || 734);
+    const safeSourceUrl = sanitizeUrl(sourceUrl) || parsed.sourceUrl;
+    const safeEmbedSrc = sanitizeUrl(embedSrc) || parsed.embedSrc;
+    patch.sourceUrl = safeSourceUrl;
+    patch.embedSrc = safeEmbedSrc;
+    patch.embedHeight = parsed.embedHeight;
+    patch.source = safeEmbedSrc || safeSourceUrl ? "facebook" : "manual";
+    if (parsed.externalId) patch.externalId = parsed.externalId;
   }
+
   await updateDoc(doc(db, COLLECTION, id), patch);
 }
 
@@ -168,5 +262,5 @@ async function like(id) {
 
 window.Bulletin = {
   list, subscribe, add, updatePost, remove, removeAll, like,
-  escapeHTML, formatDate, truncate, fileToDataURL, sanitizeUrl,
+  escapeHTML, formatDate, truncate, fileToDataURL, sanitizeUrl, parseFacebookInput,
 };

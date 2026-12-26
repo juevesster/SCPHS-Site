@@ -223,19 +223,21 @@
       flex-wrap: wrap;
       margin-bottom: 10px;
     }
-    .bb-url-input {
+    .bb-embed-input {
       width: 100%;
+      min-height: 62px;
       padding: 9px 12px;
       border: 1px solid #d1d5db;
       border-radius: 8px;
-      font-family: inherit;
-      font-size: 13.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      resize: vertical;
       outline: none;
     }
-    .bb-url-input:focus { border-color: var(--fb-brand-2); }
+    .bb-embed-input:focus { border-color: var(--fb-brand-2); }
     .bb-postform textarea {
       width: 100%;
-      min-height: 92px;
+      min-height: 86px;
       padding: 12px 14px;
       border: 1px solid #e4e6eb;
       border-radius: 10px;
@@ -274,10 +276,7 @@
     }
 
     /* ---------- Facebook-Style Feed Post ---------- */
-    .bb-feed {
-      display: grid;
-      gap: 14px;
-    }
+    .bb-feed { display: grid; gap: 14px; }
     .bb-card {
       background: var(--fb-card);
       border: 1px solid #e4e6eb;
@@ -378,6 +377,36 @@
       display: block;
     }
 
+    .bb-fb-embed {
+      padding: 0 16px 12px;
+    }
+    .bb-fb-frame {
+      width: 100%;
+      max-width: 500px;
+      display: block;
+      margin: 0 auto;
+      border: 1px solid #e4e6eb;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #f8fafc;
+    }
+    .bb-fb-note {
+      max-width: 500px;
+      margin: 8px auto 0;
+      font-size: 12.5px;
+      color: var(--fb-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .bb-fb-note a {
+      color: var(--fb-blue);
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .bb-fb-note a:hover { text-decoration: underline; }
+
     .bb-post-stats {
       padding: 8px 16px;
       display: flex;
@@ -422,17 +451,6 @@
     }
     .bb-action-btn:hover { background: var(--fb-hover); color: #1c1e21; }
 
-    .bb-source-row {
-      padding: 0 16px 12px;
-      font-size: 13px;
-    }
-    .bb-source-row a {
-      color: var(--fb-blue);
-      font-weight: 700;
-      text-decoration: none;
-    }
-    .bb-source-row a:hover { text-decoration: underline; }
-
     .bb-admin-bar {
       display: flex;
       justify-content: flex-end;
@@ -471,7 +489,7 @@
     }
     .side-link:hover { background: var(--fb-hover); color: var(--fb-brand); }
     .fb-plugin-wrap {
-      min-height: 240px;
+      min-height: 220px;
       overflow: hidden;
       border-radius: 8px;
     }
@@ -541,7 +559,7 @@
       overflow-y: auto;
       box-shadow: 0 24px 48px rgba(0, 0, 0, 0.28);
     }
-    .bb-dialog__panel { padding: 18px; max-width: 560px; }
+    .bb-dialog__panel { padding: 18px; max-width: 580px; }
     .bb-dialog__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
     .bb-detail__head {
       padding: 14px 18px;
@@ -552,6 +570,7 @@
       position: sticky;
       top: 0;
       background: #fff;
+      z-index: 2;
     }
     .bb-detail__close {
       background: var(--fb-bg);
@@ -602,38 +621,6 @@
     @media (max-width: 600px) {
       .bb-search-wrap { order: 3; max-width: 100%; width: 100%; }
       .bb-manage-title { max-width: 180px; }
-    }
-
-    /* ---------- Embedded Facebook Post ---------- */
-    .bb-fb-embed {
-      padding: 0 16px 12px;
-    }
-    .bb-fb-embed .fb-post {
-      width: 100%;
-    }
-    .bb-fb-fallback {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid #dbeafe;
-      background: #f8fafc;
-      font-size: 13px;
-      color: #334155;
-    }
-    .bb-fb-fallback a {
-      color: var(--fb-blue);
-      font-weight: 700;
-      text-decoration: none;
-    }
-    .bb-fb-fallback a:hover { text-decoration: underline; }
-    .bb-fb-note {
-      font-size: 12px;
-      color: var(--fb-muted);
-      margin-top: 6px;
     }
   </style>
 </head>
@@ -722,18 +709,18 @@
         </div>
 
         <div class="bb-composer-row">
-          <input id="bb-source-url" class="bb-url-input" type="url"
-            placeholder="Optional Facebook post URL (https://www.facebook.com/...)" />
+          <textarea id="bb-embed-input" class="bb-embed-input"
+            placeholder='Paste Facebook Embed Post <iframe> code or post URL here (auto-extracts sourceUrl, embedSrc, height, and ID)'></textarea>
         </div>
 
-        <textarea id="bb-text" placeholder="What's the latest announcement or event at SCPHS?"></textarea>
+        <textarea id="bb-text" placeholder="Searchable headline or summary (e.g., Brigada Eskwela, GAD Orientation)…"></textarea>
 
         <div class="bb-preview-wrap" id="bb-preview-wrap">
           <img id="bb-preview" alt="Attachment preview" />
         </div>
 
         <div class="bb-composer-foot">
-          <span class="bb-meta">Tip: Clear landscape photos look best in the feed.</span>
+          <span class="bb-meta">Tip: Pasting Facebook's Embed Post code renders the full event inside the feed.</span>
           <div style="display:flex;gap:8px;">
             <button id="bb-clear-btn" type="button" class="btn alt small">Clear</button>
             <button id="bb-post-btn" type="button" class="btn">Publish Post</button>
@@ -772,10 +759,7 @@
                data-tabs="timeline"
                data-width="288"
                data-height="420"
-               data-small-header="true"
-               data-adapt-container-width="true"
-               data-hide-cover="false"
-               data-show-facepile="false">
+               data-adapt-container-width="true">
             <blockquote cite="https://www.facebook.com/p/Santa-Cruz-Pingkian-High-School-Official-61554495084090/"
                         class="fb-xfbml-parse-ignore">
               <a href="https://www.facebook.com/p/Santa-Cruz-Pingkian-High-School-Official-61554495084090/">
@@ -807,10 +791,9 @@
         <option>Accomplishments</option>
         <option>Sports</option>
       </select>
-      <textarea id="bb-edit-text" style="width:100%;min-height:120px;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-family:inherit;font-size:14.5px;"></textarea>
-      <input id="bb-edit-source-url" class="bb-url-input" type="url"
-        placeholder="Optional Facebook post URL (https://www.facebook.com/...)"
-        style="margin-top:10px;" />
+      <textarea id="bb-edit-text" style="width:100%;min-height:110px;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-family:inherit;font-size:14.5px;"></textarea>
+      <textarea id="bb-edit-embed" class="bb-embed-input" style="margin-top:10px;"
+        placeholder="Facebook Embed Post <iframe> code or post URL"></textarea>
       <div class="bb-dialog__actions">
         <button id="bb-edit-cancel" class="btn alt" type="button">Cancel</button>
         <button id="bb-edit-save" class="btn" type="button">Save Changes</button>
@@ -823,10 +806,10 @@
     <div class="bb-dialog__panel">
       <h3 id="bb-import-title" style="margin:0 0 6px;color:#0f2b4f;">Import Announcements (JSON)</h3>
       <p class="bb-meta" style="margin:0 0 10px;">
-        Paste a JSON array of objects with <code>text</code>, optional <code>category</code>, <code>sourceUrl</code>, and <code>externalId</code>.
+        Paste a JSON array using the <code>bulletins</code> schema (<code>text</code>, <code>category</code>, <code>sourceUrl</code>/<code>embedSrc</code>, <code>embedHeight</code>, <code>externalId</code>).
       </p>
-      <textarea id="bb-import-json" style="width:100%;min-height:150px;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-family:monospace;font-size:13px;"
-        placeholder='[{"text":"Brigada Eskwela schedule...","category":"Events","sourceUrl":"https://www.facebook.com/...","externalId":"fb-101"}]'></textarea>
+      <textarea id="bb-import-json" style="width:100%;min-height:160px;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-family:monospace;font-size:12.5px;"
+        placeholder='[{"text":"SCPHS UNITED IN PURPLE","category":"Events","embedSrc":"https://www.facebook.com/plugins/post.php?...","embedHeight":734,"externalId":"pfbid0..."}]'></textarea>
       <div class="bb-dialog__actions">
         <button id="bb-import-cancel" class="btn alt" type="button">Cancel</button>
         <button id="bb-import-save" class="btn" type="button">Import Posts</button>
@@ -873,7 +856,7 @@
     const FILTERS = $("bb-filters");
 
     const CAT = $("bb-category");
-    const SOURCE_URL = $("bb-source-url");
+    const EMBED_IN = $("bb-embed-input");
     const TEXT = $("bb-text");
     const CHAR_COUNT = $("bb-char-count");
     const IMG_IN = $("bb-image-input");
@@ -885,7 +868,7 @@
     const DLG = $("bb-edit-dialog");
     const DLG_TEXT = $("bb-edit-text");
     const DLG_CAT = $("bb-edit-category");
-    const DLG_SOURCE_URL = $("bb-edit-source-url");
+    const DLG_EMBED = $("bb-edit-embed");
     const DLG_CANCEL = $("bb-edit-cancel");
     const DLG_SAVE = $("bb-edit-save");
 
@@ -913,61 +896,6 @@
       Sports: "⚽",
     };
     const iconFor = cat => CATEGORY_ICONS[cat] || "📌";
-
-
-    function isSpecificFbPostUrl(url) {
-      const safe = window.Bulletin.sanitizeUrl(url);
-      if (!safe) return false;
-      try {
-        const u = new URL(safe);
-        const host = u.hostname.replace(/^www\.|^m\.|^web\./, "");
-        if (host !== "facebook.com" && host !== "fb.watch") return false;
-        // Skip bare profile/page URLs that cannot render as an Embedded Post
-        if (u.pathname === "/profile.php" && !u.searchParams.has("story_fbid")) return false;
-        if (u.pathname === "/" || u.pathname === "") return false;
-        return (
-          host === "fb.watch" ||
-          /\/(posts|videos|reel|reels|photo|photos|permalink\.php|story\.php|share)/i.test(u.pathname) ||
-          u.searchParams.has("story_fbid") ||
-          u.searchParams.has("fbid")
-        );
-      } catch {
-        return false;
-      }
-    }
-
-    function buildFacebookEmbed(sourceUrl) {
-      const safe = window.Bulletin.sanitizeUrl(sourceUrl);
-      if (!safe) return "";
-      const esc = window.Bulletin.escapeHTML;
-
-      // Non-post links (e.g. Page URL or external link) get a clean fallback card
-      if (!isSpecificFbPostUrl(safe)) {
-        return `
-          <div class="bb-fb-embed">
-            <div class="bb-fb-fallback">
-              <span>📘 Linked Facebook Page</span>
-              <a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">Open on Facebook ↗</a>
-            </div>
-          </div>`;
-      }
-
-      // Specific post permalink gets Meta's official Embedded Post + graceful fallback
-      return `
-        <div class="bb-fb-embed">
-          <div class="fb-post" data-href="${esc(safe)}" data-width="auto" data-show-text="true">
-            <blockquote cite="${esc(safe)}" class="fb-xfbml-parse-ignore">
-              <div class="bb-fb-fallback">
-                <span>📘 Facebook post preview unavailable or blocked by browser.</span>
-                <a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">View Original Facebook Post ↗</a>
-              </div>
-            </blockquote>
-          </div>
-          <div class="bb-fb-note">
-            If the preview stays blank, <a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">open it directly on Facebook ↗</a>.
-          </div>
-        </div>`;
-    }
 
     function showToast(msg) {
       if (!TOAST) return;
@@ -1020,6 +948,33 @@
       return active ? active.dataset.filter : "All";
     }
 
+    function buildEmbedBlock(p) {
+      const esc = window.Bulletin.escapeHTML;
+      const embedSrc = window.Bulletin.sanitizeUrl(p.embedSrc);
+      const sourceUrl = window.Bulletin.sanitizeUrl(p.sourceUrl);
+      const height = Math.min(1400, Math.max(360, Number(p.embedHeight) || 734));
+
+      if (!embedSrc && !sourceUrl) return "";
+
+      return `
+        <div class="bb-fb-embed">
+          ${embedSrc ? `
+            <iframe class="bb-fb-frame"
+              src="${esc(embedSrc)}"
+              height="${height}"
+              scrolling="no"
+              frameborder="0"
+              allowfullscreen="true"
+              allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+              loading="lazy"></iframe>
+          ` : ""}
+          <div class="bb-fb-note">
+            <span>${embedSrc ? "Embedded from official Facebook Page" : "Linked Facebook announcement"}</span>
+            ${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">📘 Open on Facebook ↗</a>` : ""}
+          </div>
+        </div>`;
+    }
+
     function buildFacebookCard(p) {
       const hasImg = !!p.image;
       const plain = p.text || "";
@@ -1027,7 +982,6 @@
       const needsReadMore = plain.length > 320;
       const cat = p.category || "Announcements";
       const esc = window.Bulletin.escapeHTML;
-      const safeSource = window.Bulletin.sanitizeUrl(p.sourceUrl);
 
       return `
         <article class="bb-card" data-id="${esc(p.id)}">
@@ -1053,6 +1007,8 @@
 
           ${hasImg ? `<div class="bb-post-media" data-readmore="${esc(p.id)}"><img src="${esc(p.image)}" alt="" loading="lazy" /></div>` : ""}
 
+          ${buildEmbedBlock(p)}
+
           <div class="bb-post-stats">
             <span><span class="bb-reaction-dot">👍</span> ${Number(p.likes || 0)}</span>
             <span>${esc(window.Bulletin.formatDate(p.dateISO))}</span>
@@ -1063,8 +1019,6 @@
             <button class="bb-action-btn" data-readmore="${esc(p.id)}" type="button">📖 View Full Post</button>
             <button class="bb-action-btn" data-share="${esc(p.id)}" type="button">↗ Share</button>
           </div>
-
-          ${safeSource ? buildFacebookEmbed(safeSource) : ""}
 
           ${CURRENT_USER ? `
             <div class="bb-admin-bar">
@@ -1088,7 +1042,6 @@
       if (!FEED) return;
       const term = (SEARCH?.value || "").toLowerCase().trim();
       const cat = currentFilter();
-      const esc = window.Bulletin.escapeHTML;
 
       const filtered = POSTS.filter(p => {
         const okCat = cat === "All" || p.category === cat;
@@ -1105,10 +1058,6 @@
       }
 
       FEED.innerHTML = filtered.map(buildFacebookCard).join("");
-      if (window.FB && window.FB.XFBML && typeof window.FB.XFBML.parse === "function") {
-        window.FB.XFBML.parse(FEED);
-      }
-      void esc;
     }
 
     function renderManage() {
@@ -1137,7 +1086,6 @@
       if (!p || !DETAIL || !DETAIL_BODY) return;
       const esc = window.Bulletin.escapeHTML;
       const cat = p.category || "Announcements";
-      const safeSource = window.Bulletin.sanitizeUrl(p.sourceUrl);
 
       DETAIL_BODY.innerHTML = `
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
@@ -1153,11 +1101,7 @@
         </div>
         ${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy" />` : ""}
         <div class="bb-detail__text">${esc(p.text || "")}</div>
-        ${safeSource ? `
-          <div style="margin-top:12px;">
-            <a href="${esc(safeSource)}" target="_blank" rel="noopener noreferrer" style="color:#1877f2;font-weight:700;text-decoration:none;">📘 View Original Facebook Post ↗</a>
-          </div>
-        ` : ""}
+        <div style="margin-top:12px;">${buildEmbedBlock(p)}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid #e4e6eb;">
           <button class="btn" data-like="${esc(p.id)}" type="button">👍 Like (${Number(p.likes || 0)})</button>
           <button class="btn alt" data-share="${esc(p.id)}" type="button">↗ Copy Link</button>
@@ -1179,7 +1123,7 @@
       editingId = id;
       DLG_TEXT.value = p.text || "";
       DLG_CAT.value = p.category || "Announcements";
-      DLG_SOURCE_URL.value = p.sourceUrl || "";
+      DLG_EMBED.value = p.embedSrc || p.sourceUrl || "";
       DLG.classList.add("show");
     }
 
@@ -1217,11 +1161,12 @@
 
     POST_BTN?.addEventListener("click", async () => {
       if (!CURRENT_USER) return;
-      const text = (TEXT?.value || "").trim();
+      const rawEmbed = (EMBED_IN?.value || "").trim();
+      const parsed = window.Bulletin.parseFacebookInput(rawEmbed);
+      const text = (TEXT?.value || "").trim() || (parsed.sourceUrl ? "Facebook Event / Announcement" : "");
       const cat = CAT?.value || "Announcements";
-      const sourceUrl = (SOURCE_URL?.value || "").trim();
       const img = (PREV && PREV.src && PREV_WRAP.style.display !== "none") ? PREV.src : null;
-      if (!text) { alert("Write something first."); return; }
+      if (!text && !parsed.embedSrc) { alert("Write something or paste a Facebook embed code first."); return; }
 
       POST_BTN.disabled = true;
       try {
@@ -1229,11 +1174,14 @@
           text,
           category: cat,
           image: img,
-          sourceUrl,
-          source: sourceUrl ? "facebook" : "manual",
+          sourceUrl: parsed.sourceUrl,
+          embedSrc: parsed.embedSrc,
+          embedHeight: parsed.embedHeight,
+          externalId: parsed.externalId,
+          source: parsed.embedSrc || parsed.sourceUrl ? "facebook" : "manual",
         });
         if (TEXT) TEXT.value = "";
-        if (SOURCE_URL) SOURCE_URL.value = "";
+        if (EMBED_IN) EMBED_IN.value = "";
         if (CHAR_COUNT) CHAR_COUNT.textContent = "0 chars";
         if (PREV) PREV.removeAttribute("src");
         if (PREV_WRAP) PREV_WRAP.style.display = "none";
@@ -1248,7 +1196,7 @@
 
     CLEAR_BTN?.addEventListener("click", () => {
       if (TEXT) TEXT.value = "";
-      if (SOURCE_URL) SOURCE_URL.value = "";
+      if (EMBED_IN) EMBED_IN.value = "";
       if (CHAR_COUNT) CHAR_COUNT.textContent = "0 chars";
       if (PREV) PREV.removeAttribute("src");
       if (PREV_WRAP) PREV_WRAP.style.display = "none";
@@ -1280,13 +1228,21 @@
       try {
         let imported = 0;
         for (const item of items) {
-          if (!item || !String(item.text || "").trim()) continue;
+          if (!item) continue;
+          const parsed = window.Bulletin.parseFacebookInput(
+            item.embedSrc || item.embedCode || item.sourceUrl || "",
+            item.embedHeight || 734
+          );
+          const text = String(item.text || "").trim() || (parsed.sourceUrl ? "Facebook Event / Announcement" : "");
+          if (!text && !parsed.embedSrc) continue;
           await window.Bulletin.add({
-            text: item.text,
+            text,
             category: item.category || "Announcements",
             image: item.image || null,
-            sourceUrl: item.sourceUrl || "",
-            externalId: item.externalId || "",
+            sourceUrl: item.sourceUrl || parsed.sourceUrl,
+            embedSrc: item.embedSrc || parsed.embedSrc,
+            embedHeight: item.embedHeight || parsed.embedHeight,
+            externalId: item.externalId || parsed.externalId,
             source: "facebook",
           });
           imported += 1;
@@ -1359,11 +1315,14 @@
 
     DLG_SAVE?.addEventListener("click", async () => {
       if (editingId == null) return closeDialog();
+      const parsed = window.Bulletin.parseFacebookInput(DLG_EMBED.value || "");
       try {
         await window.Bulletin.updatePost(editingId, {
           text: DLG_TEXT.value,
           category: DLG_CAT.value,
-          sourceUrl: DLG_SOURCE_URL.value.trim(),
+          sourceUrl: parsed.sourceUrl,
+          embedSrc: parsed.embedSrc,
+          embedHeight: parsed.embedHeight,
         });
         closeDialog();
         showToast("Post updated");
