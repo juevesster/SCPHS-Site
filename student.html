@@ -458,53 +458,66 @@
           }
 
           if (CLASS_INFO && STUDENT_INFO) {
-            const progSnap = await getDocs(collection(db, "classes", CLASS_INFO.id, "program"));
-            const subjects = [...new Set(progSnap.docs.map(d => d.data().subject).filter(Boolean))];
-            
-            for (const subjCode of subjects) {
-              let subjName = subjCode;
+  const progSnap = await getDocs(collection(db, "classes", CLASS_INFO.id, "program"));
+  const subjects = [...new Set(progSnap.docs.map(d => d.data().subject).filter(Boolean))];
 
-              if (!isValidDocId(subjCode)) {
-                SKIPPED_SUBJECTS.push(subjCode);
-                GRADES.push({ subject: subjName, q1: null });
-                continue;
-              }
+  const classLbl = String(CLASS_INFO.classLabel || CLASS_INFO.gradeLevel || "").toLowerCase();
+  const syLbl = String(CLASS_INFO.schoolYear || "");
+  const isDO009ThreeTerm = /grade\s*12|\b12\b/.test(classLbl) && /2026/.test(syLbl);
+  const ACTIVE_TERMS = isDO009ThreeTerm ? ["1", "2", "3"] : ["1", "2", "3", "4"];
 
-              try {
-                const subjSnap = await getDoc(doc(db, "subjects", subjCode));
-                if (subjSnap.exists()) subjName = subjSnap.data().displayName || subjCode;
-              } catch {}
+  for (const subjCode of subjects) {
+    let subjName = subjCode;
 
-              try {
-                const ecrDoc = await getDoc(doc(db, "classes", CLASS_INFO.id, "ecr", subjCode));
-                if (ecrDoc.exists()) {
-                  const ecrData = ecrDoc.data();
-                  const term1Status = ecrData.terms?.["1"]?.status;
-                  
-                  if (term1Status === "approved") {
-                    const scoreSnap = await getDoc(doc(db, "classes", CLASS_INFO.id, "ecr", subjCode, "terms", "1", "scores", STUDENT_INFO.id));
-                    if (scoreSnap.exists()) {
-                      const data = scoreSnap.data();
-                      if (data.computed && data.computed.termGrade && !isNaN(data.computed.termGrade)) {
-                        GRADES.push({ subject: subjName, q1: Number(data.computed.termGrade) });
-                      } else {
-                        GRADES.push({ subject: subjName, q1: null });
-                      }
-                    } else {
-                      GRADES.push({ subject: subjName, q1: null });
-                    }
-                  } else {
-                    GRADES.push({ subject: subjName, q1: null }); 
-                  }
-                } else {
-                  GRADES.push({ subject: subjName, q1: null });
-                }
-              } catch (subjErr) {
-                console.warn("Skipping subject grade lookup:", subjCode, subjErr);
-                GRADES.push({ subject: subjName, q1: null });
+    if (!isValidDocId(subjCode)) {
+      SKIPPED_SUBJECTS.push(subjCode);
+      GRADES.push({ subject: subjName, q1: null });
+      continue;
+    }
+
+    try {
+      const subjSnap = await getDoc(doc(db, "subjects", subjCode));
+      if (subjSnap.exists()) subjName = subjSnap.data().displayName || subjCode;
+    } catch {}
+
+    try {
+      const ecrDoc = await getDoc(doc(db, "classes", CLASS_INFO.id, "ecr", subjCode));
+      if (ecrDoc.exists()) {
+        const termValues = [];
+        for (const termKey of ACTIVE_TERMS) {
+          try {
+            const scoreSnap = await getDoc(
+              doc(db, "classes", CLASS_INFO.id, "ecr", subjCode, "terms", termKey, "scores", STUDENT_INFO.id)
+            );
+            if (scoreSnap.exists()) {
+              const data = scoreSnap.data();
+              if (data.computed && data.computed.termGrade && !isNaN(data.computed.termGrade)) {
+                termValues.push(Number(data.computed.termGrade));
               }
             }
-          }
+          } catch (_) {}
+        }
+
+        if (termValues.length > 0) {
+          GRADES.push({
+            subject: subjName,
+            q1: termValues[0] ?? null,
+            q2: termValues[1] ?? null,
+            q3: termValues[2] ?? null,
+            q4: isDO009ThreeTerm ? null : (termValues[3] ?? null)
+          });
+        } else {
+          GRADES.push({ subject: subjName, q1: null });
+        }
+      } else {
+        GRADES.push({ subject: subjName, q1: null });
+      }
+    } catch (subjErr) {
+      console.warn("Skipping subject grade lookup:", subjCode, subjErr);
+      GRADES.push({ subject: subjName, q1: null });
+    }
+  }
+}
 
           if (CLASS_INFO) {
             await loadMyExams(CLASS_INFO.id);
