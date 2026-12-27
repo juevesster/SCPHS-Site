@@ -54,8 +54,12 @@ export async function saveCareerAssessment({
 }
 
 /**
- * Multi-source lookup so existing students (saved in career_student_profiles
- * or inline on their class student doc) still show in enrollment / LIS / SF1.
+ * Multi-source lookup:
+ * 1. students_career/{lrn}
+ * 2. students_career/{studentDocId}
+ * 3. classes/{classId}/students/{studentDocId} inline fields
+ * 4. enrollment_index/{studentDocId}
+ * 5. career_student_profiles/{uid} via users.lrn / users.email lookup
  */
 export async function getCareerByLRN(lrn, studentDocId = "", classId = "") {
   const keys = [lrn, studentDocId].filter(Boolean);
@@ -71,7 +75,6 @@ export async function getCareerByLRN(lrn, studentDocId = "", classId = "") {
     } catch (_) {}
   }
 
-  // Fallback 1: inline fields on classes/{classId}/students/{studentDocId}
   if (classId && studentDocId) {
     try {
       const sSnap = await getDoc(doc(db, "classes", classId, "students", studentDocId));
@@ -94,7 +97,6 @@ export async function getCareerByLRN(lrn, studentDocId = "", classId = "") {
     } catch (_) {}
   }
 
-  // Fallback 2: enrollment_index/{studentDocId}
   if (studentDocId) {
     try {
       const eSnap = await getDoc(doc(db, "enrollment_index", studentDocId));
@@ -115,7 +117,7 @@ export async function getCareerByLRN(lrn, studentDocId = "", classId = "") {
     } catch (_) {}
   }
 
-  // Fallback 3: career_student_profiles/{uid} via users lookup by LRN/email
+  // Fallback to career_student_profiles/{uid} via users lookup
   if (lrn) {
     try {
       const uQ = query(collection(db, "users"), where("lrn", "==", String(lrn).trim()));

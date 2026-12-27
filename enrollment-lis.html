@@ -534,18 +534,18 @@
 
       // Also hydrate career records from students_career/{lrn} for any learner missing inline career fields
       await Promise.all(LEARNERS.map(async (r) => {
-        if (!r.riasecTop && !r.recommendedCareers?.length && r.lrn) {
-          const rec = await getCareerByLRN(r.lrn, r.docId);
-          if (rec) {
-            r.riasecTop = rec.riasecTop || "";
-            r.miTop = rec.miTop || [];
-            r.careerGoal = r.careerGoal || rec.careerGoal || "";
-            r.careerTrack = r.careerTrack || rec.careerTrack || "";
-            r.careerInterpretation = r.careerInterpretation || rec.careerInterpretation || "";
-            r.recommendedCareers = rec.recommendedCareers || [];
-          }
-        }
-      }));
+  if (!r.riasecTop && !r.recommendedCareers?.length && r.lrn) {
+    const rec = await getCareerByLRN(r.lrn, r.docId, r.classId);
+    if (rec) {
+      r.riasecTop = rec.riasecTop || "";
+      r.miTop = rec.miTop || [];
+      r.careerGoal = r.careerGoal || rec.careerGoal || "";
+      r.careerTrack = r.careerTrack || rec.careerTrack || "";
+      r.careerInterpretation = r.careerInterpretation || rec.careerInterpretation || "";
+      r.recommendedCareers = rec.recommendedCareers || [];
+    }
+  }
+}));
 
       LEARNERS.sort((a, b) => (a.fullName || "").localeCompare(b.fullName || ""));
       render();
@@ -694,7 +694,7 @@
       if (rEl) rEl.checked = true;
       $("drawer").classList.add("open");
 
-      await hydrateDrawerCareer(row);
+      const rec = await getCareerByLRN(row.lrn, row.docId, row.classId);
     }
 
     function closeDrawer() {

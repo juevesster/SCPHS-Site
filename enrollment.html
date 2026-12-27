@@ -932,7 +932,7 @@
       document.getElementById('f-balikAral').value = student.returningBalikAral || 'No';
       document.getElementById('f-modality').value = student.learningModality || 'Face to Face';
 
-      await loadCareerForStudent(student);
+      const rec = await getCareerByLRN(student.lrn, student.id, CURRENT_CLASS_ID);
       await renderGradesForStudent(classId, student.id, subjects);
     }
 
@@ -940,21 +940,58 @@
     // CAREER ASSESSMENT LOADER
     // ============================================================
     async function loadCareerForStudent(student) {
-      const panel = document.getElementById('careerPanel');
-      const badge = document.getElementById('careerTopBadge');
-      const box = document.getElementById('careerSummaryBox');
-      const recList = document.getElementById('careerRecList');
+  const panel = document.getElementById('careerPanel');
+  const badge = document.getElementById('careerTopBadge');
+  const box = document.getElementById('careerSummaryBox');
+  const recList = document.getElementById('careerRecList');
 
-      if (!student) { panel.style.display = "none"; return; }
+  if (!student) { panel.style.display = "none"; return; }
 
-      const rec = await getCareerByLRN(student.lrn, student.id, CURRENT_CLASS_ID);
-      if (!rec) {
-        panel.style.display = "block";
-        badge.textContent = "Pending Career Profile";
-        box.innerHTML = `<span style="color:#b45309; font-weight:700;">No career assessment found yet for this learner.</span>`;
-        recList.innerHTML = "";
-        return;
-      }
+  const rec = await getCareerByLRN(student.lrn, student.id, CURRENT_CLASS_ID);
+
+  // Backfill students_career/{lrn} if found via fallback so future lookups (LIS, SF1, Student) are instant
+  if (rec && student.lrn) {
+    try {
+      await saveCareerAssessment({
+        lrn: student.lrn,
+        studentDocId: student.id,
+        classId: CURRENT_CLASS_ID,
+        learnerName: student.fullName || "",
+        grade: CURRENT_CLASS_META?.classLabel || "",
+        riasecTop: rec.riasecTop || "",
+        riasecScores: rec.riasecScores || {},
+        miTop: rec.miTop || [],
+        careerGoal: rec.careerGoal || "",
+        careerTrack: rec.careerTrack || "",
+        careerInterpretation: rec.careerInterpretation || "",
+        recommendedCareers: rec.recommendedCareers || [],
+        actorEmail: auth.currentUser?.email || "coordinator"
+      });
+    } catch (e) {
+      console.warn("[enrollment] career backfill warning:", e);
+    }
+  }
+
+  if (!rec) {
+    panel.style.display = "block";
+    badge.textContent = "Pending Career Profile";
+    box.innerHTML = `<span style="color:#b45309; font-weight:700;">No career assessment found yet for this learner.</span>`;
+    recList.innerHTML = "";
+    return;
+  }
+
+  panel.style.display = "block";
+  badge.textContent = `RIASEC: ${rec.riasecTop || "—"}`;
+  const mi = Array.isArray(rec.miTop) ? rec.miTop.join(", ") : (rec.miTop || "—");
+  box.innerHTML = `
+    <strong>Career Goal:</strong> ${rec.careerGoal || "—"}<br>
+    <strong>Track / Strand:</strong> ${rec.careerTrack || "—"}<br>
+    <strong>MI Strengths:</strong> ${mi}<br>
+    <strong>Interpretation:</strong> ${rec.careerInterpretation || "—"}
+  `;
+  const recs = Array.isArray(rec.recommendedCareers) ? rec.recommendedCareers : [];
+  recList.innerHTML = recs.map(c => `<span class="career-tag">${c}</span>`).join("");
+}
 
       panel.style.display = "block";
       badge.textContent = `RIASEC: ${rec.riasecTop || "—"}`;
