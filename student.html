@@ -331,6 +331,42 @@
       // Shared career record synced from Guidance / Enrollment / LIS / SF1
       let sharedCareer = null;
       const lrnCandidate = STUDENT_INFO?.lrn || PROFILE?.lrn || "";
+      // Backfill students_career/{lrn} from career_student_profiles if missing
+if (lrnCandidate && !sharedCareer && (riasec || goal)) {
+  try {
+    const topLetters = String(riasec || "").match(/[RIASEC]/g) || [];
+    const riasecTop = [...new Set(topLetters)].slice(0, 3).join("");
+    const recommendedMap = {
+      R: ["Electrical (EIM) Technician", "Welder (SMAW/GTAW)", "Automotive Technician", "Civil Drafting Aide"],
+      I: ["Software Developer", "Medical Technologist", "Data Analyst", "Cybersecurity Specialist"],
+      A: ["Graphic & Multimedia Designer", "Architectural Drafter", "Content Creator"],
+      S: ["Registered Nurse", "Licensed Teacher", "Guidance Counselor", "Social Worker"],
+      E: ["Agri-Entrepreneur", "Accountant / Financial Analyst", "Tourism Manager"],
+      C: ["Bookkeeper", "Logistics Coordinator", "Public Admin Officer"]
+    };
+    const recs = riasecTop
+      ? riasecTop.split("").flatMap(c => recommendedMap[c] || []).slice(0, 6)
+      : (goal ? [goal] : []);
+
+    const { saveCareerAssessment } = await import("./assets/js/career-bridge.js");
+    await saveCareerAssessment({
+      lrn: lrnCandidate,
+      studentDocId: STUDENT_INFO?.id || "",
+      classId: CLASS_INFO?.id || "",
+      learnerName: STUDENT_INFO?.fullName || PROFILE?.name || "",
+      grade: CLASS_INFO?.classLabel || "",
+      riasecTop,
+      miTop: cloudProfile.miTop || [],
+      careerGoal: goal,
+      careerTrack: track || (riasecTop ? `RIASEC ${riasecTop}` : ""),
+      careerInterpretation: cloudProfile.assessment || cloudProfile.interpretation || "",
+      recommendedCareers: recs,
+      actorEmail: user?.email || "student"
+    });
+  } catch (err) {
+    console.warn("[student] career backfill failed:", err);
+  }
+}
       if (lrnCandidate) {
         try {
           sharedCareer = await getCareerByLRN(lrnCandidate, STUDENT_INFO?.id);
@@ -422,13 +458,7 @@
           if (CLASS_INFO && STUDENT_INFO) {
             const progSnap = await getDocs(collection(db, "classes", CLASS_INFO.id, "program"));
             const subjects = [...new Set(progSnap.docs.map(d => d.data().subject).filter(Boolean))];
-
-            // DO 009, s. 2026: Grade 12 Legacy Batch (SY 2026-2027) uses Terms 1-3 only
-            const classLbl = String(CLASS_INFO.classLabel || CLASS_INFO.gradeLevel || "").toLowerCase();
-            const syLbl = String(CLASS_INFO.schoolYear || "");
-            const isDO009ThreeTerm = /grade\s*12|\b12\b/.test(classLbl) && /2026/.test(syLbl);
-            const ACTIVE_TERMS = isDO009ThreeTerm ? ["1", "2", "3"] : ["1", "2", "3", "4"];
-
+            
             for (const subjCode of subjects) {
               let subjName = subjCode;
 
@@ -446,31 +476,23 @@
               try {
                 const ecrDoc = await getDoc(doc(db, "classes", CLASS_INFO.id, "ecr", subjCode));
                 if (ecrDoc.exists()) {
-                  const termValues = [];
-                  for (const termKey of ACTIVE_TERMS) {
-                    try {
-                      const scoreSnap = await getDoc(
-                        doc(db, "classes", CLASS_INFO.id, "ecr", subjCode, "terms", termKey, "scores", STUDENT_INFO.id)
-                      );
-                      if (scoreSnap.exists()) {
-                        const data = scoreSnap.data();
-                        if (data.computed && data.computed.termGrade && !isNaN(data.computed.termGrade)) {
-                          termValues.push(Number(data.computed.termGrade));
-                        }
+                  const ecrData = ecrDoc.data();
+                  const term1Status = ecrData.terms?.["1"]?.status;
+                  
+                  if (term1Status === "approved") {
+                    const scoreSnap = await getDoc(doc(db, "classes", CLASS_INFO.id, "ecr", subjCode, "terms", "1", "scores", STUDENT_INFO.id));
+                    if (scoreSnap.exists()) {
+                      const data = scoreSnap.data();
+                      if (data.computed && data.computed.termGrade && !isNaN(data.computed.termGrade)) {
+                        GRADES.push({ subject: subjName, q1: Number(data.computed.termGrade) });
+                      } else {
+                        GRADES.push({ subject: subjName, q1: null });
                       }
-                    } catch (_) {}
-                  }
-
-                  if (termValues.length > 0) {
-                    GRADES.push({
-                      subject: subjName,
-                      q1: termValues[0] ?? null,
-                      q2: termValues[1] ?? null,
-                      q3: termValues[2] ?? null,
-                      q4: isDO009ThreeTerm ? null : (termValues[3] ?? null)
-                    });
+                    } else {
+                      GRADES.push({ subject: subjName, q1: null });
+                    }
                   } else {
-                    GRADES.push({ subject: subjName, q1: null });
+                    GRADES.push({ subject: subjName, q1: null }); 
                   }
                 } else {
                   GRADES.push({ subject: subjName, q1: null });
@@ -482,42 +504,6 @@
             }
           }
 
-          // Backfill students_career/{lrn} so Enrollment / LIS / SF1 see it too
-if (lrnCandidate && !sharedCareer && (riasec || goal)) {
-  try {
-    const topLetters = String(riasec || "").match(/[RIASEC]/g) || [];
-    const riasecTop = [...new Set(topLetters)].slice(0, 3).join("");
-    const recommendedMap = {
-      R: ["Electrical (EIM) Technician", "Welder (SMAW/GTAW)", "Automotive Technician", "Civil Drafting Aide"],
-      I: ["Software Developer", "Medical Technologist", "Data Analyst", "Cybersecurity Specialist"],
-      A: ["Graphic & Multimedia Designer", "Architectural Drafter", "Content Creator"],
-      S: ["Registered Nurse", "Licensed Teacher", "Guidance Counselor", "Social Worker"],
-      E: ["Agri-Entrepreneur", "Accountant / Financial Analyst", "Tourism Manager"],
-      C: ["Bookkeeper", "Logistics Coordinator", "Public Admin Officer"]
-    };
-    const recs = riasecTop
-      ? riasecTop.split("").flatMap(c => recommendedMap[c] || []).slice(0, 6)
-      : (goal ? [goal] : []);
-
-    const { saveCareerAssessment } = await import("./assets/js/career-bridge.js");
-    await saveCareerAssessment({
-      lrn: lrnCandidate,
-      studentDocId: STUDENT_INFO?.id || "",
-      classId: CLASS_INFO?.id || "",
-      learnerName: STUDENT_INFO?.fullName || PROFILE?.name || "",
-      grade: CLASS_INFO?.classLabel || "",
-      riasecTop,
-      miTop: cloudProfile.miTop || [],
-      careerGoal: goal,
-      careerTrack: track || (riasecTop ? `RIASEC ${riasecTop}` : ""),
-      careerInterpretation: cloudProfile.assessment || cloudProfile.interpretation || "",
-      recommendedCareers: recs,
-      actorEmail: user?.email || "student"
-    });
-  } catch (err) {
-    console.warn("[student] career backfill failed:", err);
-  }
-}
           if (CLASS_INFO) {
             await loadMyExams(CLASS_INFO.id);
           }
@@ -555,13 +541,7 @@ if (lrnCandidate && !sharedCareer && (riasec || goal)) {
 
       document.getElementById("welcomeName").textContent = `Hello, ${firstName}! 👋`;
       const displayLrn = STUDENT_INFO?.lrn || PROFILE.lrn || "Not Linked";
-      let welcomeMetaTxt = `LRN: ${displayLrn} | SY: ${CLASS_INFO?.schoolYear || "2026-2027"}`;
-      if (STUDENT_INFO?.birthDate || STUDENT_INFO?.sex) {
-        const bday = STUDENT_INFO?.birthDate || "—";
-        const sex = STUDENT_INFO?.sex || "—";
-        welcomeMetaTxt += ` | DOB: ${bday} | Sex: ${sex}`;
-      }
-      document.getElementById("welcomeMeta").textContent = welcomeMetaTxt;
+      document.getElementById("welcomeMeta").textContent = `LRN: ${displayLrn} | SY: ${CLASS_INFO?.schoolYear || "2026-2027"}`;
       document.getElementById("welcomeClass").textContent = `${gradeLevel} - ${className}`;
       document.getElementById("bentoClassName").textContent = className;
       document.getElementById("bentoAdviser").textContent = `Adviser: ${adviserName}`;
