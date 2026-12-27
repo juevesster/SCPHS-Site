@@ -40,7 +40,6 @@
       align-items: center;
     }
 
-    /* Left column: school logo */
     .gov-header-inner .logo-left,
     .gov-header-inner .logo-right {
       display: flex;
@@ -55,7 +54,6 @@
       object-fit: contain;
     }
 
-    /* Center column: DepEd logo on top, text below */
     .gov-header-center {
       display: flex;
       flex-direction: column;
@@ -76,7 +74,6 @@
       filter: drop-shadow(0 2px 6px rgba(15,76,129,0.12));
     }
 
-    /* Text block */
     .gov-header-text {
       text-align: center;
       line-height: 1.35;
@@ -134,7 +131,6 @@
       letter-spacing: 0.01em;
     }
 
-    /* Mobile */
     @media (max-width: 720px) {
       .gov-header-inner {
         grid-template-columns: 60px 1fr 60px;
@@ -152,7 +148,6 @@
       .gov-header-text .school-address { font-size: 10px; }
     }
 
-    /* Small phones */
     @media (max-width: 480px) {
       .gov-header-inner {
         grid-template-columns: 48px 1fr 48px;
@@ -279,7 +274,6 @@
       line-height: 1.5;
     }
 
-    /* Tabs */
     .auth-tabs {
       display: flex;
       background: #f3f4f6;
@@ -309,7 +303,6 @@
       box-shadow: 0 1px 3px rgba(0,0,0,0.08);
     }
 
-    /* Fields */
     .field { margin-bottom: 16px; }
     .field label {
       display: block;
@@ -363,7 +356,6 @@
     }
     .input-wrap .toggle-pw:hover { color: #0f4c81; background: #f3f4f6; }
 
-    /* Password strength */
     .pw-meter { margin-top: 8px; display: none; }
     .pw-meter.show { display: block; }
     .pw-meter-bar { display: flex; gap: 4px; margin-bottom: 4px; }
@@ -383,7 +375,6 @@
       font-weight: 600;
     }
 
-    /* Role picker */
     .role-picker {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
@@ -410,7 +401,6 @@
     .role-option input { display: none; }
     .role-emoji { display: block; font-size: 20px; margin-bottom: 4px; }
 
-    /* Primary button */
     .btn-primary {
       width: 100%;
       padding: 13px 16px;
@@ -444,7 +434,6 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* Message banner */
     .auth-msg {
       padding: 12px 14px;
       border-radius: 10px;
@@ -480,7 +469,6 @@
     }
     .auth-footer-link a:hover { text-decoration: underline; }
 
-    /* Privacy notice */
     .privacy-notice {
       margin-top: 22px;
       padding: 12px 14px;
@@ -493,7 +481,6 @@
     }
     .privacy-notice strong { color: #111827; }
 
-    /* ---------- RESPONSIVE ---------- */
     @media (max-width: 900px) {
       .login-shell { grid-template-columns: 1fr; }
       .login-brand { display: none; }
@@ -504,7 +491,6 @@
       .auth-heading h2 { font-size: 1.4rem; }
     }
 
-    /* ---------- ADMIN SETTINGS LINK ---------- */
     .admin-settings-link {
       position: fixed;
       bottom: 12px;
@@ -573,9 +559,26 @@
     }
 
     .proponent-avatar {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 8px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.75);
+      background: rgba(255,255,255,0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
       font-size: 28px;
-      margin-bottom: 6px;
       line-height: 1;
+    }
+
+    .proponent-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      display: block;
     }
 
     .proponent-name {
@@ -856,6 +859,33 @@
     const propsHost = document.getElementById("proponentsSection");
     if (propsHost && PROPONENTS) {
       renderProponents(propsHost, PROPONENTS);
+
+      // Uses your exact folder path as typed; rename to assets/images/proponents/ after fixing folder spelling
+      const PROPONENT_PHOTOS = {
+        jueves:  "assest/images/proponents/Jueves1.jpg",
+        ricardo: "assest/images/proponents/Jueves1.jpg",
+        arman:   "assest/images/proponents/ARMANV- DONE.jpg",
+        nisan:   "assest/images/proponents/Nisan K. Binwag3576-DONE.png",
+        binwag:  "assest/images/proponents/Nisan K. Binwag3576-DONE.png"
+      };
+
+      propsHost.querySelectorAll(".proponent-card").forEach((card) => {
+        const nameEl = card.querySelector(".proponent-name");
+        const avatarEl = card.querySelector(".proponent-avatar");
+        if (!nameEl || !avatarEl) return;
+
+        const nameText = nameEl.textContent.toLowerCase();
+        const matchKey = Object.keys(PROPONENT_PHOTOS).find((key) => nameText.includes(key));
+        if (!matchKey) return;
+
+        const img = document.createElement("img");
+        img.src = encodeURI(PROPONENT_PHOTOS[matchKey]);
+        img.alt = nameEl.textContent.trim();
+        img.loading = "lazy";
+        img.onerror = () => { img.remove(); };
+        avatarEl.textContent = "";
+        avatarEl.appendChild(img);
+      });
     }
 
     document.title = "Sign In — " + cfg("schoolShortName", "SCPHS");
