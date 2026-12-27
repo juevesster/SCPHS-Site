@@ -304,6 +304,7 @@
     let GRADES = [];
     let MY_EXAMS = [];
     let SKIPPED_SUBJECTS = [];
+    let STUDENT_ATTENDANCE = { present: 0, late: 0, absent: 0, totalDays: 0, percent: null };
 
     const LIKERT_CACHE_KEY = "scphs_career_likert_30_v1";
     const PLAN_CACHE_KEY = "scphs_career_action_plan_v1";
@@ -566,6 +567,10 @@
             await loadMyExams(CLASS_INFO.id);
           }
 
+          if (CLASS_INFO) {
+          await loadStudentAttendance(CLASS_INFO.id);
+          }
+
           await renderCareerStatus(user);
           renderDashboard();
           document.getElementById("loader").style.opacity = "0";
@@ -700,6 +705,42 @@
       }
     }
 
+    async function loadStudentAttendance(classId) {
+  if (!classId || !STUDENT_INFO?.id) return;
+
+  try {
+    const attSnap = await getDocs(collection(db, "classes", classId, "attendance"));
+    let present = 0, late = 0, absent = 0, total = 0;
+
+    attSnap.forEach(d => {
+      const data = d.data();
+      const rec = data?.records?.[STUDENT_INFO.id];
+      if (!rec) return;
+      const st = rec.status;
+      if (st === "Present") present++;
+      else if (st === "Late") late++;
+      else if (st === "Absent") absent++;
+      total++;
+    });
+
+    const attended = present + late; // Late is still attended per SF2
+    const percent = total > 0 ? Math.round((attended / total) * 100) : null;
+
+    STUDENT_ATTENDANCE = { present, late, absent, totalDays: total, percent };
+
+    const el = document.getElementById("statAtt");
+    if (el) el.textContent = percent != null ? `${percent}%` : "--%";
+
+    // Optional: update the "Coming soon" subtitle under Attendance
+    const attCard = el?.closest(".bento-item");
+    const sub = attCard?.querySelector(".bento-sub");
+    if (sub && total > 0) {
+      sub.textContent = `Present: ${present} • Late: ${late} • Absent: ${absent} (${total} days)`;
+    }
+  } catch (err) {
+    console.warn("[student] attendance load failed:", err);
+  }
+}
     async function loadMyExams(classId) {
       try {
         const container = document.getElementById("examsContainer");
