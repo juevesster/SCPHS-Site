@@ -314,7 +314,7 @@
       return typeof id === "string" && id.trim().length > 0 && !id.includes("/");
     }
 
-    async function renderCareerStatus(user) {
+        async function renderCareerStatus(user) {
       let localLikert = {};
       let localPlan = {};
       try { localLikert = JSON.parse(localStorage.getItem(LIKERT_CACHE_KEY) || "{}"); } catch {}
@@ -331,42 +331,7 @@
       // Shared career record synced from Guidance / Enrollment / LIS / SF1
       let sharedCareer = null;
       const lrnCandidate = STUDENT_INFO?.lrn || PROFILE?.lrn || "";
-      // Backfill students_career/{lrn} from career_student_profiles if missing
-if (lrnCandidate && !sharedCareer && (riasec || goal)) {
-  try {
-    const topLetters = String(riasec || "").match(/[RIASEC]/g) || [];
-    const riasecTop = [...new Set(topLetters)].slice(0, 3).join("");
-    const recommendedMap = {
-      R: ["Electrical (EIM) Technician", "Welder (SMAW/GTAW)", "Automotive Technician", "Civil Drafting Aide"],
-      I: ["Software Developer", "Medical Technologist", "Data Analyst", "Cybersecurity Specialist"],
-      A: ["Graphic & Multimedia Designer", "Architectural Drafter", "Content Creator"],
-      S: ["Registered Nurse", "Licensed Teacher", "Guidance Counselor", "Social Worker"],
-      E: ["Agri-Entrepreneur", "Accountant / Financial Analyst", "Tourism Manager"],
-      C: ["Bookkeeper", "Logistics Coordinator", "Public Admin Officer"]
-    };
-    const recs = riasecTop
-      ? riasecTop.split("").flatMap(c => recommendedMap[c] || []).slice(0, 6)
-      : (goal ? [goal] : []);
 
-    const { saveCareerAssessment } = await import("./assets/js/career-bridge.js");
-    await saveCareerAssessment({
-      lrn: lrnCandidate,
-      studentDocId: STUDENT_INFO?.id || "",
-      classId: CLASS_INFO?.id || "",
-      learnerName: STUDENT_INFO?.fullName || PROFILE?.name || "",
-      grade: CLASS_INFO?.classLabel || "",
-      riasecTop,
-      miTop: cloudProfile.miTop || [],
-      careerGoal: goal,
-      careerTrack: track || (riasecTop ? `RIASEC ${riasecTop}` : ""),
-      careerInterpretation: cloudProfile.assessment || cloudProfile.interpretation || "",
-      recommendedCareers: recs,
-      actorEmail: user?.email || "student"
-    });
-  } catch (err) {
-    console.warn("[student] career backfill failed:", err);
-  }
-}
       if (lrnCandidate) {
         try {
           sharedCareer = await getCareerByLRN(lrnCandidate, STUDENT_INFO?.id);
@@ -388,6 +353,43 @@ if (lrnCandidate && !sharedCareer && (riasec || goal)) {
         || localPlan.goal
         || "";
       const track = sharedCareer?.careerTrack || "";
+
+      // Backfill students_career/{lrn} AFTER riasec/goal/track are defined
+      if (lrnCandidate && !sharedCareer && (riasec || goal)) {
+        try {
+          const topLetters = String(riasec || "").match(/[RIASEC]/g) || [];
+          const riasecTop = [...new Set(topLetters)].slice(0, 3).join("");
+          const recommendedMap = {
+            R: ["Electrical (EIM) Technician", "Welder (SMAW/GTAW)", "Automotive Technician", "Civil Drafting Aide"],
+            I: ["Software Developer", "Medical Technologist", "Data Analyst", "Cybersecurity Specialist"],
+            A: ["Graphic & Multimedia Designer", "Architectural Drafter", "Content Creator"],
+            S: ["Registered Nurse", "Licensed Teacher", "Guidance Counselor", "Social Worker"],
+            E: ["Agri-Entrepreneur", "Accountant / Financial Analyst", "Tourism Manager"],
+            C: ["Bookkeeper", "Logistics Coordinator", "Public Admin Officer"]
+          };
+          const recs = riasecTop
+            ? riasecTop.split("").flatMap(c => recommendedMap[c] || []).slice(0, 6)
+            : (goal ? [goal] : []);
+
+          const { saveCareerAssessment } = await import("./assets/js/career-bridge.js");
+          await saveCareerAssessment({
+            lrn: lrnCandidate,
+            studentDocId: STUDENT_INFO?.id || "",
+            classId: CLASS_INFO?.id || "",
+            learnerName: STUDENT_INFO?.fullName || PROFILE?.name || "",
+            grade: CLASS_INFO?.classLabel || "",
+            riasecTop,
+            miTop: cloudProfile.miTop || [],
+            careerGoal: goal,
+            careerTrack: track || (riasecTop ? `RIASEC ${riasecTop}` : ""),
+            careerInterpretation: cloudProfile.assessment || cloudProfile.interpretation || "",
+            recommendedCareers: recs,
+            actorEmail: user?.email || "student"
+          });
+        } catch (err) {
+          console.warn("[student] career backfill failed:", err);
+        }
+      }
 
       document.getElementById("careerPreStatus").textContent = pre
         ? `Done (${Number(pre.scores?.confidenceMean || 0).toFixed(2)}/5)`
