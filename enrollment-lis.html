@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LIS Enrollment & Career Desk — SCPHS</title>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+
+  <style>
+    :root {
+      --primary: #0f4c81;
+      --primary-dark: #0a365d;
+      --accent: #2563eb;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --success: #15803d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* ---------- Top DepEd Bar ---------- */
+    .topbar {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.16);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand img { height: 42px; width: auto; }
+    .brand h1 { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: 0.01em; }
+    .brand p { margin: 2px 0 0; font-size: 0.78rem; opacity: 0.85; }
+    .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: 0.15s ease;
+      font-family: inherit;
+    }
+    .btn-white { background: #fff; color: var(--primary); }
+    .btn-white:hover { background: #eff6ff; }
+    .btn-ghost { background: rgba(255,255,255,0.14); color: #fff; border-color: rgba(255,255,255,0.28); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.24); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-outline { background: #fff; color: var(--primary); border-color: #cbd5e1; }
+    .btn-outline:hover { border-color: var(--primary); background: #f8fafc; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 0.76rem; border-radius: 6px; }
+
+    .shell { max-width: 1380px; margin: 0 auto; padding: 18px 16px 40px; }
+
+    /* ---------- KPI Strip ---------- */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+    }
+    .kpi-label { font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.55rem; font-weight: 800; color: var(--primary); margin-top: 4px; }
+    .kpi.warn .kpi-val { color: var(--warn); }
+    .kpi.ok .kpi-val { color: var(--success); }
+
+    /* ---------- Filter & Bulk Toolbar ---------- */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(15,23,42,0.04);
+      overflow: hidden;
+    }
+    .toolbar {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: #f8fafc;
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; }
+    .filters input, .filters select {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      background: #fff;
+      font-family: inherit;
+    }
+    .filters input[type="search"] { min-width: 220px; }
+
+    .bulk-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 16px;
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+      font-size: 0.84rem;
+    }
+    .bulk-bar.show { display: flex; }
+
+    /* ---------- LIS Table ---------- */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    thead th {
+      text-align: left;
+      padding: 11px 12px;
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 11px 12px;
+      border-bottom: 1px solid #eef2f7;
+      vertical-align: middle;
+    }
+    tbody tr:hover { background: #f8fafc; }
+
+    .learner-name { font-weight: 700; color: var(--text); }
+    .learner-sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .b-blue { background: #dbeafe; color: #1e40af; }
+    .b-green { background: #dcfce7; color: #166534; }
+    .b-amber { background: #fef3c7; color: #92400e; }
+    .b-red { background: #fee2e2; color: #991b1b; }
+    .b-gray { background: #e2e8f0; color: #334155; }
+
+    /* ---------- Slide-Over Edit Drawer ---------- */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      display: none;
+      justify-content: flex-end;
+      z-index: 1000;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      box-shadow: -8px 0 30px rgba(15,23,42,0.2);
+    }
+    .drawer-head {
+      padding: 16px 20px;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .drawer-head h3 { margin: 0; font-size: 1rem; }
+    .drawer-body { padding: 18px 20px; overflow-y: auto; flex: 1; display: grid; gap: 14px; }
+    .drawer-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: #f8fafc;
+    }
+    .field label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #475569;
+      margin-bottom: 5px;
+    }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+    .radio-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .radio-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .radio-pill input { accent-color: var(--primary); }
+
+    @media print {
+      .topbar, .toolbar, .bulk-bar, .no-print, th:first-child, td:first-child, th:last-child, td:last-child { display: none !important; }
+      body { background: #fff; }
+      .panel { border: none; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/images/deped-logo.png" alt="DepEd Logo">
+      <div>
+        <h1>SCPHS LIS Enrollment &amp; Career Desk</h1>
+        <p>JHS (Grades 7–10) &amp; SHS (Grades 11–12) • Career Profile + SF9/SF10 + ECR Bridge</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a href="enrollment.html" class="btn btn-white">+ New / Online Form</a>
+      <a href="SF1.html" class="btn btn-ghost">SF1 Import</a>
+      <button type="button" class="btn btn-ghost" id="btn-export-csv">↓ Export LIS CSV</button>
+      <button type="button" class="btn btn-ghost" onclick="window.print()">🖨 Print Roster</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- KPI Summary -->
+    <section class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Total Learners</div><div class="kpi-val" id="kpi-total">0</div></div>
+      <div class="kpi ok"><div class="kpi-label">With Career Profile</div><div class="kpi-val" id="kpi-career">0</div></div>
+      <div class="kpi warn"><div class="kpi-label">Missing GWA (SF9/SF10)</div><div class="kpi-val" id="kpi-gwa">0</div></div>
+      <div class="kpi"><div class="kpi-label">Promoted / Graduated</div><div class="kpi-val" id="kpi-promoted">0</div></div>
+      <div class="kpi warn"><div class="kpi-label">Did Not Report</div><div class="kpi-val" id="kpi-noshow">0</div></div>
+    </section>
+
+    <section class="panel">
+      <!-- Filter Toolbar -->
+      <div class="toolbar">
+        <div class="filters">
+          <select id="flt-class">
+            <option value="">All Grade &amp; Section</option>
+          </select>
+          <select id="flt-level">
+            <option value="">All Levels (G7–G12)</option>
+            <option value="JHS">JHS (Grades 7–10)</option>
+            <option value="SHS">SHS (Grades 11–12)</option>
+          </select>
+          <select id="flt-action">
+            <option value="">All LIS Actions</option>
+            <option value="Promoted">Promoted</option>
+            <option value="Graduated">Graduated</option>
+            <option value="Retained">Retained</option>
+            <option value="Dropped">Dropped</option>
+            <option value="Transferred In">Transferred In</option>
+            <option value="Transferred Out">Transferred Out</option>
+          </select>
+          <select id="flt-report">
+            <option value="">All Reporting Status</option>
+            <option value="Reported">Reported / Walk-in</option>
+            <option value="Pre-Registered Online">Pre-Registered Online</option>
+            <option value="Did Not Report (Adviser Captured)">Did Not Report</option>
+          </select>
+          <input type="search" id="flt-search" placeholder="Search name, LRN, track, career…" />
+        </div>
+        <button type="button" class="btn btn-outline" id="btn-refresh">↻ Refresh</button>
+      </div>
+
+      <!-- Bulk ACTION Bar (appears when checkboxes are selected) -->
+      <div class="bulk-bar" id="bulk-bar">
+        <span><strong id="bulk-count">0</strong> learner(s) selected</span>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <select id="bulk-action-select" style="padding:6px 10px; border-radius:6px; border:1px solid #93c5fd;">
+            <option value="Promoted">Promoted</option>
+            <option value="Graduated">Graduated</option>
+            <option value="Retained">Retained</option>
+            <option value="Dropped">Dropped</option>
+            <option value="Transferred In">Transferred In</option>
+            <option value="Transferred Out">Transferred Out</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-bulk-apply">Apply ACTION to Selected</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-bulk-clear">Clear</button>
+        </div>
+      </div>
+
+      <!-- LIS Masterlist Table -->
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="chk-all" title="Select all visible" /></th>
+              <th>LRN &amp; Learner</th>
+              <th>Grade / Section</th>
+              <th>Career Profile (Basis)</th>
+              <th>GWA (SF9/SF10)</th>
+              <th>Reporting</th>
+              <th>LIS ACTION</th>
+              <th>Manage</th>
+            </tr>
+          </thead>
+          <tbody id="roster-body">
+            <tr><td colspan="8" style="text-align:center; padding:32px; color:#64748b;">Loading classes and learners…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Slide-Over Editor Drawer -->
+  <div class="drawer-backdrop" id="drawer">
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <div class="drawer-head">
+        <h3 id="drawer-title">Edit Learner Record</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="drawer-close">✕</button>
+      </div>
+      <div class="drawer-body">
+        <div id="drawer-meta" style="font-size:0.82rem; color:#475569; background:#f8fafc; padding:10px 12px; border-radius:8px; border:1px solid #e2e8f0;"></div>
+
+        <button type="button" class="btn btn-outline btn-sm" id="btn-drawer-fetch" style="justify-self:start;">
+          ↻ Pull Latest Career Profile / SF10 / ECR
+        </button>
+
+        <div class="field">
+          <label>Career Goal ("What do you want to be?")</label>
+          <input type="text" id="ed-careerGoal" />
+        </div>
+        <div class="field">
+          <label>Recommended Track / Strand</label>
+          <input type="text" id="ed-careerTrack" placeholder="e.g., STEM, ABM, TVL-ICT" />
+        </div>
+        <div class="field">
+          <label>MI / RIASEC Interpretation</label>
+          <textarea id="ed-careerInterp" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label>GWA (SF9 / SF10)</label>
+          <input type="number" step="0.01" min="60" max="100" id="ed-gwa" />
+        </div>
+        <div class="field">
+          <label>Adviser ECR / Standing</label>
+          <input type="text" id="ed-ecr" />
+        </div>
+        <div class="field">
+          <label>Reporting Status</label>
+          <select id="ed-report">
+            <option value="Reported">Reported / Walk-in</option>
+            <option value="Pre-Registered Online">Pre-Registered Online</option>
+            <option value="Did Not Report (Adviser Captured)">Did Not Report (Adviser/Admin Captured)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>LIS ACTION</label>
+          <div class="radio-grid">
+            <label class="radio-pill"><input type="radio" name="edAction" value="Promoted"> Promoted</label>
+            <label class="radio-pill"><input type="radio" name="edAction" value="Graduated"> Graduated</label>
+            <label class="radio-pill"><input type="radio" name="edAction" value="Retained"> Retained</label>
+            <label class="radio-pill"><input type="radio" name="edAction" value="Dropped"> Dropped</label>
+            <label class="radio-pill"><input type="radio" name="edAction" value="Transferred In"> Transferred In</label>
+            <label class="radio-pill"><input type="radio" name="edAction" value="Transferred Out"> Transferred Out</label>
+          </div>
+        </div>
+      </div>
+      <div class="drawer-foot">
+        <button type="button" class="btn btn-outline" id="btn-drawer-cancel">Cancel</button>
+        <button type="button" class="btn btn-success" id="btn-drawer-save">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { auth, db } from "./assets/js/firebase-config.js";
+    import {
+      collection, doc, getDocs, setDoc, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { fetchLearnerBridgeData, batchUpdateLisAction } from "./assets/js/enrollment-bridge.js";
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+
+    let CLASSES = [];
+    let CLASS_MAP = new Map();
+    let LEARNERS = [];
+    let ACTIVE_ROW = null;
+    const SELECTED = new Set();
+
+    const $ = (id) => document.getElementById(id);
+
+    function detectLevel(label = "") {
+      const s = String(label);
+      if (/11|12|SHS|STEM|ABM|HUMSS|TVL|GAS/i.test(s)) return "SHS";
+      return "JHS";
+    }
+
+    function actionBadge(action = "Promoted") {
+      const a = action || "Promoted";
+      if (a === "Promoted" || a === "Graduated") return `<span class="badge b-green">${esc(a)}</span>`;
+      if (a === "Dropped" || a === "Retained") return `<span class="badge b-red">${esc(a)}</span>`;
+      if (a.startsWith("Transferred")) return `<span class="badge b-amber">${esc(a)}</span>`;
+      return `<span class="badge b-gray">${esc(a)}</span>`;
+    }
+
+    async function loadAll() {
+      $("roster-body").innerHTML = '<tr><td colspan="8" style="text-align:center; padding:32px; color:#64748b;">Syncing from Firestore…</td></tr>';
+      CLASSES = [];
+      CLASS_MAP.clear();
+      LEARNERS = [];
+
+      const cSnap = await getDocs(collection(db, "classes"));
+      cSnap.forEach((d) => {
+        const obj = { id: d.id, ...d.data() };
+        CLASSES.push(obj);
+        CLASS_MAP.set(d.id, obj);
+      });
+      CLASSES.sort((a, b) => (a.classLabel || "").localeCompare(b.classLabel || ""));
+
+      const prevClass = $("flt-class").value;
+      $("flt-class").innerHTML = '<option value="">All Grade &amp; Section</option>' +
+        CLASSES.map((c) => `<option value="${esc(c.id)}">${esc(c.classLabel || c.id)} (SY ${esc(c.schoolYear || "2026-2027")})</option>`).join("");
+      $("flt-class").value = prevClass;
+
+      await Promise.all(CLASSES.map(async (c) => {
+        const sSnap = await getDocs(collection(db, "classes", c.id, "students"));
+        sSnap.forEach((sd) => {
+          LEARNERS.push({
+            docId: sd.id,
+            classId: c.id,
+            classLabel: c.classLabel || c.id,
+            schoolYear: c.schoolYear || "2026-2027",
+            level: detectLevel(c.classLabel || ""),
+            ...sd.data()
+          });
+        });
+      }));
+
+      LEARNERS.sort((a, b) => (a.fullName || "").localeCompare(b.fullName || ""));
+      render();
+    }
+
+    function getFiltered() {
+      const fClass = $("flt-class").value;
+      const fLevel = $("flt-level").value;
+      const fAction = $("flt-action").value;
+      const fReport = $("flt-report").value;
+      const q = $("flt-search").value.trim().toLowerCase();
+
+      return LEARNERS.filter((r) => {
+        if (fClass && r.classId !== fClass) return false;
+        if (fLevel && r.level !== fLevel) return false;
+        if (fAction && (r.lisAction || "Promoted") !== fAction) return false;
+        if (fReport && (r.reportingStatus || "Reported") !== fReport) return false;
+        if (q) {
+          const hay = [r.fullName, r.lrn, r.careerGoal, r.careerTrack, r.classLabel].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function render() {
+      const rows = getFiltered();
+
+      // KPIs across visible slice
+      $("kpi-total").textContent = rows.length;
+      $("kpi-career").textContent = rows.filter((r) => r.careerGoal || r.careerTrack).length;
+      $("kpi-gwa").textContent = rows.filter((r) => r.gwa === null || r.gwa === undefined || r.gwa === "").length;
+      $("kpi-promoted").textContent = rows.filter((r) => ["Promoted", "Graduated"].includes(r.lisAction || "Promoted")).length;
+      $("kpi-noshow").textContent = rows.filter((r) => String(r.reportingStatus || "").includes("Did Not Report")).length;
+
+      if (!rows.length) {
+        $("roster-body").innerHTML = '<tr><td colspan="8" style="text-align:center; padding:32px; color:#64748b;">No learners match the current filters.</td></tr>';
+        updateBulkBar();
+        return;
+      }
+
+      $("roster-body").innerHTML = rows.map((r) => {
+        const key = `${r.classId}::${r.docId}`;
+        const checked = SELECTED.has(key) ? "checked" : "";
+        const careerHtml = (r.careerGoal || r.careerTrack)
+          ? `<div><strong>${esc(r.careerGoal || "—")}</strong></div><div class="learner-sub">${esc(r.careerTrack || "")}</div>`
+          : `<span class="badge b-gray">Pending Profile</span>`;
+        const gwaHtml = (r.gwa !== null && r.gwa !== undefined && r.gwa !== "")
+          ? `<strong>${esc(r.gwa)}</strong><div class="learner-sub">${esc(r.ecrStanding || "Verified")}</div>`
+          : `<span class="badge b-amber">Needs SF9/SF10</span>`;
+
+        return `
+          <tr>
+            <td><input type="checkbox" class="row-chk" data-key="${esc(key)}" ${checked} /></td>
+            <td>
+              <div class="learner-name">${esc(r.fullName || "(Unnamed)")}</div>
+              <div class="learner-sub">LRN: ${esc(r.lrn || "PENDING")}</div>
+            </td>
+            <td>
+              <div>${esc(r.classLabel)}</div>
+              <div class="learner-sub"><span class="badge b-blue">${esc(r.level)}</span></div>
+            </td>
+            <td>${careerHtml}</td>
+            <td>${gwaHtml}</td>
+            <td><span class="learner-sub">${esc(r.reportingStatus || "Reported")}</span></td>
+            <td>${actionBadge(r.lisAction)}</td>
+            <td><button type="button" class="btn btn-outline btn-sm btn-edit" data-key="${esc(key)}">Edit</button></td>
+          </tr>
+        `;
+      }).join("");
+
+      updateBulkBar();
+    }
+
+    function updateBulkBar() {
+      $("bulk-count").textContent = SELECTED.size;
+      $("bulk-bar").classList.toggle("show", SELECTED.size > 0);
+    }
+
+    function openDrawer(row) {
+      ACTIVE_ROW = row;
+      $("drawer-title").textContent = row.fullName || "Edit Learner";
+      $("drawer-meta").innerHTML = `<strong>LRN:</strong> ${esc(row.lrn || "PENDING")} • <strong>Class:</strong> ${esc(row.classLabel)} • <strong>SY:</strong> ${esc(row.schoolYear)}`;
+      $("ed-careerGoal").value = row.careerGoal || "";
+      $("ed-careerTrack").value = row.careerTrack || "";
+      $("ed-careerInterp").value = row.careerInterpretation || "";
+      $("ed-gwa").value = row.gwa ?? "";
+      $("ed-ecr").value = row.ecrStanding || "";
+      $("ed-report").value = row.reportingStatus || "Reported";
+      const act = row.lisAction || "Promoted";
+      const rEl = document.querySelector(`input[name="edAction"][value="${act}"]`);
+      if (rEl) rEl.checked = true;
+      $("drawer").classList.add("open");
+    }
+
+    function closeDrawer() {
+      $("drawer").classList.remove("open");
+      ACTIVE_ROW = null;
+    }
+
+    // Event Bindings
+    ["flt-class", "flt-level", "flt-action", "flt-report"].forEach((id) => $(id).addEventListener("change", render));
+    $("flt-search").addEventListener("input", render);
+    $("btn-refresh").addEventListener("click", loadAll);
+
+    $("roster-body").addEventListener("change", (e) => {
+      if (!e.target.classList.contains("row-chk")) return;
+      const key = e.target.dataset.key;
+      e.target.checked ? SELECTED.add(key) : SELECTED.delete(key);
+      updateBulkBar();
+    });
+
+    $("roster-body").addEventListener("click", (e) => {
+      const btn = e.target.closest(".btn-edit");
+      if (!btn) return;
+      const [cid, did] = btn.dataset.key.split("::");
+      const row = LEARNERS.find((x) => x.classId === cid && x.docId === did);
+      if (row) openDrawer(row);
+    });
+
+    $("chk-all").addEventListener("change", (e) => {
+      getFiltered().forEach((r) => {
+        const key = `${r.classId}::${r.docId}`;
+        e.target.checked ? SELECTED.add(key) : SELECTED.delete(key);
+      });
+      render();
+    });
+
+    $("btn-bulk-clear").addEventListener("click", () => {
+      SELECTED.clear();
+      $("chk-all").checked = false;
+      render();
+    });
+
+    $("btn-bulk-apply").addEventListener("click", async () => {
+      if (!SELECTED.size) return;
+      const action = $("bulk-action-select").value;
+      if (!confirm(`Set LIS ACTION to "${action}" for ${SELECTED.size} selected learner(s)?`)) return;
+
+      const byClass = new Map();
+      SELECTED.forEach((key) => {
+        const [cid, did] = key.split("::");
+        if (!byClass.has(cid)) byClass.set(cid, []);
+        byClass.get(cid).push(did);
+      });
+
+      const actorEmail = auth.currentUser?.email || "coordinator";
+      for (const [classId, docIds] of byClass.entries()) {
+        const meta = CLASS_MAP.get(classId) || {};
+        await batchUpdateLisAction({
+          classId,
+          schoolYear: meta.schoolYear || "2026-2027",
+          studentDocIds: docIds,
+          action,
+          actorEmail
+        });
+      }
+
+      SELECTED.clear();
+      $("chk-all").checked = false;
+      await loadAll();
+    });
+
+    $("drawer-close").addEventListener("click", closeDrawer);
+    $("btn-drawer-cancel").addEventListener("click", closeDrawer);
+
+    $("btn-drawer-fetch").addEventListener("click", async () => {
+      if (!ACTIVE_ROW?.lrn) return;
+      const data = await fetchLearnerBridgeData(ACTIVE_ROW.lrn);
+      if (data.career) {
+        if (data.career.careerGoal) $("ed-careerGoal").value = data.career.careerGoal;
+        const tr = [data.career.track, data.career.strand].filter(Boolean).join(" / ");
+        if (tr) $("ed-careerTrack").value = tr;
+        if (data.career.interpretation) $("ed-careerInterp").value = data.career.interpretation;
+      }
+      if (data.academic) {
+        if (data.academic.gwa !== "") $("ed-gwa").value = data.academic.gwa;
+        if (data.academic.ecrStanding) $("ed-ecr").value = data.academic.ecrStanding;
+      }
+      alert(data.foundAny ? "Pulled latest Firestore Career/SF10/ECR data. Review and click Save Changes." : "No matching Career/SF10/ECR document found for this LRN.");
+    });
+
+    $("btn-drawer-save").addEventListener("click", async () => {
+      if (!ACTIVE_ROW) return;
+      const updates = {
+        careerGoal: $("ed-careerGoal").value.trim(),
+        careerTrack: $("ed-careerTrack").value.trim(),
+        careerInterpretation: $("ed-careerInterp").value.trim(),
+        gwa: $("ed-gwa").value ? parseFloat($("ed-gwa").value) : null,
+        ecrStanding: $("ed-ecr").value.trim(),
+        reportingStatus: $("ed-report").value,
+        lisAction: document.querySelector('input[name="edAction"]:checked')?.value || "Promoted",
+        actionUpdatedAt: new Date().toISOString(),
+        actionUpdatedBy: auth.currentUser?.email || "coordinator",
+        updatedAt: serverTimestamp()
+      };
+
+      await setDoc(doc(db, "classes", ACTIVE_ROW.classId, "students", ACTIVE_ROW.docId), updates, { merge: true });
+      await setDoc(doc(db, "enrollment_index", ACTIVE_ROW.docId), {
+        lrn: ACTIVE_ROW.lrn,
+        fullName: ACTIVE_ROW.fullName,
+        classId: ACTIVE_ROW.classId,
+        schoolYear: ACTIVE_ROW.schoolYear,
+        careerGoal: updates.careerGoal,
+        gwa: updates.gwa,
+        lisAction: updates.lisAction,
+        reportingStatus: updates.reportingStatus,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+
+      closeDrawer();
+      await loadAll();
+    });
+
+    $("btn-export-csv").addEventListener("click", () => {
+      const rows = getFiltered();
+      const headers = ["LRN", "Full Name", "Level", "Grade/Section", "School Year", "Career Goal", "Track/Strand", "GWA", "ECR Standing", "Reporting Status", "LIS ACTION"];
+      const csvLines = [headers.join(",")];
+      rows.forEach((r) => {
+        const vals = [r.lrn, r.fullName, r.level, r.classLabel, r.schoolYear, r.careerGoal, r.careerTrack, r.gwa, r.ecrStanding, r.reportingStatus || "Reported", r.lisAction || "Promoted"];
+        csvLines.push(vals.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+      });
+      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `SCPHS_LIS_Enrollment_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    loadAll();
+  </script>
+</body>
+</html>
