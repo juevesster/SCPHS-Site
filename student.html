@@ -95,7 +95,7 @@
       padding: 12px 14px;
     }
     .career-stat small { display: block; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--teal); margin-bottom: 4px; }
-    .career-stat strong { font-size: 1rem; color: var(--text); }
+    .career-stat strong { font-size: 0.95rem; color: var(--text); word-break: break-word; }
     .career-actions { display: flex; flex-wrap: wrap; gap: 10px; }
     .btn-career {
       display: inline-flex; align-items: center; gap: 8px;
@@ -297,6 +297,7 @@
     import { auth, db } from "./assets/js/firebase-config.js";
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { doc, getDoc, collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getCareerByLRN } from "./assets/js/career-bridge.js";
 
     let CURRENT_USER = null;
     let PROFILE = null;
@@ -327,28 +328,66 @@
         } catch {}
       }
 
+      // Shared career record synced from Guidance / Enrollment / LIS / SF1
+      let sharedCareer = null;
+      const lrnCandidate = STUDENT_INFO?.lrn || PROFILE?.lrn || "";
+      if (lrnCandidate) {
+        try {
+          sharedCareer = await getCareerByLRN(lrnCandidate, STUDENT_INFO?.id);
+        } catch (err) {
+          console.warn("[student] shared career fetch failed:", err);
+        }
+      }
+
       const pre = cloudProfile.likertPreTest || localLikert.pre || null;
       const post = cloudProfile.likertPostTest || localLikert.post || null;
-      const riasec = cloudProfile.riasecTop || pre?.scores?.topTwoRiasec || localPlan.assessment || "";
-      const goal = cloudProfile.goal || localPlan.goal || "";
+
+      const riasec = sharedCareer?.riasecTop
+        || cloudProfile.riasecTop
+        || pre?.scores?.topTwoRiasec
+        || localPlan.assessment
+        || "";
+      const goal = sharedCareer?.careerGoal
+        || cloudProfile.goal
+        || localPlan.goal
+        || "";
+      const track = sharedCareer?.careerTrack || "";
 
       document.getElementById("careerPreStatus").textContent = pre
         ? `Done (${Number(pre.scores?.confidenceMean || 0).toFixed(2)}/5)`
-        : "Not yet taken";
+        : (sharedCareer?.riasecTop ? `RIASEC: ${sharedCareer.riasecTop}` : "Not yet taken");
 
       document.getElementById("careerPostStatus").textContent = post
         ? `Done (${Number(post.scores?.confidenceMean || 0).toFixed(2)}/5)`
         : "Pending";
 
-      const summaryParts = [riasec, goal].filter(Boolean);
+      const summaryParts = [riasec, goal, track].filter(Boolean);
       document.getElementById("careerGoalSummary").textContent = summaryParts.length
         ? summaryParts.join(" • ")
         : "—";
 
       const badge = document.getElementById("careerBadge");
-      if (post) badge.textContent = "Pre & Post Complete";
+      if (post && sharedCareer?.riasecTop) badge.textContent = "Profile Synced";
+      else if (post) badge.textContent = "Pre & Post Complete";
       else if (pre) badge.textContent = "Pre-Test Saved";
+      else if (sharedCareer?.riasecTop) badge.textContent = `RIASEC: ${sharedCareer.riasecTop}`;
       else badge.textContent = "Ready to Explore";
+
+      // Show recommended career chips if present from shared record
+      const hubCard = document.querySelector(".career-card");
+      let recHost = document.getElementById("studentCareerRecs");
+      if (hubCard && sharedCareer) {
+        if (!recHost) {
+          recHost = document.createElement("div");
+          recHost.id = "studentCareerRecs";
+          recHost.style.cssText = "margin-top:12px; display:flex; flex-wrap:wrap; gap:6px;";
+          hubCard.insertBefore(recHost, hubCard.querySelector(".career-actions"));
+        }
+        const recs = Array.isArray(sharedCareer.recommendedCareers) ? sharedCareer.recommendedCareers : [];
+        recHost.innerHTML = recs.length
+          ? recs.map(r => `<span style="background:#ccfbf1; color:#0f766e; border:1px solid #99f6e4; padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700;">${r}</span>`).join("")
+          : "";
+      }
     }
 
     async function init() {
@@ -519,7 +558,11 @@
       }
       document.getElementById("gradesContainer").innerHTML = gradesHtml;
 
-      const overallAvg = validSubjects > 0 ? Math.round(totalAvg / validSubjects) : 0;
+      const computedAvg = validSubjects > 0 ? Math.round(totalAvg / validSubjects) : 0;
+      const syncedGwa = (STUDENT_INFO?.gwa !== null && STUDENT_INFO?.gwa !== undefined && STUDENT_INFO?.gwa !== "")
+        ? Math.round(Number(STUDENT_INFO.gwa))
+        : 0;
+      const overallAvg = computedAvg > 0 ? computedAvg : syncedGwa;
       document.getElementById("statAvg").textContent = overallAvg > 0 ? overallAvg : "--";
 
       setTimeout(() => {

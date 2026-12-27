@@ -1121,9 +1121,11 @@
       document.getElementById("planSteps").value = `1. Build core skills: ${o.skills}\n2. Target credential: ${o.credential}\n3. Check support: ${o.support}`;
       try {
         const cur = JSON.parse(localStorage.getItem(PLAN_KEY) || "{}");
+        const learnerNameVal = document.getElementById("planName").value.trim();
         localStorage.setItem(PLAN_KEY, JSON.stringify({
           ...cur,
-          name: document.getElementById("planName").value.trim(),
+          name: learnerNameVal,
+          learnerName: learnerNameVal,
           grade: document.getElementById("planGrade").value,
           assessment: document.getElementById("planAssessment").value.trim(),
           pathway: document.getElementById("planPathway").value,
@@ -1201,6 +1203,7 @@
       where
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     import { loadStudentCareerRecord, saveStudentCareerRecord } from "./career-student-sync.js";
+    import { saveCareerAssessment, getCareerByLRN } from "../../assets/js/career-bridge.js";
 
     const auth = window.scphsAuth || getAuth();
     const db = window.scphsDb || getFirestore();
@@ -1231,26 +1234,75 @@
     }
 
     onAuthStateChanged(auth, async (user) => {
-      currentUser = user;
-      const rec = await loadStudentCareerRecord(db, user);
-      if (!rec.learnerName && !rec.name && user?.displayName) rec.learnerName = user.displayName;
-      hydratePlanForm(rec);
-    });
+  currentUser = user;
+  const rec = await loadStudentCareerRecord(db, user);
+  if (!rec.learnerName && !rec.name && user?.displayName) rec.learnerName = user.displayName;
+
+  // Also pull shared students_career/{lrn} so Enrollment / LIS / SF1 / Student edits reflect here
+  const lrnCandidate = localStorage.getItem("scphs_lrn") || rec.lrn || "";
+  if (lrnCandidate) {
+    try {
+      const shared = await getCareerByLRN(lrnCandidate);
+      if (shared) {
+        if (!rec.learnerName && shared.learnerName) rec.learnerName = shared.learnerName;
+        if (!rec.grade && shared.grade) rec.grade = shared.grade;
+        if (!rec.assessment && shared.riasecTop) rec.assessment = `RIASEC: ${shared.riasecTop}`;
+        if (!rec.goal && shared.careerGoal) rec.goal = shared.careerGoal;
+        if (!rec.pathway && shared.careerTrack) rec.pathway = shared.careerTrack;
+        if (!rec.steps && shared.careerInterpretation) rec.steps = shared.careerInterpretation;
+      }
+    } catch (err) {
+      console.warn("[career] shared record hydrate failed:", err);
+    }
+  }
+
+  hydratePlanForm(rec);
+});
 
     form?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const patch = {
-        learnerName: document.getElementById("planName").value.trim(),
-        grade: document.getElementById("planGrade").value,
-        assessment: document.getElementById("planAssessment").value.trim(),
-        pathway: document.getElementById("planPathway").value,
-        goal: document.getElementById("planGoal").value.trim(),
-        steps: document.getElementById("planSteps").value.trim()
-      };
-      const saved = await saveStudentCareerRecord(db, currentUser, patch);
-      hydratePlanForm(saved);
-      if (statusEl) statusEl.textContent = currentUser ? "✓ Saved to account & browser" : "✓ Saved in browser";
+  e.preventDefault();
+  const patch = {
+    learnerName: document.getElementById("planName").value.trim(),
+    grade: document.getElementById("planGrade").value,
+    assessment: document.getElementById("planAssessment").value.trim(),
+    pathway: document.getElementById("planPathway").value,
+    goal: document.getElementById("planGoal").value.trim(),
+    steps: document.getElementById("planSteps").value.trim()
+  };
+
+  const saved = await saveStudentCareerRecord(db, currentUser, patch);
+  hydratePlanForm(saved);
+
+  // Sync to shared students_career/{lrn} + class student doc for Enrollment / LIS / SF1 / Student
+  try {
+    const lrn = localStorage.getItem("scphs_lrn") || saved?.lrn || "";
+    const riasecMatch = patch.assessment.match(/[RIASEC]/g);
+    const riasecTop = riasecMatch ? [...new Set(riasecMatch)].slice(0, 3).join("") : "";
+
+    await saveCareerAssessment({
+      lrn,
+      studentDocId: localStorage.getItem("scphs_studentDocId") || "",
+      classId: localStorage.getItem("scphs_classId") || "",
+      learnerName: patch.learnerName,
+      grade: patch.grade,
+      riasecTop,
+      miTop: [],
+      careerGoal: patch.goal,
+      careerTrack: patch.pathway || patch.assessment,
+      careerInterpretation: patch.steps,
+      recommendedCareers: patch.goal ? [patch.goal] : [],
+      actorEmail: currentUser?.email || "student"
     });
+  } catch (err) {
+    console.warn("[career] career-bridge sync warning:", err);
+  }
+
+  if (statusEl) {
+    statusEl.textContent = currentUser
+      ? "✓ Saved to account, browser & shared career record"
+      : "✓ Saved in browser";
+  }
+});
 
     // ---- Advocate Career Catalog Editor ----
     const editorModal = document.getElementById("careerEditorModal");

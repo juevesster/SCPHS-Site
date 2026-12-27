@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>LIS Enrollment & Career Desk — SCPHS</title>
+  <title>LIS Enrollment &amp; Career Desk — SCPHS</title>
   <link rel="stylesheet" href="assets/css/styles.css" />
 
   <style>
@@ -177,6 +177,7 @@
     .b-amber { background: #fef3c7; color: #92400e; }
     .b-red { background: #fee2e2; color: #991b1b; }
     .b-gray { background: #e2e8f0; color: #334155; }
+    .b-indigo { background: #e0e7ff; color: #3730a3; }
 
     /* ---------- Slide-Over Edit Drawer ---------- */
     .drawer-backdrop {
@@ -190,7 +191,7 @@
     .drawer-backdrop.open { display: flex; }
     .drawer {
       width: 100%;
-      max-width: 480px;
+      max-width: 520px;
       background: #fff;
       height: 100%;
       display: flex;
@@ -248,6 +249,41 @@
       cursor: pointer;
     }
     .radio-pill input { accent-color: var(--primary); }
+
+    /* Career Result Box inside Drawer */
+    .career-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.83rem;
+      color: #1e293b;
+      line-height: 1.5;
+    }
+    .career-box h4 {
+      margin: 0 0 8px;
+      font-size: 0.86rem;
+      color: #1e3a8a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .career-tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .career-tag {
+      background: #dbeafe;
+      color: #1e40af;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
 
     @media print {
       .topbar, .toolbar, .bulk-bar, .no-print, th:first-child, td:first-child, th:last-child, td:last-child { display: none !important; }
@@ -311,12 +347,12 @@
             <option value="Pre-Registered Online">Pre-Registered Online</option>
             <option value="Did Not Report (Adviser Captured)">Did Not Report</option>
           </select>
-          <input type="search" id="flt-search" placeholder="Search name, LRN, track, career…" />
+          <input type="search" id="flt-search" placeholder="Search name, LRN, track, career, RIASEC…" />
         </div>
         <button type="button" class="btn btn-outline" id="btn-refresh">↻ Refresh</button>
       </div>
 
-      <!-- Bulk ACTION Bar (appears when checkboxes are selected) -->
+      <!-- Bulk ACTION Bar -->
       <div class="bulk-bar" id="bulk-bar">
         <span><strong id="bulk-count">0</strong> learner(s) selected</span>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -341,7 +377,7 @@
               <th><input type="checkbox" id="chk-all" title="Select all visible" /></th>
               <th>LRN &amp; Learner</th>
               <th>Grade / Section</th>
-              <th>Career Profile (Basis)</th>
+              <th>Career Profile (RIASEC / Recommended)</th>
               <th>GWA (SF9/SF10)</th>
               <th>Reporting</th>
               <th>LIS ACTION</th>
@@ -365,6 +401,16 @@
       </div>
       <div class="drawer-body">
         <div id="drawer-meta" style="font-size:0.82rem; color:#475569; background:#f8fafc; padding:10px 12px; border-radius:8px; border:1px solid #e2e8f0;"></div>
+
+        <!-- CAREER ASSESSMENT RESULT BOX (populated from students_career/{lrn}) -->
+        <div id="drawer-career-box" class="career-box">
+          <h4>
+            <span>🧭 Career Assessment Result (RIASEC / MI / Recommended)</span>
+            <span class="badge b-indigo" id="drawer-career-top">—</span>
+          </h4>
+          <div id="drawer-career-detail">Loading career profile…</div>
+          <div id="drawer-career-rec" class="career-tag-list"></div>
+        </div>
 
         <button type="button" class="btn btn-outline btn-sm" id="btn-drawer-fetch" style="justify-self:start;">
           ↻ Pull Latest Career Profile / SF10 / ECR
@@ -423,8 +469,11 @@
       collection, doc, getDocs, setDoc, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { fetchLearnerBridgeData, batchUpdateLisAction } from "./assets/js/enrollment-bridge.js";
+    import { getCareerByLRN, saveCareerAssessment } from "./assets/js/career-bridge.js";
 
-    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[m]));
 
     let CLASSES = [];
     let CLASS_MAP = new Map();
@@ -467,18 +516,35 @@
         CLASSES.map((c) => `<option value="${esc(c.id)}">${esc(c.classLabel || c.id)} (SY ${esc(c.schoolYear || "2026-2027")})</option>`).join("");
       $("flt-class").value = prevClass;
 
+      // Fetch all students in parallel
       await Promise.all(CLASSES.map(async (c) => {
         const sSnap = await getDocs(collection(db, "classes", c.id, "students"));
         sSnap.forEach((sd) => {
+          const data = sd.data();
           LEARNERS.push({
             docId: sd.id,
             classId: c.id,
             classLabel: c.classLabel || c.id,
             schoolYear: c.schoolYear || "2026-2027",
             level: detectLevel(c.classLabel || ""),
-            ...sd.data()
+            ...data
           });
         });
+      }));
+
+      // Also hydrate career records from students_career/{lrn} for any learner missing inline career fields
+      await Promise.all(LEARNERS.map(async (r) => {
+        if (!r.riasecTop && !r.recommendedCareers?.length && r.lrn) {
+          const rec = await getCareerByLRN(r.lrn, r.docId);
+          if (rec) {
+            r.riasecTop = rec.riasecTop || "";
+            r.miTop = rec.miTop || [];
+            r.careerGoal = r.careerGoal || rec.careerGoal || "";
+            r.careerTrack = r.careerTrack || rec.careerTrack || "";
+            r.careerInterpretation = r.careerInterpretation || rec.careerInterpretation || "";
+            r.recommendedCareers = rec.recommendedCareers || [];
+          }
+        }
       }));
 
       LEARNERS.sort((a, b) => (a.fullName || "").localeCompare(b.fullName || ""));
@@ -498,7 +564,12 @@
         if (fAction && (r.lisAction || "Promoted") !== fAction) return false;
         if (fReport && (r.reportingStatus || "Reported") !== fReport) return false;
         if (q) {
-          const hay = [r.fullName, r.lrn, r.careerGoal, r.careerTrack, r.classLabel].join(" ").toLowerCase();
+          const hay = [
+            r.fullName, r.lrn, r.careerGoal, r.careerTrack, r.riasecTop,
+            Array.isArray(r.miTop) ? r.miTop.join(" ") : r.miTop,
+            Array.isArray(r.recommendedCareers) ? r.recommendedCareers.join(" ") : "",
+            r.classLabel
+          ].join(" ").toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -508,9 +579,8 @@
     function render() {
       const rows = getFiltered();
 
-      // KPIs across visible slice
       $("kpi-total").textContent = rows.length;
-      $("kpi-career").textContent = rows.filter((r) => r.careerGoal || r.careerTrack).length;
+      $("kpi-career").textContent = rows.filter((r) => r.careerGoal || r.careerTrack || r.riasecTop).length;
       $("kpi-gwa").textContent = rows.filter((r) => r.gwa === null || r.gwa === undefined || r.gwa === "").length;
       $("kpi-promoted").textContent = rows.filter((r) => ["Promoted", "Graduated"].includes(r.lisAction || "Promoted")).length;
       $("kpi-noshow").textContent = rows.filter((r) => String(r.reportingStatus || "").includes("Did Not Report")).length;
@@ -524,9 +594,17 @@
       $("roster-body").innerHTML = rows.map((r) => {
         const key = `${r.classId}::${r.docId}`;
         const checked = SELECTED.has(key) ? "checked" : "";
-        const careerHtml = (r.careerGoal || r.careerTrack)
-          ? `<div><strong>${esc(r.careerGoal || "—")}</strong></div><div class="learner-sub">${esc(r.careerTrack || "")}</div>`
+
+        const recCount = Array.isArray(r.recommendedCareers) ? r.recommendedCareers.length : 0;
+        const careerHtml = (r.careerGoal || r.careerTrack || r.riasecTop)
+          ? `<div><strong>${esc(r.careerGoal || "—")}</strong></div>
+             <div class="learner-sub">
+               <span class="badge b-indigo">RIASEC ${esc(r.riasecTop || "—")}</span>
+               ${r.careerTrack ? ` • ${esc(r.careerTrack)}` : ""}
+               ${recCount ? ` • ${recCount} rec. careers` : ""}
+             </div>`
           : `<span class="badge b-gray">Pending Profile</span>`;
+
         const gwaHtml = (r.gwa !== null && r.gwa !== undefined && r.gwa !== "")
           ? `<strong>${esc(r.gwa)}</strong><div class="learner-sub">${esc(r.ecrStanding || "Verified")}</div>`
           : `<span class="badge b-amber">Needs SF9/SF10</span>`;
@@ -559,7 +637,49 @@
       $("bulk-bar").classList.toggle("show", SELECTED.size > 0);
     }
 
-    function openDrawer(row) {
+    // Hydrate the Career Result Box inside the Slide-Over Drawer
+    async function hydrateDrawerCareer(row) {
+      const detail = $("drawer-career-detail");
+      const topBadge = $("drawer-career-top");
+      const recBox = $("drawer-career-rec");
+
+      detail.textContent = "Loading career profile…";
+      topBadge.textContent = "—";
+      recBox.innerHTML = "";
+
+      const rec = await getCareerByLRN(row.lrn, row.docId);
+      const merged = rec || {
+        riasecTop: row.riasecTop || "",
+        miTop: row.miTop || [],
+        careerGoal: row.careerGoal || "",
+        careerTrack: row.careerTrack || "",
+        careerInterpretation: row.careerInterpretation || "",
+        recommendedCareers: row.recommendedCareers || []
+      };
+
+      if (!merged.riasecTop && !merged.careerGoal && !merged.careerTrack && !merged.recommendedCareers?.length) {
+        topBadge.textContent = "Pending";
+        detail.innerHTML = `<span class="badge b-amber">No Career Assessment Record Yet</span><br>
+          <span style="font-size:0.78rem; color:#64748b;">Ask the learner to complete the O*NET-Style RIASEC Profiler in Guidance → Career Assessment.</span>`;
+        return;
+      }
+
+      topBadge.textContent = merged.riasecTop ? `RIASEC: ${merged.riasecTop}` : "Profile Saved";
+      const miText = Array.isArray(merged.miTop) ? merged.miTop.join(", ") : (merged.miTop || "—");
+
+      detail.innerHTML = `
+        <strong>RIASEC Top:</strong> ${esc(merged.riasecTop || "—")}<br>
+        <strong>MI Strengths:</strong> ${esc(miText)}<br>
+        <strong>Career Goal:</strong> ${esc(merged.careerGoal || "—")}<br>
+        <strong>Track / Strand:</strong> ${esc(merged.careerTrack || "—")}<br>
+        <strong>Interpretation:</strong> ${esc(merged.careerInterpretation || "—")}
+      `;
+
+      const recs = Array.isArray(merged.recommendedCareers) ? merged.recommendedCareers : [];
+      recBox.innerHTML = recs.map(c => `<span class="career-tag">${esc(c)}</span>`).join("");
+    }
+
+    async function openDrawer(row) {
       ACTIVE_ROW = row;
       $("drawer-title").textContent = row.fullName || "Edit Learner";
       $("drawer-meta").innerHTML = `<strong>LRN:</strong> ${esc(row.lrn || "PENDING")} • <strong>Class:</strong> ${esc(row.classLabel)} • <strong>SY:</strong> ${esc(row.schoolYear)}`;
@@ -573,6 +693,8 @@
       const rEl = document.querySelector(`input[name="edAction"][value="${act}"]`);
       if (rEl) rEl.checked = true;
       $("drawer").classList.add("open");
+
+      await hydrateDrawerCareer(row);
     }
 
     function closeDrawer() {
@@ -646,60 +768,139 @@
     $("drawer-close").addEventListener("click", closeDrawer);
     $("btn-drawer-cancel").addEventListener("click", closeDrawer);
 
+    // Pull latest bridge + students_career record
     $("btn-drawer-fetch").addEventListener("click", async () => {
-      if (!ACTIVE_ROW?.lrn) return;
-      const data = await fetchLearnerBridgeData(ACTIVE_ROW.lrn);
-      if (data.career) {
-        if (data.career.careerGoal) $("ed-careerGoal").value = data.career.careerGoal;
-        const tr = [data.career.track, data.career.strand].filter(Boolean).join(" / ");
-        if (tr) $("ed-careerTrack").value = tr;
-        if (data.career.interpretation) $("ed-careerInterp").value = data.career.interpretation;
+      if (!ACTIVE_ROW) return;
+      try {
+        const [bridge, careerRec] = await Promise.all([
+          ACTIVE_ROW.lrn ? fetchLearnerBridgeData(ACTIVE_ROW.lrn) : Promise.resolve({ foundAny: false }),
+          getCareerByLRN(ACTIVE_ROW.lrn, ACTIVE_ROW.docId)
+        ]);
+
+        if (careerRec || bridge.career) {
+          const srcCareer = careerRec || bridge.career || {};
+          if (srcCareer.careerGoal) $("ed-careerGoal").value = srcCareer.careerGoal;
+          if (srcCareer.careerTrack) $("ed-careerTrack").value = srcCareer.careerTrack;
+          else if (srcCareer.track || srcCareer.strand) {
+            $("ed-careerTrack").value = [srcCareer.track, srcCareer.strand].filter(Boolean).join(" / ");
+          }
+          if (srcCareer.careerInterpretation || srcCareer.interpretation) {
+            $("ed-careerInterp").value = srcCareer.careerInterpretation || srcCareer.interpretation;
+          }
+          if (srcCareer.gwa !== undefined && srcCareer.gwa !== "") {
+            $("ed-gwa").value = srcCareer.gwa;
+          }
+        }
+
+        if (bridge.academic) {
+          if (bridge.academic.gwa !== "") $("ed-gwa").value = bridge.academic.gwa;
+          if (bridge.academic.ecrStanding) $("ed-ecr").value = bridge.academic.ecrStanding;
+        }
+
+        await hydrateDrawerCareer(ACTIVE_ROW);
+        alert((careerRec || bridge.foundAny)
+          ? "Pulled latest Career Assessment / SF10 / ECR data. Review and click Save Changes."
+          : "No matching Career / SF10 / ECR document found for this LRN.");
+      } catch (err) {
+        console.error(err);
+        alert("Failed to pull latest data: " + err.message);
       }
-      if (data.academic) {
-        if (data.academic.gwa !== "") $("ed-gwa").value = data.academic.gwa;
-        if (data.academic.ecrStanding) $("ed-ecr").value = data.academic.ecrStanding;
-      }
-      alert(data.foundAny ? "Pulled latest Firestore Career/SF10/ECR data. Review and click Save Changes." : "No matching Career/SF10/ECR document found for this LRN.");
     });
 
     $("btn-drawer-save").addEventListener("click", async () => {
       if (!ACTIVE_ROW) return;
-      const updates = {
-        careerGoal: $("ed-careerGoal").value.trim(),
-        careerTrack: $("ed-careerTrack").value.trim(),
-        careerInterpretation: $("ed-careerInterp").value.trim(),
-        gwa: $("ed-gwa").value ? parseFloat($("ed-gwa").value) : null,
-        ecrStanding: $("ed-ecr").value.trim(),
-        reportingStatus: $("ed-report").value,
-        lisAction: document.querySelector('input[name="edAction"]:checked')?.value || "Promoted",
-        actionUpdatedAt: new Date().toISOString(),
-        actionUpdatedBy: auth.currentUser?.email || "coordinator",
-        updatedAt: serverTimestamp()
-      };
+      const btn = $("btn-drawer-save");
+      btn.disabled = true;
+      btn.textContent = "Saving…";
 
-      await setDoc(doc(db, "classes", ACTIVE_ROW.classId, "students", ACTIVE_ROW.docId), updates, { merge: true });
-      await setDoc(doc(db, "enrollment_index", ACTIVE_ROW.docId), {
-        lrn: ACTIVE_ROW.lrn,
-        fullName: ACTIVE_ROW.fullName,
-        classId: ACTIVE_ROW.classId,
-        schoolYear: ACTIVE_ROW.schoolYear,
-        careerGoal: updates.careerGoal,
-        gwa: updates.gwa,
-        lisAction: updates.lisAction,
-        reportingStatus: updates.reportingStatus,
-        updatedAt: serverTimestamp()
-      }, { merge: true });
+      try {
+        const updates = {
+          careerGoal: $("ed-careerGoal").value.trim(),
+          careerTrack: $("ed-careerTrack").value.trim(),
+          careerInterpretation: $("ed-careerInterp").value.trim(),
+          gwa: $("ed-gwa").value ? parseFloat($("ed-gwa").value) : null,
+          ecrStanding: $("ed-ecr").value.trim(),
+          reportingStatus: $("ed-report").value,
+          lisAction: document.querySelector('input[name="edAction"]:checked')?.value || "Promoted",
+          actionUpdatedAt: new Date().toISOString(),
+          actionUpdatedBy: auth.currentUser?.email || "coordinator",
+          updatedAt: serverTimestamp()
+        };
 
-      closeDrawer();
-      await loadAll();
+        // 1. Update class student record
+        await setDoc(
+          doc(db, "classes", ACTIVE_ROW.classId, "students", ACTIVE_ROW.docId),
+          updates,
+          { merge: true }
+        );
+
+        // 2. Update enrollment_index
+        await setDoc(
+          doc(db, "enrollment_index", ACTIVE_ROW.docId),
+          {
+            lrn: ACTIVE_ROW.lrn,
+            fullName: ACTIVE_ROW.fullName,
+            classId: ACTIVE_ROW.classId,
+            schoolYear: ACTIVE_ROW.schoolYear,
+            careerGoal: updates.careerGoal,
+            careerTrack: updates.careerTrack,
+            gwa: updates.gwa,
+            lisAction: updates.lisAction,
+            reportingStatus: updates.reportingStatus,
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+
+        // 3. Sync back to shared students_career/{lrn} so student.html & career.html stay updated
+        if (ACTIVE_ROW.lrn || ACTIVE_ROW.docId) {
+          await saveCareerAssessment({
+            lrn: ACTIVE_ROW.lrn,
+            studentDocId: ACTIVE_ROW.docId,
+            classId: ACTIVE_ROW.classId,
+            learnerName: ACTIVE_ROW.fullName,
+            grade: ACTIVE_ROW.classLabel,
+            riasecTop: ACTIVE_ROW.riasecTop || "",
+            riasecScores: ACTIVE_ROW.riasecScores || {},
+            miTop: ACTIVE_ROW.miTop || [],
+            careerGoal: updates.careerGoal,
+            careerTrack: updates.careerTrack,
+            careerInterpretation: updates.careerInterpretation,
+            recommendedCareers: ACTIVE_ROW.recommendedCareers || [],
+            actorEmail: auth.currentUser?.email || "coordinator"
+          });
+        }
+
+        closeDrawer();
+        await loadAll();
+      } catch (err) {
+        console.error("Save failed:", err);
+        alert("❌ Failed to save changes: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Save Changes";
+      }
     });
 
+    // Export CSV with Career Assessment columns included
     $("btn-export-csv").addEventListener("click", () => {
       const rows = getFiltered();
-      const headers = ["LRN", "Full Name", "Level", "Grade/Section", "School Year", "Career Goal", "Track/Strand", "GWA", "ECR Standing", "Reporting Status", "LIS ACTION"];
+      const headers = [
+        "LRN", "Full Name", "Level", "Grade/Section", "School Year",
+        "Career Goal", "Track/Strand", "RIASEC Top", "MI Top",
+        "Recommended Careers", "Career Interpretation",
+        "GWA", "ECR Standing", "Reporting Status", "LIS ACTION"
+      ];
       const csvLines = [headers.join(",")];
       rows.forEach((r) => {
-        const vals = [r.lrn, r.fullName, r.level, r.classLabel, r.schoolYear, r.careerGoal, r.careerTrack, r.gwa, r.ecrStanding, r.reportingStatus || "Reported", r.lisAction || "Promoted"];
+        const miStr = Array.isArray(r.miTop) ? r.miTop.join("; ") : (r.miTop || "");
+        const recStr = Array.isArray(r.recommendedCareers) ? r.recommendedCareers.join("; ") : "";
+        const vals = [
+          r.lrn, r.fullName, r.level, r.classLabel, r.schoolYear,
+          r.careerGoal, r.careerTrack, r.riasecTop, miStr,
+          recStr, r.careerInterpretation,
+          r.gwa, r.ecrStanding, r.reportingStatus || "Reported", r.lisAction || "Promoted"
+        ];
         csvLines.push(vals.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
       });
       const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });

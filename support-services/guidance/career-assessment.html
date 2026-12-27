@@ -838,6 +838,42 @@
       };
     }
 
+    async function persistCareerResult(result) {
+  try {
+    // Map top RIASEC codes to recommended careers
+    const topCode = result.topCode || "";
+    const recommendedMap = {
+      R: ["Electrical (EIM) Technician", "Welder (SMAW/GTAW)", "Automotive Technician", "Civil Drafting Aide"],
+      I: ["Software Developer", "Medical Technologist", "Data Analyst", "Cybersecurity Specialist"],
+      A: ["Graphic & Multimedia Designer", "Architectural Drafter", "Content Creator"],
+      S: ["Registered Nurse", "Licensed Teacher", "Guidance Counselor", "Social Worker"],
+      E: ["Agri-Entrepreneur", "Accountant / Financial Analyst", "Tourism Manager"],
+      C: ["Bookkeeper", "Logistics Coordinator", "Public Admin Officer"]
+    };
+
+    const recommendedCareers = (topCode.split("").flatMap(c => recommendedMap[c] || [])).slice(0, 6);
+
+    await saveCareerAssessment({
+      lrn: localStorage.getItem("scphs_lrn") || "",
+      studentDocId: localStorage.getItem("scphs_studentDocId") || "",
+      classId: localStorage.getItem("scphs_classId") || "",
+      learnerName: document.getElementById("planName")?.value?.trim() || activeUser?.displayName || "",
+      grade: document.getElementById("learnerGradeSelect")?.value || "",
+      riasecTop: topCode,
+      riasecScores: result.scores || {},
+      miTop: result.miTop || [],
+      careerGoal: recommendedCareers[0] || "",
+      careerTrack: topCode ? `RIASEC ${topCode}` : "",
+      careerInterpretation: result.summary || "",
+      recommendedCareers,
+      actorEmail: activeUser?.email || "student"
+    });
+    console.log("✓ Career result saved to students_career & class student doc");
+  } catch (err) {
+    console.warn("Career save failed:", err);
+  }
+}
+
    async function persistLikertAttempt(mode, answers, scores) {
       const payload = {
         mode,
@@ -1034,11 +1070,12 @@ function renderResults(mode, scores, statusText) {
     });
   </script>
 
-  <!-- Firebase Student Sync + 30-Item Likert Scale (Module script) -->
+    <!-- Firebase Student Sync + 30-Item Likert Scale (Module script) -->
   <script type="module">
-    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { loadStudentCareerRecord, saveStudentCareerRecord } from "./career-student-sync.js";
+    import { saveCareerAssessment } from "../../assets/js/career-bridge.js";
 
     const auth = window.scphsAuth || getAuth();
     const db = window.scphsDb || getFirestore();
@@ -1050,6 +1087,7 @@ function renderResults(mode, scores, statusText) {
       window.scphsStudentCareerRecord = rec;
     });
 
+    // Sync RIASEC from MI/MI Navigator buttons
     window.syncRiasecResult = async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway }) {
       const assessment = riasecTop ? `RIASEC Top: ${riasecTop}` : "";
       const saved = await saveStudentCareerRecord(db, currentUser, {
@@ -1060,15 +1098,78 @@ function renderResults(mode, scores, statusText) {
         ...(pathway ? { pathway } : {})
       });
       window.scphsStudentCareerRecord = saved;
+
+      // Also mirror to shared students_career/{lrn} for Enrollment / LIS / SF1 / Student
+      try {
+        const lrn = localStorage.getItem("scphs_lrn") || saved?.lrn || "";
+        if (lrn) {
+          await saveCareerAssessment({
+            lrn,
+            studentDocId: localStorage.getItem("scphs_studentDocId") || "",
+            classId: localStorage.getItem("scphs_classId") || "",
+            learnerName: saved?.learnerName || currentUser?.displayName || "",
+            grade: saved?.grade || "",
+            riasecTop: riasecTop || "",
+            riasecScores: riasecScores || {},
+            miTop: [],
+            careerGoal: goal || "",
+            careerTrack: riasecTop ? `RIASEC ${riasecTop}` : (pathway || ""),
+            careerInterpretation: pathway || "",
+            recommendedCareers: goal ? [goal] : [],
+            actorEmail: currentUser?.email || "student"
+          });
+        }
+      } catch (err) {
+        console.warn("[career-assessment] shared bridge sync warning:", err);
+      }
+
       return saved;
     };
 
+    // Save 30-Item Likert attempt to Firestore + shared students_career
     window.saveLikertToCloud = async function saveLikertToCloud(mode, payload) {
-  if (!currentUser) return false;
-  const field = mode === "post" ? "likertPostTest" : "likertPreTest";
-  await saveStudentCareerRecord(db, currentUser, { [field]: payload });
-  return true;
-};
+      if (!currentUser) return false;
+      const field = mode === "post" ? "likertPostTest" : "likertPreTest";
+      await saveStudentCareerRecord(db, currentUser, { [field]: payload });
+
+      // Also push top RIASEC & confidence to students_career/{lrn}
+      try {
+        const lrn = localStorage.getItem("scphs_lrn") || "";
+        const scores = payload?.scores || {};
+        if (lrn && scores.topTwoRiasec) {
+          const topLetters = String(scores.topTwoRiasec).split("");
+          const recommendedMap = {
+            R: ["Electrical (EIM) Technician", "Welder (SMAW/GTAW)", "Automotive Technician", "Civil Drafting Aide"],
+            I: ["Software Developer", "Medical Technologist", "Data Analyst", "Cybersecurity Specialist"],
+            A: ["Graphic & Multimedia Designer", "Architectural Drafter", "Content Creator"],
+            S: ["Registered Nurse", "Licensed Teacher", "Guidance Counselor", "Social Worker"],
+            E: ["Agri-Entrepreneur", "Accountant / Financial Analyst", "Tourism Manager"],
+            C: ["Bookkeeper", "Logistics Coordinator", "Public Admin Officer"]
+          };
+          const recommendedCareers = topLetters.flatMap(c => recommendedMap[c] || []).slice(0, 6);
+
+          await saveCareerAssessment({
+            lrn,
+            studentDocId: localStorage.getItem("scphs_studentDocId") || "",
+            classId: localStorage.getItem("scphs_classId") || "",
+            learnerName: currentUser?.displayName || "",
+            grade: "",
+            riasecTop: scores.topTwoRiasec,
+            riasecScores: scores.riasecAvg || {},
+            miTop: [],
+            careerGoal: recommendedCareers[0] || "",
+            careerTrack: `RIASEC ${scores.topTwoRiasec}`,
+            careerInterpretation: `Likert ${mode.toUpperCase()} — Confidence: ${scores.confidenceMean}/5 (${scores.confidenceInterpretation || ""}); Awareness: ${scores.awarenessMean}/5`,
+            recommendedCareers,
+            actorEmail: currentUser?.email || "student"
+          });
+        }
+      } catch (err) {
+        console.warn("[career-assessment] likert bridge sync warning:", err);
+      }
+
+      return true;
+    };
 
   </script>
 </body>
