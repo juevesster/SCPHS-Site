@@ -710,6 +710,7 @@
     let CURRENT_GWA = null;
     let CURRENT_GRADES = [];
     let CURRENT_TERMS = [1, 2, 3];
+    let CURRENT_CAREER = null;
 
     window.goToStep = function (step) {
       document.querySelectorAll('.form-card').forEach(c => c.classList.remove('active'));
@@ -825,8 +826,10 @@
       CURRENT_CLASS_ID = classSelect.value;
       CURRENT_CLASS_META = ALL_CLASSES.find(c => c.id === CURRENT_CLASS_ID) || null;
       SELECTED_STUDENT_ID = null;
+      CURRENT_CAREER = null;
       clearStudentFields();
       gradesPanel.style.display = 'none';
+      document.getElementById('careerPanel').style.display = 'none';
       gradesThead.innerHTML = '';
       gradesTbody.innerHTML = '';
 
@@ -937,40 +940,22 @@
     }
 
     // ============================================================
-    // CAREER ASSESSMENT LOADER
+    // CAREER ASSESSMENT LOADER (READ-ONLY; NO CLOBBERING BACKFILL)
     // ============================================================
-        async function loadCareerForStudent(student) {
+    async function loadCareerForStudent(student) {
       const panel = document.getElementById('careerPanel');
       const badge = document.getElementById('careerTopBadge');
       const box = document.getElementById('careerSummaryBox');
       const recList = document.getElementById('careerRecList');
 
-      if (!student) { panel.style.display = "none"; return; }
+      if (!student) {
+        CURRENT_CAREER = null;
+        panel.style.display = "none";
+        return;
+      }
 
       const rec = await getCareerByLRN(student.lrn, student.id, CURRENT_CLASS_ID);
-
-      // Backfill students_career/{lrn} if found via fallback
-      if (rec && student.lrn) {
-        try {
-          await saveCareerAssessment({
-            lrn: student.lrn,
-            studentDocId: student.id,
-            classId: CURRENT_CLASS_ID,
-            learnerName: student.fullName || "",
-            grade: CURRENT_CLASS_META?.classLabel || "",
-            riasecTop: rec.riasecTop || "",
-            riasecScores: rec.riasecScores || {},
-            miTop: rec.miTop || [],
-            careerGoal: rec.careerGoal || "",
-            careerTrack: rec.careerTrack || "",
-            careerInterpretation: rec.careerInterpretation || "",
-            recommendedCareers: rec.recommendedCareers || [],
-            actorEmail: auth.currentUser?.email || "coordinator"
-          });
-        } catch (e) {
-          console.warn("[enrollment] career backfill warning:", e);
-        }
-      }
+      CURRENT_CAREER = rec || null;
 
       if (!rec) {
         panel.style.display = "block";
@@ -1095,6 +1080,7 @@
 
     document.getElementById('btnNewStudent')?.addEventListener('click', () => {
       SELECTED_STUDENT_ID = null;
+      CURRENT_CAREER = null;
       clearStudentFields();
       Array.from(rosterTbody.querySelectorAll('tr')).forEach(tr => tr.classList.remove('selected'));
       gradesPanel.style.display = 'none';
@@ -1144,12 +1130,10 @@
       document.getElementById('beef-contact').textContent = document.getElementById('f-contactNumber').value.trim() || '—';
       document.getElementById('beef-class').textContent = clsLabel;
 
-      // 12-digit LRN boxes
       const lrnDigits = document.getElementById('beef-lrn-digits');
       const paddedLrn = (lrnVal || '').replace(/\D/g, '').padEnd(12, ' ').slice(0, 12);
       lrnDigits.innerHTML = paddedLrn.split('').map(ch => `<span>${ch.trim() || '&nbsp;'}</span>`).join('');
 
-      // Birthdate mm/dd/yyyy
       const dobRaw = document.getElementById('f-birthDate').value;
       let dobDisplay = '—';
       if (dobRaw) {
@@ -1158,7 +1142,6 @@
       }
       document.getElementById('beef-dob').textContent = dobDisplay;
 
-      // With LRN? / Returning
       document.getElementById('beef-with-lrn').innerHTML = lrnVal
         ? '☑ Yes &nbsp; ☐ No'
         : '☐ Yes &nbsp; ☑ No';
@@ -1167,12 +1150,10 @@
           ? '☑ Yes &nbsp; ☐ No'
           : '☐ Yes &nbsp; ☑ No';
 
-      // Sex checkboxes
       const sexVal = normalizeSex(document.getElementById('f-sex').value);
       document.getElementById('beef-sex-box').innerHTML =
         `<span>${sexVal === 'Male' ? '☑' : '☐'} Male</span> &nbsp; <span>${sexVal === 'Female' ? '☑' : '☐'} Female</span>`;
 
-      // IP / 4Ps
       const ipVal = document.getElementById('f-isIP').value;
       const fourPsVal = document.getElementById('f-is4Ps').value;
       document.getElementById('beef-ip-box').innerHTML =
@@ -1181,7 +1162,6 @@
         `<span>${fourPsVal === 'Yes' ? '☑' : '☐'} Yes</span> &nbsp; <span>${fourPsVal === 'No' ? '☑' : '☐'} No</span>`;
       document.getElementById('beef-4ps-id').textContent = document.getElementById('f-4psId').value.trim() || '—';
 
-      // Modality checkboxes
       const modalityVal = document.getElementById('f-modality').value;
       const modOptions = [
         "Modular (Print)", "Online", "Radio-Based Instruction", "Blended",
@@ -1192,7 +1172,6 @@
         return `<span>${checked} ${m}</span>`;
       }).join('');
 
-      // Grades & GWA
       const gradesCell = document.getElementById('beef-grades-cell');
       if (CURRENT_GRADES.length) {
         gradesCell.innerHTML = `
@@ -1205,7 +1184,6 @@
         gradesCell.textContent = `GWA: ${CURRENT_GWA ?? 'N/A'}`;
       }
 
-      // Signature & Date
       document.getElementById('beef-sig-parent').textContent = document.getElementById('f-signature').value.trim() || '________________________';
       document.getElementById('beef-sig-date').textContent = new Date().toLocaleDateString('en-PH');
     }
@@ -1218,7 +1196,7 @@
     // ============================================================
     // INIT
     // ============================================================
-        async function init() {
+    async function init() {
       try {
         const isOpen = await checkEnrollmentStatus();
         if (isOpen) {
@@ -1262,8 +1240,8 @@
         const middleName = document.getElementById('f-middleName').value.trim();
         const fullName = `${lastName}, ${firstName}${middleName ? ', ' + middleName : ''}`;
 
-        let lrn = document.getElementById('f-lrn').value.trim();
-        if (!lrn) lrn = "PENDING-" + Math.floor(Math.random() * 1000000);
+        const enteredLrn = document.getElementById('f-lrn').value.trim();
+        const lrn = enteredLrn || ("PENDING-" + Math.floor(Math.random() * 1000000));
 
         const sexVal = normalizeSex(document.getElementById('f-sex').value);
         const studentData = {
@@ -1306,7 +1284,7 @@
 
         // Mirror to enrollment_index for student.html / lookups
         if (targetDocId) {
-          await setDoc(doc(db, "enrollment_index", targetDocId), {
+          const indexPatch = {
             lrn,
             fullName,
             classId,
@@ -1316,20 +1294,27 @@
             birthDate: studentData.birthDate,
             sex: sexVal,
             updatedAt: serverTimestamp()
-          }, { merge: true });
+          };
+          if (CURRENT_CAREER) {
+            if (CURRENT_CAREER.riasecTop) indexPatch.riasecTop = CURRENT_CAREER.riasecTop;
+            if (CURRENT_CAREER.careerGoal) indexPatch.careerGoal = CURRENT_CAREER.careerGoal;
+            if (CURRENT_CAREER.careerTrack) indexPatch.careerTrack = CURRENT_CAREER.careerTrack;
+            if (Array.isArray(CURRENT_CAREER.recommendedCareers) && CURRENT_CAREER.recommendedCareers.length) {
+              indexPatch.recommendedCareers = CURRENT_CAREER.recommendedCareers;
+            }
+          }
+          await setDoc(doc(db, "enrollment_index", targetDocId), indexPatch, { merge: true });
         }
 
-        // Mirror Career Assessment if student has one
-        if (lrn && document.getElementById('careerTopBadge')?.textContent?.includes("RIASEC:")) {
-          const riasecTop = document.getElementById('careerTopBadge').textContent.replace("RIASEC:", "").trim();
+        // Preserve loaded Career Assessment without overwriting with scraped DOM text
+        if (enteredLrn && CURRENT_CAREER) {
           await saveCareerAssessment({
-            lrn,
-            studentDocId: targetDocId || "",
+            ...CURRENT_CAREER,
+            lrn: enteredLrn,
+            studentDocId: targetDocId || CURRENT_CAREER.studentDocId || "",
             classId,
             learnerName: fullName,
-            grade: CURRENT_CLASS_META?.classLabel || "",
-            riasecTop,
-            careerGoal: document.getElementById('careerSummaryBox')?.innerText?.match(/Career Goal:\s*(.*)/)?.[1] || "",
+            grade: CURRENT_CLASS_META?.classLabel || CURRENT_CAREER.grade || "",
             actorEmail: auth.currentUser?.email || "Coordinator"
           });
         }
