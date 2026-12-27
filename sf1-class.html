@@ -1137,8 +1137,19 @@
         if (el) el.value = student?.[f] ?? "";
       });
 
-      // Load career + GWA
-      const career = student ? (getCareerForStudent(student) || await getCareerByLRN(student.lrn, student.id)) : null;
+           // Load career + GWA
+      let career = null;
+      if (student) {
+        career = getCareerForStudent(student);
+        if (!career || (!career.riasecTop && !career.careerGoal)) {
+          try {
+            career = await getCareerByLRN(student.lrn || "", student.id || "", CLASS_ID);
+          } catch (err) {
+            console.warn("[sf1-class] career lookup failed:", err);
+          }
+        }
+      }
+
       $("f-gwa").value = student?.gwa ?? "";
       $("f-riasecTop").value = career?.riasecTop || "";
       $("f-careerGoal").value = career?.careerGoal || "";
@@ -1147,7 +1158,9 @@
       $("f-recommendedCareers").value = Array.isArray(career?.recommendedCareers)
         ? career.recommendedCareers.join(", ")
         : "";
-      $("m-career-top-badge").textContent = career?.riasecTop ? `RIASEC: ${career.riasecTop}` : "No Career Profile";
+      $("m-career-top-badge").textContent = career?.riasecTop
+        ? `RIASEC: ${career.riasecTop}`
+        : "No Career Profile";
 
       $("studentModal").classList.add("show");
     }
