@@ -72,7 +72,6 @@
     .card { background: var(--glass-bg); backdrop-filter: blur(16px); border: 1px solid var(--glass-border); border-radius: 24px; padding: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.03); margin-bottom: 24px; animation: slideUp 0.6s ease-out backwards; }
     .card-title { font-size: 1.2rem; font-weight: 800; color: var(--text); margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
 
-    /* Friendly Career Check Hub */
     .career-card {
       background: linear-gradient(135deg, rgba(255,255,255,0.92), rgba(240,253,250,0.95));
       border: 2px solid rgba(15, 118, 110, 0.45);
@@ -218,7 +217,6 @@
 
     <div class="main-grid">
       <div>
-        <!-- Career Check & Guidance Hub -->
         <div class="card career-card">
           <div class="career-top-row">
             <div class="card-title" style="margin-bottom:0;"><i class="fas fa-compass" style="color: var(--teal);"></i> SCPHS Career Check &amp; Guidance Hub</div>
@@ -314,7 +312,11 @@
       return typeof id === "string" && id.trim().length > 0 && !id.includes("/");
     }
 
-        async function renderCareerStatus(user) {
+    function normName(s) {
+      return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    }
+
+    async function renderCareerStatus(user) {
       let localLikert = {};
       let localPlan = {};
       try { localLikert = JSON.parse(localStorage.getItem(LIKERT_CACHE_KEY) || "{}"); } catch {}
@@ -328,7 +330,6 @@
         } catch {}
       }
 
-      // Shared career record synced from Guidance / Enrollment / LIS / SF1
       let sharedCareer = null;
       const lrnCandidate = STUDENT_INFO?.lrn || PROFILE?.lrn || "";
 
@@ -354,7 +355,7 @@
         || "";
       const track = sharedCareer?.careerTrack || "";
 
-      // Backfill students_career/{lrn} AFTER riasec/goal/track are defined
+      // Backfill students_career/{lrn} after values exist
       if (lrnCandidate && !sharedCareer && (riasec || goal)) {
         try {
           const topLetters = String(riasec || "").match(/[RIASEC]/g) || [];
@@ -411,7 +412,6 @@
       else if (sharedCareer?.riasecTop) badge.textContent = `RIASEC: ${sharedCareer.riasecTop}`;
       else badge.textContent = "Ready to Explore";
 
-      // Show recommended career chips if present from shared record
       const hubCard = document.querySelector(".career-card");
       let recHost = document.getElementById("studentCareerRecs");
       if (hubCard && sharedCareer) {
@@ -426,6 +426,20 @@
           ? recs.map(r => `<span style="background:#ccfbf1; color:#0f766e; border:1px solid #99f6e4; padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700;">${r}</span>`).join("")
           : "";
       }
+    }
+
+    async function fetchTermGradeForSubject(classId, ecrDocId, studentId, termKey) {
+      try {
+        const snap = await getDoc(
+          doc(db, "classes", classId, "ecr", ecrDocId, "terms", String(termKey), "scores", studentId)
+        );
+        if (snap.exists()) {
+          const data = snap.data();
+          const tg = data?.computed?.termGrade;
+          if (tg != null && !isNaN(tg)) return Number(tg);
+        }
+      } catch (_) {}
+      return null;
     }
 
     async function init() {
@@ -458,66 +472,95 @@
           }
 
           if (CLASS_INFO && STUDENT_INFO) {
-  const progSnap = await getDocs(collection(db, "classes", CLASS_INFO.id, "program"));
-  const subjects = [...new Set(progSnap.docs.map(d => d.data().subject).filter(Boolean))];
+            // Load program subjects AND all ECR docs to match by name or code
+            const [progSnap, ecrSnap] = await Promise.all([
+              getDocs(collection(db, "classes", CLASS_INFO.id, "program")),
+              getDocs(collection(db, "classes", CLASS_INFO.id, "ecr"))
+            ]);
 
-  const classLbl = String(CLASS_INFO.classLabel || CLASS_INFO.gradeLevel || "").toLowerCase();
-  const syLbl = String(CLASS_INFO.schoolYear || "");
-  const isDO009ThreeTerm = /grade\s*12|\b12\b/.test(classLbl) && /2026/.test(syLbl);
-  const ACTIVE_TERMS = isDO009ThreeTerm ? ["1", "2", "3"] : ["1", "2", "3", "4"];
+            const programSubjects = [...new Set(progSnap.docs.map(d => d.data().subject).filter(Boolean))];
+            const ecrDocs = ecrSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-  for (const subjCode of subjects) {
-    let subjName = subjCode;
+            const classLbl = String(CLASS_INFO.classLabel || CLASS_INFO.gradeLevel || "").toLowerCase();
+            const syLbl = String(CLASS_INFO.schoolYear || "");
+            const isDO009ThreeTerm = /grade\s*12|\b12\b/.test(classLbl) && /2026/.test(syLbl);
+            const ACTIVE_TERMS = isDO009ThreeTerm ? ["1", "2", "3"] : ["1", "2", "3", "4"];
 
-    if (!isValidDocId(subjCode)) {
-      SKIPPED_SUBJECTS.push(subjCode);
-      GRADES.push({ subject: subjName, q1: null });
-      continue;
-    }
+            // Build combined subject list from program + ECR docs (so automotive subject shows even if program label has slashes)
+            const combined = [];
+            const seen = new Set();
 
-    try {
-      const subjSnap = await getDoc(doc(db, "subjects", subjCode));
-      if (subjSnap.exists()) subjName = subjSnap.data().displayName || subjCode;
-    } catch {}
+            programSubjects.forEach(subj => {
+              combined.push({ label: subj, codeCandidate: subj });
+              seen.add(normName(subj));
+            });
 
-    try {
-      const ecrDoc = await getDoc(doc(db, "classes", CLASS_INFO.id, "ecr", subjCode));
-      if (ecrDoc.exists()) {
-        const termValues = [];
-        for (const termKey of ACTIVE_TERMS) {
-          try {
-            const scoreSnap = await getDoc(
-              doc(db, "classes", CLASS_INFO.id, "ecr", subjCode, "terms", termKey, "scores", STUDENT_INFO.id)
-            );
-            if (scoreSnap.exists()) {
-              const data = scoreSnap.data();
-              if (data.computed && data.computed.termGrade && !isNaN(data.computed.termGrade)) {
-                termValues.push(Number(data.computed.termGrade));
+            ecrDocs.forEach(ed => {
+              const lbl = ed.subjectName || ed.subject || ed.id;
+              if (!seen.has(normName(lbl))) {
+                combined.push({ label: lbl, codeCandidate: ed.id });
+                seen.add(normName(lbl));
+              }
+            });
+
+            for (const item of combined) {
+              const subjCode = item.codeCandidate;
+              const subjName = item.label;
+              let matchedEcrId = null;
+
+              if (isValidDocId(subjCode)) {
+                const exactEcr = ecrDocs.find(e => e.id === subjCode);
+                if (exactEcr) matchedEcrId = exactEcr.id;
+              }
+
+              if (!matchedEcrId) {
+                const n = normName(subjName);
+                const matched = ecrDocs.find(e =>
+                  normName(e.id) === n ||
+                  normName(e.subjectName) === n ||
+                  normName(e.subject) === n ||
+                  normName(e.subjectName || "").includes(n) ||
+                  n.includes(normName(e.subjectName || e.id))
+                );
+                if (matched) matchedEcrId = matched.id;
+              }
+
+              if (!matchedEcrId && !isValidDocId(subjCode)) {
+                SKIPPED_SUBJECTS.push(subjName);
+                GRADES.push({ subject: subjName, q1: null });
+                continue;
+              }
+
+              let displayName = subjName;
+              try {
+                const subjSnap = await getDoc(doc(db, "subjects", subjCode));
+                if (subjSnap.exists()) displayName = subjSnap.data().displayName || subjName;
+              } catch {}
+
+              const termValues = [];
+              for (const termKey of ACTIVE_TERMS) {
+                const tg = await fetchTermGradeForSubject(
+                  CLASS_INFO.id,
+                  matchedEcrId || subjCode,
+                  STUDENT_INFO.id,
+                  termKey
+                );
+                termValues.push(tg);
+              }
+
+              if (termValues.some(v => v != null)) {
+                GRADES.push({
+                  subject: displayName,
+                  q1: termValues[0] ?? null,
+                  q2: termValues[1] ?? null,
+                  q3: termValues[2] ?? null,
+                  q4: isDO009ThreeTerm ? null : (termValues[3] ?? null)
+                });
+              } else {
+                GRADES.push({ subject: displayName, q1: null });
               }
             }
-          } catch (_) {}
-        }
-
-        if (termValues.length > 0) {
-          GRADES.push({
-            subject: subjName,
-            q1: termValues[0] ?? null,
-            q2: termValues[1] ?? null,
-            q3: termValues[2] ?? null,
-            q4: isDO009ThreeTerm ? null : (termValues[3] ?? null)
-          });
-        } else {
-          GRADES.push({ subject: subjName, q1: null });
-        }
-      } else {
-        GRADES.push({ subject: subjName, q1: null });
-      }
-    } catch (subjErr) {
-      console.warn("Skipping subject grade lookup:", subjCode, subjErr);
-      GRADES.push({ subject: subjName, q1: null });
-    }
-  }
-}
+          }
 
           if (CLASS_INFO) {
             await loadMyExams(CLASS_INFO.id);
@@ -565,7 +608,7 @@
       if (SKIPPED_SUBJECTS.length > 0) {
         const warn = document.getElementById("partialWarning");
         warn.style.display = "block";
-        warn.textContent = `Note: Some subjects (${SKIPPED_SUBJECTS.join(", ")}) use slash-containing labels and could not be matched to grade records automatically.`;
+        warn.textContent = `Note: Some subjects (${SKIPPED_SUBJECTS.join(", ")}) could not be matched to grade records automatically.`;
       }
 
       let totalAvg = 0;
