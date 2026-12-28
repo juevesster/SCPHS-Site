@@ -479,14 +479,19 @@
         </div>
 
         <!-- CAREER ASSESSMENT PANEL -->
-        <div class="career-panel" id="careerPanel" style="display:none;">
-          <h4>
-            <span>🧭 Career Assessment Result (RIASEC / MI / Recommended)</span>
-            <span class="gwa-badge" id="careerTopBadge" style="background:#1d4ed8;">RIASEC: —</span>
-          </h4>
-          <div id="careerSummaryBox" style="font-size:0.86rem; line-height:1.55; color:#1e293b;"></div>
-          <div id="careerRecList" style="margin-top:6px;"></div>
-        </div>
+<div class="career-panel" id="careerPanel" style="display:none;">
+  <h4>
+    <span>🧭 Career Assessment Result (RIASEC / MI / Recommended)</span>
+    <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <span class="gwa-badge" id="careerTopBadge" style="background:#1d4ed8;">RIASEC: —</span>
+      <button type="button" class="btn-mini" id="btnPullCareer" style="background:#1d4ed8; color:#fff; border-color:#1d4ed8;">
+        🔄 Pull / Retrieve Career
+      </button>
+    </span>
+  </h4>
+  <div id="careerSummaryBox" style="font-size:0.86rem; line-height:1.55; color:#1e293b;"></div>
+  <div id="careerRecList" style="margin-top:6px;"></div>
+</div>
 
         <!-- GRADES & GWA PANEL -->
         <div class="grades-panel" id="gradesPanel" style="display:none;">
@@ -992,6 +997,65 @@
       const recs = Array.isArray(rec.recommendedCareers) ? rec.recommendedCareers : [];
       recList.innerHTML = recs.map(c => `<span class="career-tag">${c}</span>`).join("");
     }
+
+        document.getElementById('btnPullCareer')?.addEventListener('click', async () => {
+      if (!SELECTED_STUDENT_ID) {
+        alert("Please select a student from the class roster first.");
+        return;
+      }
+      const btn = document.getElementById('btnPullCareer');
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "⏳ Pulling…";
+
+      try {
+        // Find the selected student's full record from the roster cache
+        const studSnap = await getDocs(collection(db, "classes", CURRENT_CLASS_ID, "students"));
+        const students = studSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const student = students.find(s => s.id === SELECTED_STUDENT_ID);
+        if (!student) { alert("Student record not found."); return; }
+
+        // Force re-fetch with bridge fallbacks (students_career → inline → enrollment_index → career_student_profiles)
+        const rec = await getCareerByLRN(student.lrn || "", student.id, CURRENT_CLASS_ID);
+
+        if (rec) {
+          // Persist into students_career/{lrn} so every page sees it immediately
+          await saveCareerAssessment({
+            lrn: student.lrn || "",
+            studentDocId: student.id,
+            classId: CURRENT_CLASS_ID,
+            learnerName: student.fullName || "",
+            grade: CURRENT_CLASS_META?.classLabel || "",
+            riasecTop: rec.riasecTop || "",
+            riasecScores: rec.riasecScores || {},
+            miTop: rec.miTop || [],
+            careerGoal: rec.careerGoal || "",
+            careerTrack: rec.careerTrack || "",
+            careerInterpretation: rec.careerInterpretation || "",
+            recommendedCareers: rec.recommendedCareers || [],
+            actorEmail: auth.currentUser?.email || "coordinator"
+          });
+        }
+
+        // Re-render Career panel
+        await loadCareerForStudent(student);
+
+        // Optional: also re-render grades in case anything changed
+        const ecrSnap = await getDocs(collection(db, "classes", CURRENT_CLASS_ID, "ecr"));
+        const subjects = ecrSnap.docs.map(d => ({ code: d.id, ...d.data() }));
+        await renderGradesForStudent(CURRENT_CLASS_ID, student.id, subjects);
+
+        if (!rec) {
+          alert("No career assessment record found yet for this learner in any source (students_career, class doc, enrollment_index, or career_student_profiles). Ask the learner to complete the 30-Item Career Check / RIASEC Profiler first.");
+        }
+      } catch (err) {
+        console.error("[enrollment] pull career failed:", err);
+        alert("Failed to pull career record: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
 
     // ============================================================
     // GWA COMPUTATION + RENDERING
