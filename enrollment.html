@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
   <title>Online Enrollment &amp; Official DepEd BEEF – SCPHS</title>
   <link rel="stylesheet" href="assets/css/styles.css" />
   <style>
@@ -364,6 +365,12 @@
       <a href="index.html" style="display:inline-block; margin-top:14px; color:#991b1b; font-weight:700; text-decoration:underline;">Return to Homepage</a>
     </div>
 
+    <div id="auth-msg" class="form-card alert-box" style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e;">
+      <h2>🔐 Sign In Required</h2>
+      <p>Please sign in to your SCPHS Portal account first so classes, learner records, and career profiles can be loaded securely.</p>
+      <a href="index.html" class="btn btn-primary" style="display:inline-flex; margin-top:12px; text-decoration:none;">Go to Portal Sign In</a>
+    </div>
+
     <div id="announcement-banner" style="display:none; background:#eff6ff; border-left:4px solid #2563eb; padding:12px 16px; margin-bottom:16px; border-radius:8px; color:#1e3a8a; font-weight:600; font-size:0.88rem;">
       <span id="announcement-text"></span>
     </div>
@@ -479,19 +486,19 @@
         </div>
 
         <!-- CAREER ASSESSMENT PANEL -->
-<div class="career-panel" id="careerPanel" style="display:none;">
-  <h4>
-    <span>🧭 Career Assessment Result (RIASEC / MI / Recommended)</span>
-    <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-      <span class="gwa-badge" id="careerTopBadge" style="background:#1d4ed8;">RIASEC: —</span>
-      <button type="button" class="btn-mini" id="btnPullCareer" style="background:#1d4ed8; color:#fff; border-color:#1d4ed8;">
-        🔄 Pull / Retrieve Career
-      </button>
-    </span>
-  </h4>
-  <div id="careerSummaryBox" style="font-size:0.86rem; line-height:1.55; color:#1e293b;"></div>
-  <div id="careerRecList" style="margin-top:6px;"></div>
-</div>
+        <div class="career-panel" id="careerPanel" style="display:none;">
+          <h4>
+            <span>🧭 Career Assessment Result (RIASEC / MI / Recommended)</span>
+            <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span class="gwa-badge" id="careerTopBadge" style="background:#1d4ed8;">RIASEC: —</span>
+              <button type="button" class="btn-mini" id="btnPullCareer" style="background:#1d4ed8; color:#fff; border-color:#1d4ed8;">
+                🔄 Pull / Retrieve Career
+              </button>
+            </span>
+          </h4>
+          <div id="careerSummaryBox" style="font-size:0.86rem; line-height:1.55; color:#1e293b;"></div>
+          <div id="careerRecList" style="margin-top:6px;"></div>
+        </div>
 
         <!-- GRADES & GWA PANEL -->
         <div class="grades-panel" id="gradesPanel" style="display:none;">
@@ -689,6 +696,7 @@
        ============================================================ -->
   <script type="module">
     import { auth, db } from "./assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import {
       collection, getDocs, addDoc, doc, getDoc, setDoc, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -698,6 +706,7 @@
     const classSelect = document.getElementById('f-classId');
     const btnSubmit = document.getElementById('btn-submit');
     const closedMsg = document.getElementById('closed-msg');
+    const authMsg = document.getElementById('auth-msg');
     const progressSteps = document.getElementById('progress-steps');
     const successMsg = document.getElementById('success-msg');
 
@@ -732,7 +741,7 @@
     };
 
     // ============================================================
-    // NORMALIZERS (Handles all Excel / Firestore / BEEF formats)
+    // NORMALIZERS
     // ============================================================
     function normalizeSex(val) {
       const s = String(val || "").trim().toLowerCase();
@@ -775,6 +784,15 @@
       return (/grade\s*12|\b12\b/.test(lbl)) && /2026/.test(sy);
     }
 
+    function waitForAuth() {
+      return new Promise((resolve) => {
+        const unsub = onAuthStateChanged(auth, (user) => {
+          unsub();
+          resolve(user);
+        });
+      });
+    }
+
     // ============================================================
     // ENROLLMENT STATUS CHECK
     // ============================================================
@@ -800,7 +818,9 @@
         pill.className = 'status-pill status-open';
         return true;
       } catch (err) {
+        console.warn("[enrollment] status check fallback:", err);
         pill.textContent = '✅ Enrollment Open';
+        pill.className = 'status-pill status-open';
         return true;
       }
     }
@@ -821,7 +841,8 @@
           classSelect.appendChild(opt);
         });
       } catch (err) {
-        classSelect.innerHTML = '<option value="">Error loading classes</option>';
+        console.error("[enrollment] loadClasses failed:", err);
+        classSelect.innerHTML = `<option value="">Error loading classes (${err.code || err.message || "check rules"})</option>`;
       }
     }
 
@@ -832,8 +853,11 @@
       CURRENT_CLASS_ID = classSelect.value;
       CURRENT_CLASS_META = ALL_CLASSES.find(c => c.id === CURRENT_CLASS_ID) || null;
       SELECTED_STUDENT_ID = null;
+      CURRENT_CAREER = null;
+      ROSTER_STUDENTS = [];
       clearStudentFields();
       gradesPanel.style.display = 'none';
+      document.getElementById('careerPanel').style.display = 'none';
       gradesThead.innerHTML = '';
       gradesTbody.innerHTML = '';
 
@@ -876,6 +900,8 @@
       try {
         const studSnap = await getDocs(collection(db, "classes", classId, "students"));
         const students = studSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        ROSTER_STUDENTS = students;
+
         if (!students.length) {
           rosterTbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#64748b;">No enrolled students yet. Click "Enroll New Student" to add.</td></tr>';
           return;
@@ -904,6 +930,7 @@
           rosterTbody.appendChild(tr);
         }
       } catch (err) {
+        console.error("[enrollment] loadClassRoster failed:", err);
         rosterTbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#b91c1c;">Failed to load class students.</td></tr>';
       }
     }
@@ -944,40 +971,13 @@
     }
 
     // ============================================================
-    // CAREER ASSESSMENT LOADER
+    // CAREER ASSESSMENT LOADER (READ-ONLY)
     // ============================================================
-      async function loadCareerForStudent(student) {
+    function renderCareerPanel(rec) {
       const panel = document.getElementById('careerPanel');
       const badge = document.getElementById('careerTopBadge');
       const box = document.getElementById('careerSummaryBox');
       const recList = document.getElementById('careerRecList');
-
-      if (!student) { panel.style.display = "none"; return; }
-
-      const rec = await getCareerByLRN(student.lrn, student.id, CURRENT_CLASS_ID);
-
-      // Backfill students_career/{lrn} so the rest of the portal sees it
-      if (rec && student.lrn) {
-        try {
-          await saveCareerAssessment({
-            lrn: student.lrn,
-            studentDocId: student.id,
-            classId: CURRENT_CLASS_ID,
-            learnerName: student.fullName || "",
-            grade: CURRENT_CLASS_META?.classLabel || "",
-            riasecTop: rec.riasecTop || "",
-            riasecScores: rec.riasecScores || {},
-            miTop: rec.miTop || [],
-            careerGoal: rec.careerGoal || "",
-            careerTrack: rec.careerTrack || "",
-            careerInterpretation: rec.careerInterpretation || "",
-            recommendedCareers: rec.recommendedCareers || [],
-            actorEmail: auth.currentUser?.email || "coordinator"
-          });
-        } catch (e) {
-          console.warn("[enrollment] career backfill warning:", e);
-        }
-      }
 
       if (!rec) {
         panel.style.display = "block";
@@ -1000,7 +1000,20 @@
       recList.innerHTML = recs.map(c => `<span class="career-tag">${c}</span>`).join("");
     }
 
-        document.getElementById('btnPullCareer')?.addEventListener('click', async () => {
+    async function loadCareerForStudent(student) {
+      const panel = document.getElementById('careerPanel');
+      if (!student) {
+        CURRENT_CAREER = null;
+        panel.style.display = "none";
+        return;
+      }
+
+      const rec = await getCareerByLRN(student.lrn || "", student.id, CURRENT_CLASS_ID, student);
+      CURRENT_CAREER = rec || null;
+      renderCareerPanel(CURRENT_CAREER);
+    }
+
+    document.getElementById('btnPullCareer')?.addEventListener('click', async () => {
       if (!SELECTED_STUDENT_ID) {
         alert("Please select a student from the class roster first.");
         return;
@@ -1011,38 +1024,25 @@
       btn.textContent = "⏳ Pulling…";
 
       try {
-        // Find the selected student's full record from the roster cache
-        const studSnap = await getDocs(collection(db, "classes", CURRENT_CLASS_ID, "students"));
-        const students = studSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-        const student = students.find(s => s.id === SELECTED_STUDENT_ID);
+        const student = ROSTER_STUDENTS.find(s => s.id === SELECTED_STUDENT_ID);
         if (!student) { alert("Student record not found."); return; }
 
-        // Force re-fetch with bridge fallbacks (students_career → inline → enrollment_index → career_student_profiles)
-        const rec = await getCareerByLRN(student.lrn || "", student.id, CURRENT_CLASS_ID);
+        const rec = await getCareerByLRN(student.lrn || "", student.id, CURRENT_CLASS_ID, student);
+        CURRENT_CAREER = rec || null;
+        renderCareerPanel(CURRENT_CAREER);
 
-        if (rec) {
-          // Persist into students_career/{lrn} so every page sees it immediately
+        if (rec && student.lrn) {
           await saveCareerAssessment({
-            lrn: student.lrn || "",
+            ...rec,
+            lrn: student.lrn,
             studentDocId: student.id,
             classId: CURRENT_CLASS_ID,
             learnerName: student.fullName || "",
             grade: CURRENT_CLASS_META?.classLabel || "",
-            riasecTop: rec.riasecTop || "",
-            riasecScores: rec.riasecScores || {},
-            miTop: rec.miTop || [],
-            careerGoal: rec.careerGoal || "",
-            careerTrack: rec.careerTrack || "",
-            careerInterpretation: rec.careerInterpretation || "",
-            recommendedCareers: rec.recommendedCareers || [],
             actorEmail: auth.currentUser?.email || "coordinator"
           });
         }
 
-        // Re-render Career panel
-        await loadCareerForStudent(student);
-
-        // Optional: also re-render grades in case anything changed
         const ecrSnap = await getDocs(collection(db, "classes", CURRENT_CLASS_ID, "ecr"));
         const subjects = ecrSnap.docs.map(d => ({ code: d.id, ...d.data() }));
         await renderGradesForStudent(CURRENT_CLASS_ID, student.id, subjects);
@@ -1052,7 +1052,7 @@
         }
       } catch (err) {
         console.error("[enrollment] pull career failed:", err);
-        alert("Failed to pull career record: " + err.message);
+        alert("Failed to pull career record: " + (err.message || err.code || err));
       } finally {
         btn.disabled = false;
         btn.textContent = orig;
@@ -1161,6 +1161,7 @@
 
     document.getElementById('btnNewStudent')?.addEventListener('click', () => {
       SELECTED_STUDENT_ID = null;
+      CURRENT_CAREER = null;
       clearStudentFields();
       Array.from(rosterTbody.querySelectorAll('tr')).forEach(tr => tr.classList.remove('selected'));
       gradesPanel.style.display = 'none';
@@ -1210,12 +1211,10 @@
       document.getElementById('beef-contact').textContent = document.getElementById('f-contactNumber').value.trim() || '—';
       document.getElementById('beef-class').textContent = clsLabel;
 
-      // 12-digit LRN boxes
       const lrnDigits = document.getElementById('beef-lrn-digits');
       const paddedLrn = (lrnVal || '').replace(/\D/g, '').padEnd(12, ' ').slice(0, 12);
       lrnDigits.innerHTML = paddedLrn.split('').map(ch => `<span>${ch.trim() || '&nbsp;'}</span>`).join('');
 
-      // Birthdate mm/dd/yyyy
       const dobRaw = document.getElementById('f-birthDate').value;
       let dobDisplay = '—';
       if (dobRaw) {
@@ -1224,7 +1223,6 @@
       }
       document.getElementById('beef-dob').textContent = dobDisplay;
 
-      // With LRN? / Returning
       document.getElementById('beef-with-lrn').innerHTML = lrnVal
         ? '☑ Yes &nbsp; ☐ No'
         : '☐ Yes &nbsp; ☑ No';
@@ -1233,12 +1231,10 @@
           ? '☑ Yes &nbsp; ☐ No'
           : '☐ Yes &nbsp; ☑ No';
 
-      // Sex checkboxes
       const sexVal = normalizeSex(document.getElementById('f-sex').value);
       document.getElementById('beef-sex-box').innerHTML =
         `<span>${sexVal === 'Male' ? '☑' : '☐'} Male</span> &nbsp; <span>${sexVal === 'Female' ? '☑' : '☐'} Female</span>`;
 
-      // IP / 4Ps
       const ipVal = document.getElementById('f-isIP').value;
       const fourPsVal = document.getElementById('f-is4Ps').value;
       document.getElementById('beef-ip-box').innerHTML =
@@ -1247,7 +1243,6 @@
         `<span>${fourPsVal === 'Yes' ? '☑' : '☐'} Yes</span> &nbsp; <span>${fourPsVal === 'No' ? '☑' : '☐'} No</span>`;
       document.getElementById('beef-4ps-id').textContent = document.getElementById('f-4psId').value.trim() || '—';
 
-      // Modality checkboxes
       const modalityVal = document.getElementById('f-modality').value;
       const modOptions = [
         "Modular (Print)", "Online", "Radio-Based Instruction", "Blended",
@@ -1258,7 +1253,6 @@
         return `<span>${checked} ${m}</span>`;
       }).join('');
 
-      // Grades & GWA
       const gradesCell = document.getElementById('beef-grades-cell');
       if (CURRENT_GRADES.length) {
         gradesCell.innerHTML = `
@@ -1271,7 +1265,6 @@
         gradesCell.textContent = `GWA: ${CURRENT_GWA ?? 'N/A'}`;
       }
 
-      // Signature & Date
       document.getElementById('beef-sig-parent').textContent = document.getElementById('f-signature').value.trim() || '________________________';
       document.getElementById('beef-sig-date').textContent = new Date().toLocaleDateString('en-PH');
     }
@@ -1282,34 +1275,36 @@
     });
 
     // ============================================================
-    // INIT
+    // INIT (WAIT FOR AUTH SESSION FIRST)
     // ============================================================
-        async function init() {
+    async function init() {
       try {
         const isOpen = await checkEnrollmentStatus();
-        if (isOpen) {
-          form.style.display = 'block';
-          progressSteps.style.display = 'flex';
-          document.getElementById('btnPrintBeef').style.display = 'inline-flex';
-          await loadClasses();
+        if (!isOpen) return;
+
+        const user = await waitForAuth();
+        if (!user) {
+          authMsg.style.display = 'block';
+          return;
         }
+
+        form.style.display = 'block';
+        progressSteps.style.display = 'flex';
+        document.getElementById('btnPrintBeef').style.display = 'inline-flex';
+        await loadClasses();
       } catch (err) {
         console.error("[enrollment] init error:", err);
         const pill = document.getElementById('statusPill');
         if (pill) {
-          pill.textContent = '⚠️ Status check error — retrying open';
-          pill.className = 'status-pill status-open';
+          pill.textContent = '⚠️ Error loading portal';
+          pill.className = 'status-pill status-closed';
         }
-        form.style.display = 'block';
-        progressSteps.style.display = 'flex';
-        document.getElementById('btnPrintBeef').style.display = 'inline-flex';
-        try { await loadClasses(); } catch (_) {}
       }
     }
     init();
 
     // ============================================================
-    // SUBMIT ENROLLMENT + DUAL SYNC (student.html / LIS / SF1)
+    // SUBMIT ENROLLMENT + NON-DESTRUCTIVE DUAL SYNC
     // ============================================================
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1328,8 +1323,8 @@
         const middleName = document.getElementById('f-middleName').value.trim();
         const fullName = `${lastName}, ${firstName}${middleName ? ', ' + middleName : ''}`;
 
-        let lrn = document.getElementById('f-lrn').value.trim();
-        if (!lrn) lrn = "PENDING-" + Math.floor(Math.random() * 1000000);
+        const enteredLrn = document.getElementById('f-lrn').value.trim();
+        const lrn = enteredLrn || ("PENDING-" + Math.floor(Math.random() * 1000000));
 
         const sexVal = normalizeSex(document.getElementById('f-sex').value);
         const studentData = {
@@ -1370,9 +1365,9 @@
           targetDocId = newDoc.id;
         }
 
-        // Mirror to enrollment_index for student.html / lookups
+        // Mirror to enrollment_index (include career fields only when loaded)
         if (targetDocId) {
-          await setDoc(doc(db, "enrollment_index", targetDocId), {
+          const indexPatch = {
             lrn,
             fullName,
             classId,
@@ -1382,20 +1377,27 @@
             birthDate: studentData.birthDate,
             sex: sexVal,
             updatedAt: serverTimestamp()
-          }, { merge: true });
+          };
+          if (CURRENT_CAREER) {
+            if (CURRENT_CAREER.riasecTop) indexPatch.riasecTop = CURRENT_CAREER.riasecTop;
+            if (CURRENT_CAREER.careerGoal) indexPatch.careerGoal = CURRENT_CAREER.careerGoal;
+            if (CURRENT_CAREER.careerTrack) indexPatch.careerTrack = CURRENT_CAREER.careerTrack;
+            if (Array.isArray(CURRENT_CAREER.recommendedCareers) && CURRENT_CAREER.recommendedCareers.length) {
+              indexPatch.recommendedCareers = CURRENT_CAREER.recommendedCareers;
+            }
+          }
+          await setDoc(doc(db, "enrollment_index", targetDocId), indexPatch, { merge: true });
         }
 
-        // Mirror Career Assessment if student has one
-        if (lrn && document.getElementById('careerTopBadge')?.textContent?.includes("RIASEC:")) {
-          const riasecTop = document.getElementById('careerTopBadge').textContent.replace("RIASEC:", "").trim();
+        // Preserve full loaded Career Assessment without DOM scraping
+        if (enteredLrn && CURRENT_CAREER) {
           await saveCareerAssessment({
-            lrn,
-            studentDocId: targetDocId || "",
+            ...CURRENT_CAREER,
+            lrn: enteredLrn,
+            studentDocId: targetDocId || CURRENT_CAREER.studentDocId || "",
             classId,
             learnerName: fullName,
-            grade: CURRENT_CLASS_META?.classLabel || "",
-            riasecTop,
-            careerGoal: document.getElementById('careerSummaryBox')?.innerText?.match(/Career Goal:\s*(.*)/)?.[1] || "",
+            grade: CURRENT_CLASS_META?.classLabel || CURRENT_CAREER.grade || "",
             actorEmail: auth.currentUser?.email || "Coordinator"
           });
         }
@@ -1411,7 +1413,7 @@
         populateBEEFForm();
       } catch (err) {
         console.error("Enrollment failed:", err);
-        alert("❌ Failed to save enrollment. Check browser console for details.");
+        alert("❌ Failed to save enrollment: " + (err.message || err.code || "Check browser console."));
         btnSubmit.textContent = "✅ Submit Enrollment";
         btnSubmit.disabled = false;
       }
