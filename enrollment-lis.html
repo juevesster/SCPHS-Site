@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
   <title>LIS Enrollment &amp; Career Desk — SCPHS</title>
   <link rel="stylesheet" href="assets/css/styles.css" />
 
@@ -65,6 +66,7 @@
       transition: 0.15s ease;
       font-family: inherit;
     }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-white { background: #fff; color: var(--primary); }
     .btn-white:hover { background: #eff6ff; }
     .btn-ghost { background: rgba(255,255,255,0.14); color: #fff; border-color: rgba(255,255,255,0.28); }
@@ -296,7 +298,7 @@
 
   <header class="topbar">
     <div class="brand">
-      <img src="assets/images/deped-logo.png" alt="DepEd Logo">
+      <img src="assets/images/deped-logo.png" alt="DepEd Logo" onerror="this.style.display='none'">
       <div>
         <h1>SCPHS LIS Enrollment &amp; Career Desk</h1>
         <p>JHS (Grades 7–10) &amp; SHS (Grades 11–12) • Career Profile + SF9/SF10 + ECR Bridge</p>
@@ -385,7 +387,7 @@
             </tr>
           </thead>
           <tbody id="roster-body">
-            <tr><td colspan="8" style="text-align:center; padding:32px; color:#64748b;">Loading classes and learners…</td></tr>
+            <tr><td colspan="8" style="text-align:center; padding:32px; color:#64748b;">Checking sign-in session…</td></tr>
           </tbody>
         </table>
       </div>
@@ -465,11 +467,12 @@
 
   <script type="module">
     import { auth, db } from "./assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import {
       collection, doc, getDocs, setDoc, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { fetchLearnerBridgeData, batchUpdateLisAction } from "./assets/js/enrollment-bridge.js";
-    import { getCareerByLRN, saveCareerAssessment } from "./assets/js/career-bridge.js";
+    import { getCareerByLRN, getCareerMapByLRNs, saveCareerAssessment } from "./assets/js/career-bridge.js";
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({
       "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -479,9 +482,16 @@
     let CLASS_MAP = new Map();
     let LEARNERS = [];
     let ACTIVE_ROW = null;
+    let AUTH_READY = false;
     const SELECTED = new Set();
 
     const $ = (id) => document.getElementById(id);
+
+    function hasValidGwa(val) {
+      if (val === null || val === undefined || val === "") return false;
+      const n = Number(val);
+      return Number.isFinite(n) && n > 0;
+    }
 
     function detectLevel(label = "") {
       const s = String(label);
@@ -497,58 +507,90 @@
       return `<span class="badge b-gray">${esc(a)}</span>`;
     }
 
+    async function mapWithConcurrency(items, limit, fn) {
+      const results = new Array(items.length);
+      let cursor = 0;
+      const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+        while (cursor < items.length) {
+          const idx = cursor++;
+          results[idx] = await fn(items[idx], idx);
+        }
+      });
+      await Promise.all(workers);
+      return results;
+    }
+
     async function loadAll() {
+      if (!auth.currentUser) {
+        $("roster-body").innerHTML = '<tr><td colspan="8" style="text-align:center; padding:32px; color:#b91c1c;">Please sign in to view the LIS masterlist.</td></tr>';
+        return;
+      }
+
       $("roster-body").innerHTML = '<tr><td colspan="8" style="text-align:center; padding:32px; color:#64748b;">Syncing from Firestore…</td></tr>';
       CLASSES = [];
       CLASS_MAP.clear();
       LEARNERS = [];
 
-      const cSnap = await getDocs(collection(db, "classes"));
-      cSnap.forEach((d) => {
-        const obj = { id: d.id, ...d.data() };
-        CLASSES.push(obj);
-        CLASS_MAP.set(d.id, obj);
-      });
-      CLASSES.sort((a, b) => (a.classLabel || "").localeCompare(b.classLabel || ""));
-
-      const prevClass = $("flt-class").value;
-      $("flt-class").innerHTML = '<option value="">All Grade &amp; Section</option>' +
-        CLASSES.map((c) => `<option value="${esc(c.id)}">${esc(c.classLabel || c.id)} (SY ${esc(c.schoolYear || "2026-2027")})</option>`).join("");
-      $("flt-class").value = prevClass;
-
-      // Fetch all students in parallel
-      await Promise.all(CLASSES.map(async (c) => {
-        const sSnap = await getDocs(collection(db, "classes", c.id, "students"));
-        sSnap.forEach((sd) => {
-          const data = sd.data();
-          LEARNERS.push({
-            docId: sd.id,
-            classId: c.id,
-            classLabel: c.classLabel || c.id,
-            schoolYear: c.schoolYear || "2026-2027",
-            level: detectLevel(c.classLabel || ""),
-            ...data
-          });
+      try {
+        const cSnap = await getDocs(collection(db, "classes"));
+        cSnap.forEach((d) => {
+          const obj = { id: d.id, ...d.data() };
+          CLASSES.push(obj);
+          CLASS_MAP.set(d.id, obj);
         });
-      }));
+        CLASSES.sort((a, b) => (a.classLabel || "").localeCompare(b.classLabel || ""));
 
-      // Also hydrate career records from students_career/{lrn} for any learner missing inline career fields
-      await Promise.all(LEARNERS.map(async (r) => {
-  if (!r.riasecTop && !r.recommendedCareers?.length && r.lrn) {
-    const rec = await getCareerByLRN(r.lrn, r.docId, r.classId);
-    if (rec) {
-      r.riasecTop = rec.riasecTop || "";
-      r.miTop = rec.miTop || [];
-      r.careerGoal = r.careerGoal || rec.careerGoal || "";
-      r.careerTrack = r.careerTrack || rec.careerTrack || "";
-      r.careerInterpretation = r.careerInterpretation || rec.careerInterpretation || "";
-      r.recommendedCareers = rec.recommendedCareers || [];
-    }
-  }
-}));
+        const prevClass = $("flt-class").value;
+        $("flt-class").innerHTML = '<option value="">All Grade &amp; Section</option>' +
+          CLASSES.map((c) => `<option value="${esc(c.id)}">${esc(c.classLabel || c.id)} (SY ${esc(c.schoolYear || "2026-2027")})</option>`).join("");
+        $("flt-class").value = prevClass;
 
-      LEARNERS.sort((a, b) => (a.fullName || "").localeCompare(b.fullName || ""));
-      render();
+        // Fetch all students in parallel
+        await Promise.all(CLASSES.map(async (c) => {
+          const sSnap = await getDocs(collection(db, "classes", c.id, "students"));
+          sSnap.forEach((sd) => {
+            const data = sd.data();
+            LEARNERS.push({
+              docId: sd.id,
+              classId: c.id,
+              classLabel: c.classLabel || c.id,
+              schoolYear: c.schoolYear || "2026-2027",
+              level: detectLevel(c.classLabel || ""),
+              ...data
+            });
+          });
+        }));
+
+        // Bounded career hydration for learners missing inline career fields
+        const missingCareer = LEARNERS.filter((r) => !r.riasecTop && !r.recommendedCareers?.length && r.lrn);
+        if (missingCareer.length) {
+          let careerMap = new Map();
+          if (typeof getCareerMapByLRNs === "function") {
+            try {
+              careerMap = await getCareerMapByLRNs(missingCareer.map((r) => r.lrn));
+            } catch (_) {}
+          }
+          await mapWithConcurrency(missingCareer, 6, async (r) => {
+            const normKey = String(r.lrn).replace(/\D/g, "").trim();
+            const rec = careerMap.get(normKey) || careerMap.get(r.lrn) || await getCareerByLRN(r.lrn, r.docId, r.classId);
+            if (rec) {
+              r._careerRecord = rec;
+              r.riasecTop = rec.riasecTop || "";
+              r.miTop = rec.miTop || [];
+              r.careerGoal = r.careerGoal || rec.careerGoal || "";
+              r.careerTrack = r.careerTrack || rec.careerTrack || "";
+              r.careerInterpretation = r.careerInterpretation || rec.careerInterpretation || "";
+              r.recommendedCareers = rec.recommendedCareers || [];
+            }
+          });
+        }
+
+        LEARNERS.sort((a, b) => (a.fullName || "").localeCompare(b.fullName || ""));
+        render();
+      } catch (err) {
+        console.error("[LIS] loadAll failed:", err);
+        $("roster-body").innerHTML = `<tr><td colspan="8" style="text-align:center; padding:32px; color:#b91c1c;">Failed to load LIS data: ${esc(err.message || err.code || "check permissions")}</td></tr>`;
+      }
     }
 
     function getFiltered() {
@@ -581,7 +623,7 @@
 
       $("kpi-total").textContent = rows.length;
       $("kpi-career").textContent = rows.filter((r) => r.careerGoal || r.careerTrack || r.riasecTop).length;
-      $("kpi-gwa").textContent = rows.filter((r) => r.gwa === null || r.gwa === undefined || r.gwa === "").length;
+      $("kpi-gwa").textContent = rows.filter((r) => !hasValidGwa(r.gwa)).length;
       $("kpi-promoted").textContent = rows.filter((r) => ["Promoted", "Graduated"].includes(r.lisAction || "Promoted")).length;
       $("kpi-noshow").textContent = rows.filter((r) => String(r.reportingStatus || "").includes("Did Not Report")).length;
 
@@ -605,7 +647,7 @@
              </div>`
           : `<span class="badge b-gray">Pending Profile</span>`;
 
-        const gwaHtml = (r.gwa !== null && r.gwa !== undefined && r.gwa !== "")
+        const gwaHtml = hasValidGwa(r.gwa)
           ? `<strong>${esc(r.gwa)}</strong><div class="learner-sub">${esc(r.ecrStanding || "Verified")}</div>`
           : `<span class="badge b-amber">Needs SF9/SF10</span>`;
 
@@ -637,7 +679,6 @@
       $("bulk-bar").classList.toggle("show", SELECTED.size > 0);
     }
 
-    // Hydrate the Career Result Box inside the Slide-Over Drawer
     async function hydrateDrawerCareer(row) {
       const detail = $("drawer-career-detail");
       const topBadge = $("drawer-career-top");
@@ -656,6 +697,7 @@
         careerInterpretation: row.careerInterpretation || "",
         recommendedCareers: row.recommendedCareers || []
       };
+      row._careerRecord = merged;
 
       if (!merged.riasecTop && !merged.careerGoal && !merged.careerTrack && !merged.recommendedCareers?.length) {
         topBadge.textContent = "Pending";
@@ -665,7 +707,7 @@
       }
 
       topBadge.textContent = merged.riasecTop ? `RIASEC: ${merged.riasecTop}` : "Profile Saved";
-      const miText = Array.isArray(merged.miTop) ? merged.miTop.join(", ") : (merged.miTop || "—");
+      const miText = Array.isArray(merged.miTop) && merged.miTop.length ? merged.miTop.join(", ") : (merged.miTop || "—");
 
       detail.innerHTML = `
         <strong>RIASEC Top:</strong> ${esc(merged.riasecTop || "—")}<br>
@@ -676,7 +718,7 @@
       `;
 
       const recs = Array.isArray(merged.recommendedCareers) ? merged.recommendedCareers : [];
-      recBox.innerHTML = recs.map(c => `<span class="career-tag">${esc(c)}</span>`).join("");
+      recBox.innerHTML = recs.map((c) => `<span class="career-tag">${esc(c)}</span>`).join("");
     }
 
     async function openDrawer(row) {
@@ -686,7 +728,7 @@
       $("ed-careerGoal").value = row.careerGoal || "";
       $("ed-careerTrack").value = row.careerTrack || "";
       $("ed-careerInterp").value = row.careerInterpretation || "";
-      $("ed-gwa").value = row.gwa ?? "";
+      $("ed-gwa").value = hasValidGwa(row.gwa) ? row.gwa : "";
       $("ed-ecr").value = row.ecrStanding || "";
       $("ed-report").value = row.reportingStatus || "Reported";
       const act = row.lisAction || "Promoted";
@@ -694,7 +736,7 @@
       if (rEl) rEl.checked = true;
       $("drawer").classList.add("open");
 
-      const rec = await getCareerByLRN(row.lrn, row.docId, row.classId);
+      await hydrateDrawerCareer(row);
     }
 
     function closeDrawer() {
@@ -741,36 +783,49 @@
       const action = $("bulk-action-select").value;
       if (!confirm(`Set LIS ACTION to "${action}" for ${SELECTED.size} selected learner(s)?`)) return;
 
-      const byClass = new Map();
-      SELECTED.forEach((key) => {
-        const [cid, did] = key.split("::");
-        if (!byClass.has(cid)) byClass.set(cid, []);
-        byClass.get(cid).push(did);
-      });
+      const btn = $("btn-bulk-apply");
+      btn.disabled = true;
+      btn.textContent = "Applying…";
 
-      const actorEmail = auth.currentUser?.email || "coordinator";
-      for (const [classId, docIds] of byClass.entries()) {
-        const meta = CLASS_MAP.get(classId) || {};
-        await batchUpdateLisAction({
-          classId,
-          schoolYear: meta.schoolYear || "2026-2027",
-          studentDocIds: docIds,
-          action,
-          actorEmail
+      try {
+        const byClass = new Map();
+        SELECTED.forEach((key) => {
+          const [cid, did] = key.split("::");
+          if (!byClass.has(cid)) byClass.set(cid, []);
+          byClass.get(cid).push(did);
         });
-      }
 
-      SELECTED.clear();
-      $("chk-all").checked = false;
-      await loadAll();
+        const actorEmail = auth.currentUser?.email || "coordinator";
+        for (const [classId, docIds] of byClass.entries()) {
+          const meta = CLASS_MAP.get(classId) || {};
+          await batchUpdateLisAction({
+            classId,
+            schoolYear: meta.schoolYear || "2026-2027",
+            studentDocIds: docIds,
+            action,
+            actorEmail
+          });
+        }
+
+        SELECTED.clear();
+        $("chk-all").checked = false;
+        await loadAll();
+      } catch (err) {
+        console.error("[LIS] bulk update failed:", err);
+        alert("Failed to update selected learners: " + (err.message || err.code || err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Apply ACTION to Selected";
+      }
     });
 
     $("drawer-close").addEventListener("click", closeDrawer);
     $("btn-drawer-cancel").addEventListener("click", closeDrawer);
 
-    // Pull latest bridge + students_career record
     $("btn-drawer-fetch").addEventListener("click", async () => {
       if (!ACTIVE_ROW) return;
+      const btn = $("btn-drawer-fetch");
+      btn.disabled = true;
       try {
         const [bridge, careerRec] = await Promise.all([
           ACTIVE_ROW.lrn ? fetchLearnerBridgeData(ACTIVE_ROW.lrn) : Promise.resolve({ foundAny: false }),
@@ -787,13 +842,13 @@
           if (srcCareer.careerInterpretation || srcCareer.interpretation) {
             $("ed-careerInterp").value = srcCareer.careerInterpretation || srcCareer.interpretation;
           }
-          if (srcCareer.gwa !== undefined && srcCareer.gwa !== "") {
+          if (hasValidGwa(srcCareer.gwa)) {
             $("ed-gwa").value = srcCareer.gwa;
           }
         }
 
         if (bridge.academic) {
-          if (bridge.academic.gwa !== "") $("ed-gwa").value = bridge.academic.gwa;
+          if (hasValidGwa(bridge.academic.gwa)) $("ed-gwa").value = bridge.academic.gwa;
           if (bridge.academic.ecrStanding) $("ed-ecr").value = bridge.academic.ecrStanding;
         }
 
@@ -803,7 +858,9 @@
           : "No matching Career / SF10 / ECR document found for this LRN.");
       } catch (err) {
         console.error(err);
-        alert("Failed to pull latest data: " + err.message);
+        alert("Failed to pull latest data: " + (err.message || err.code || err));
+      } finally {
+        btn.disabled = false;
       }
     });
 
@@ -814,11 +871,13 @@
       btn.textContent = "Saving…";
 
       try {
+        const gwaRaw = $("ed-gwa").value.trim();
+        const parsedGwa = gwaRaw ? parseFloat(gwaRaw) : null;
         const updates = {
           careerGoal: $("ed-careerGoal").value.trim(),
           careerTrack: $("ed-careerTrack").value.trim(),
           careerInterpretation: $("ed-careerInterp").value.trim(),
-          gwa: $("ed-gwa").value ? parseFloat($("ed-gwa").value) : null,
+          gwa: parsedGwa && Number.isFinite(parsedGwa) ? parsedGwa : null,
           ecrStanding: $("ed-ecr").value.trim(),
           reportingStatus: $("ed-report").value,
           lisAction: document.querySelector('input[name="edAction"]:checked')?.value || "Promoted",
@@ -834,13 +893,14 @@
           { merge: true }
         );
 
-        // 2. Update enrollment_index
+        // 2. Update enrollment_index (keep classLabel aligned)
         await setDoc(
           doc(db, "enrollment_index", ACTIVE_ROW.docId),
           {
             lrn: ACTIVE_ROW.lrn,
             fullName: ACTIVE_ROW.fullName,
             classId: ACTIVE_ROW.classId,
+            classLabel: ACTIVE_ROW.classLabel,
             schoolYear: ACTIVE_ROW.schoolYear,
             careerGoal: updates.careerGoal,
             careerTrack: updates.careerTrack,
@@ -852,21 +912,23 @@
           { merge: true }
         );
 
-        // 3. Sync back to shared students_career/{lrn} so student.html & career.html stay updated
+        // 3. Non-destructive merge into students_career/{lrn}
+        const existingCareer = ACTIVE_ROW._careerRecord || {};
         if (ACTIVE_ROW.lrn || ACTIVE_ROW.docId) {
           await saveCareerAssessment({
+            ...existingCareer,
             lrn: ACTIVE_ROW.lrn,
             studentDocId: ACTIVE_ROW.docId,
             classId: ACTIVE_ROW.classId,
             learnerName: ACTIVE_ROW.fullName,
             grade: ACTIVE_ROW.classLabel,
-            riasecTop: ACTIVE_ROW.riasecTop || "",
-            riasecScores: ACTIVE_ROW.riasecScores || {},
-            miTop: ACTIVE_ROW.miTop || [],
-            careerGoal: updates.careerGoal,
-            careerTrack: updates.careerTrack,
-            careerInterpretation: updates.careerInterpretation,
-            recommendedCareers: ACTIVE_ROW.recommendedCareers || [],
+            riasecTop: existingCareer.riasecTop || ACTIVE_ROW.riasecTop || "",
+            riasecScores: existingCareer.riasecScores || ACTIVE_ROW.riasecScores || {},
+            miTop: existingCareer.miTop || ACTIVE_ROW.miTop || [],
+            careerGoal: updates.careerGoal || existingCareer.careerGoal || "",
+            careerTrack: updates.careerTrack || existingCareer.careerTrack || "",
+            careerInterpretation: updates.careerInterpretation || existingCareer.careerInterpretation || "",
+            recommendedCareers: existingCareer.recommendedCareers || ACTIVE_ROW.recommendedCareers || [],
             actorEmail: auth.currentUser?.email || "coordinator"
           });
         }
@@ -875,7 +937,7 @@
         await loadAll();
       } catch (err) {
         console.error("Save failed:", err);
-        alert("❌ Failed to save changes: " + err.message);
+        alert("❌ Failed to save changes: " + (err.message || err.code || err));
       } finally {
         btn.disabled = false;
         btn.textContent = "Save Changes";
@@ -899,7 +961,7 @@
           r.lrn, r.fullName, r.level, r.classLabel, r.schoolYear,
           r.careerGoal, r.careerTrack, r.riasecTop, miStr,
           recStr, r.careerInterpretation,
-          r.gwa, r.ecrStanding, r.reportingStatus || "Reported", r.lisAction || "Promoted"
+          hasValidGwa(r.gwa) ? r.gwa : "", r.ecrStanding, r.reportingStatus || "Reported", r.lisAction || "Promoted"
         ];
         csvLines.push(vals.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
       });
@@ -912,7 +974,16 @@
       URL.revokeObjectURL(url);
     });
 
-    loadAll();
+    onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        $("roster-body").innerHTML = '<tr><td colspan="8" style="text-align:center; padding:32px; color:#b91c1c;">Please sign in to view the LIS masterlist.</td></tr>';
+        return;
+      }
+      if (!AUTH_READY) {
+        AUTH_READY = true;
+        loadAll();
+      }
+    });
   </script>
 </body>
 </html>
