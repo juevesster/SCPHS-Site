@@ -118,38 +118,6 @@ export async function getCareerByLRN(lrn, studentDocId = "", classId = "") {
     } catch (_) {}
   }
 
-    // Layer 4.5: class student doc may carry uid → direct career_student_profiles/{uid}
-  if (classId && studentDocId) {
-    try {
-      const sSnap = await getDoc(doc(db, "classes", classId, "students", studentDocId));
-      if (sSnap.exists()) {
-        const uid = sSnap.data().uid;
-        if (uid) {
-          const pSnap = await getDoc(doc(db, "career_student_profiles", uid));
-          if (pSnap.exists()) {
-            const d = pSnap.data();
-            const pre = d.likertPreTest || null;
-            const riasec = d.riasecTop || pre?.scores?.topTwoRiasec || "";
-            if (riasec || d.goal || d.assessment) {
-              return {
-                id: uid,
-                lrn: lrn || d.lrn || "",
-                learnerName: d.learnerName || d.name || sSnap.data().fullName || "",
-                riasecTop: riasec,
-                riasecScores: d.riasecScores || pre?.scores?.riasecAvg || {},
-                miTop: d.miTop || [],
-                careerGoal: d.goal || "",
-                careerTrack: d.pathway || d.assessment || "",
-                careerInterpretation: d.assessment || "",
-                recommendedCareers: d.recommendedCareers || (d.goal ? [d.goal] : [])
-              };
-            }
-          }
-        }
-      }
-    } catch (_) {}
-  }
-
   // Layer 5: career_student_profiles/{uid} via users.lrn or email
   const tryProfileByUid = async (uid) => {
     try {
