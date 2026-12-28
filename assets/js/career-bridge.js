@@ -32,7 +32,7 @@ export async function saveCareerAssessment({
   // 1. Canonical doc keyed by LRN
   await setDoc(doc(db, "students_career", key), payload, { merge: true });
 
-  // 2. Mirror into class student doc
+  // 2. Mirror into class student doc so SF1/LIS inline reads work
   if (classId && studentDocId) {
     await setDoc(
       doc(db, "classes", classId, "students", studentDocId),
@@ -54,15 +54,16 @@ export async function saveCareerAssessment({
 }
 
 /**
- * Multi-source lookup:
+ * 5-layer fallback lookup:
  * 1. students_career/{lrn}
  * 2. students_career/{studentDocId}
  * 3. classes/{classId}/students/{studentDocId} inline fields
  * 4. enrollment_index/{studentDocId}
- * 5. career_student_profiles/{uid} via users.lrn / users.email lookup
+ * 5. career_student_profiles/{uid} via users.lrn OR users.email match
  */
 export async function getCareerByLRN(lrn, studentDocId = "", classId = "") {
   const keys = [lrn, studentDocId].filter(Boolean);
+
   for (const key of keys) {
     try {
       const snap = await getDoc(doc(db, "students_career", key));
@@ -117,31 +118,65 @@ export async function getCareerByLRN(lrn, studentDocId = "", classId = "") {
     } catch (_) {}
   }
 
-  // Fallback to career_student_profiles/{uid} via users lookup
+  // Layer 5: career_student_profiles/{uid} via users.lrn or email
+  const tryProfileByUid = async (uid) => {
+    try {
+      const pSnap = await getDoc(doc(db, "career_student_profiles", uid));
+      if (pSnap.exists()) {
+        const d = pSnap.data();
+        const pre = d.likertPreTest || null;
+        const riasec = d.riasecTop || pre?.scores?.topTwoRiasec || "";
+        if (riasec || d.goal || d.assessment || d.riasecScores || d.miTop?.length) {
+          return {
+            id: uid,
+            lrn: lrn || d.lrn || "",
+            learnerName: d.learnerName || d.name || "",
+            grade: d.grade || "",
+            riasecTop: riasec,
+            riasecScores: d.riasecScores || pre?.scores?.riasecAvg || {},
+            miTop: d.miTop || [],
+            careerGoal: d.goal || "",
+            careerTrack: d.pathway || d.assessment || "",
+            careerInterpretation: d.assessment || "",
+            recommendedCareers: d.recommendedCareers
+              || (d.goal ? [d.goal] : [])
+          };
+        }
+      }
+    } catch (_) {}
+    return null;
+  };
+
   if (lrn) {
     try {
       const uQ = query(collection(db, "users"), where("lrn", "==", String(lrn).trim()));
       const uSnap = await getDocs(uQ);
       for (const uDoc of uSnap.docs) {
-        const pSnap = await getDoc(doc(db, "career_student_profiles", uDoc.id));
-        if (pSnap.exists()) {
-          const d = pSnap.data();
-          const pre = d.likertPreTest || null;
-          const riasec = d.riasecTop || pre?.scores?.topTwoRiasec || "";
-          if (riasec || d.goal || d.assessment) {
-            return {
-              id: uDoc.id,
-              lrn,
-              learnerName: d.learnerName || d.name || "",
-              grade: d.grade || "",
-              riasecTop: riasec,
-              riasecScores: d.riasecScores || pre?.scores?.riasecAvg || {},
-              miTop: d.miTop || [],
-              careerGoal: d.goal || "",
-              careerTrack: d.pathway || d.assessment || "",
-              careerInterpretation: d.assessment || "",
-              recommendedCareers: d.goal ? [d.goal] : []
-            };
+        const rec = await tryProfileByUid(uDoc.id);
+        if (rec) return rec;
+      }
+    } catch (_) {}
+  }
+
+  // Also try matching users by full name from the class student doc, if available
+  if (classId && studentDocId) {
+    try {
+      const sSnap = await getDoc(doc(db, "classes", classId, "students", studentDocId));
+      if (sSnap.exists()) {
+        const d = sSnap.data();
+        const fullName = d.fullName || "";
+        if (fullName) {
+          const allUsers = await getDocs(collection(db, "users"));
+          for (const uDoc of allUsers.docs) {
+            const u = uDoc.data();
+            if (
+              u.name &&
+              u.name.toLowerCase().replace(/\s+/g, " ").trim() ===
+              fullName.toLowerCase().replace(/\s+/g, " ").trim()
+            ) {
+              const rec = await tryProfileByUid(uDoc.id);
+              if (rec) return rec;
+            }
           }
         }
       }
