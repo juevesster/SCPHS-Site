@@ -1073,7 +1073,7 @@ function renderResults(mode, scores, statusText) {
     <!-- Firebase Student Sync + 30-Item Likert Scale (Module script) -->
   <script type="module">
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { loadStudentCareerRecord, saveStudentCareerRecord } from "./career-student-sync.js";
     import { saveCareerAssessment } from "../../assets/js/career-bridge.js";
 
@@ -1081,41 +1081,96 @@ function renderResults(mode, scores, statusText) {
     const db = window.scphsDb || getFirestore();
     let currentUser = null;
 
+    const RECOMMENDED_MAP = {
+      R: ["Electrical (EIM) Technician", "Welder (SMAW/GTAW)", "Automotive Technician", "Civil Drafting Aide"],
+      I: ["Software Developer", "Medical Technologist", "Data Analyst", "Cybersecurity Specialist"],
+      A: ["Graphic & Multimedia Designer", "Architectural Drafter", "Content Creator"],
+      S: ["Registered Nurse", "Licensed Teacher", "Guidance Counselor", "Social Worker"],
+      E: ["Agri-Entrepreneur", "Accountant / Financial Analyst", "Tourism Manager"],
+      C: ["Bookkeeper", "Logistics Coordinator", "Public Admin Officer"]
+    };
+
+    function getActiveMiTop() {
+      return Array.from(document.querySelectorAll("#miChipsWrap .mi-chip.active"))
+        .map((el) => el.textContent.replace(/^[^\w]+/, "").trim())
+        .filter(Boolean);
+    }
+
+    async function resolveStudentMeta(saved = null) {
+      let lrn = String(localStorage.getItem("scphs_lrn") || saved?.lrn || "").replace(/\D/g, "").trim();
+      let learnerName = saved?.learnerName || currentUser?.displayName || "";
+      let grade = saved?.grade || document.getElementById("learnerGradeSelect")?.value || "";
+      const studentDocId = localStorage.getItem("scphs_studentDocId") || saved?.studentDocId || "";
+      const classId = localStorage.getItem("scphs_classId") || saved?.classId || "";
+
+      if (!lrn && currentUser?.uid) {
+        try {
+          const uSnap = await getDoc(doc(db, "users", currentUser.uid));
+          if (uSnap.exists()) {
+            const u = uSnap.data();
+            lrn = String(u.lrn || "").replace(/\D/g, "").trim();
+            if (!learnerName) learnerName = u.fullName || u.name || "";
+            if (lrn) localStorage.setItem("scphs_lrn", lrn);
+          }
+        } catch (_) {}
+      }
+
+      return { lrn, learnerName, grade, studentDocId, classId };
+    }
+
+    function buildRecommendedCareers(riasecCode) {
+      const letters = String(riasecCode || "").toUpperCase().split("").filter(Boolean);
+      const unique = [...new Set(letters.flatMap((c) => RECOMMENDED_MAP[c] || []))];
+      return unique.slice(0, 6);
+    }
+
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
       const rec = await loadStudentCareerRecord(db, user);
       window.scphsStudentCareerRecord = rec;
     });
 
-    // Sync RIASEC from MI/MI Navigator buttons
+    // Sync RIASEC / Goal from MI & Profession Navigator buttons
     window.syncRiasecResult = async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway }) {
-      const assessment = riasecTop ? `RIASEC Top: ${riasecTop}` : "";
-      const saved = await saveStudentCareerRecord(db, currentUser, {
+      const miTop = getActiveMiTop();
+      const recommendedCareers = goal
+        ? [goal, ...buildRecommendedCareers(riasecTop)].filter((v, i, a) => a.indexOf(v) === i).slice(0, 6)
+        : buildRecommendedCareers(riasecTop);
+      const careerTrack = riasecTop ? `RIASEC ${riasecTop}` : (pathway || "");
+      const careerInterpretation = pathway
+        ? `Pathway aligned: ${pathway}${riasecTop ? ` (RIASEC ${riasecTop})` : ""}`
+        : (riasecTop ? `RIASEC Top: ${riasecTop}` : "");
+
+      const patch = {
         ...(riasecTop ? { riasecTop } : {}),
         ...(riasecScores ? { riasecScores } : {}),
-        ...(assessment ? { assessment } : {}),
-        ...(goal ? { goal } : {}),
-        ...(pathway ? { pathway } : {})
-      });
+        ...(miTop.length ? { miTop } : {}),
+        ...(goal ? { goal, careerGoal: goal } : {}),
+        ...(pathway ? { pathway } : {}),
+        ...(careerTrack ? { careerTrack } : {}),
+        ...(careerInterpretation ? { assessment: careerInterpretation, careerInterpretation } : {}),
+        ...(recommendedCareers.length ? { recommendedCareers } : {})
+      };
+
+      const saved = await saveStudentCareerRecord(db, currentUser, patch);
       window.scphsStudentCareerRecord = saved;
 
-      // Also mirror to shared students_career/{lrn} for Enrollment / LIS / SF1 / Student
       try {
-        const lrn = localStorage.getItem("scphs_lrn") || saved?.lrn || "";
-        if (lrn) {
+        const meta = await resolveStudentMeta(saved);
+        if (meta.lrn || meta.studentDocId) {
           await saveCareerAssessment({
-            lrn,
-            studentDocId: localStorage.getItem("scphs_studentDocId") || "",
-            classId: localStorage.getItem("scphs_classId") || "",
-            learnerName: saved?.learnerName || currentUser?.displayName || "",
-            grade: saved?.grade || "",
-            riasecTop: riasecTop || "",
-            riasecScores: riasecScores || {},
-            miTop: [],
-            careerGoal: goal || "",
-            careerTrack: riasecTop ? `RIASEC ${riasecTop}` : (pathway || ""),
-            careerInterpretation: pathway || "",
-            recommendedCareers: goal ? [goal] : [],
+            lrn: meta.lrn,
+            studentDocId: meta.studentDocId,
+            classId: meta.classId,
+            learnerName: meta.learnerName,
+            grade: meta.grade,
+            riasecTop: riasecTop || saved?.riasecTop || "",
+            riasecScores: riasecScores || saved?.riasecScores || {},
+            miTop: miTop.length ? miTop : (saved?.miTop || []),
+            careerGoal: goal || saved?.careerGoal || saved?.goal || "",
+            careerTrack: careerTrack || saved?.careerTrack || "",
+            careerInterpretation: careerInterpretation || saved?.careerInterpretation || "",
+            recommendedCareers: recommendedCareers.length ? recommendedCareers : (saved?.recommendedCareers || []),
             actorEmail: currentUser?.email || "student"
           });
         }
@@ -1126,40 +1181,50 @@ function renderResults(mode, scores, statusText) {
       return saved;
     };
 
-    // Save 30-Item Likert attempt to Firestore + shared students_career
+    // Save 30-Item Likert attempt to BOTH career_student_profiles/{uid} AND students_career/{lrn}
     window.saveLikertToCloud = async function saveLikertToCloud(mode, payload) {
       if (!currentUser) return false;
+
       const field = mode === "post" ? "likertPostTest" : "likertPreTest";
-      await saveStudentCareerRecord(db, currentUser, { [field]: payload });
+      const scores = payload?.scores || {};
+      const riasecTop = scores.topTwoRiasec || "";
+      const miTop = getActiveMiTop();
+      const recommendedCareers = buildRecommendedCareers(riasecTop);
+      const careerGoal = recommendedCareers[0] || "";
+      const careerTrack = riasecTop ? `RIASEC ${riasecTop}` : "";
+      const careerInterpretation = scores.confidenceMean
+        ? `Likert ${mode.toUpperCase()} — Confidence: ${scores.confidenceMean}/5 (${scores.confidenceInterpretation || ""}); Awareness: ${scores.awarenessMean}/5 (${scores.awarenessStatus || ""})`
+        : "";
 
-      // Also push top RIASEC & confidence to students_career/{lrn}
+      // 1. Always save flattened summary fields directly on career_student_profiles/{uid}
+      const saved = await saveStudentCareerRecord(db, currentUser, {
+        [field]: payload,
+        ...(riasecTop ? { riasecTop } : {}),
+        ...(scores.riasecAvg ? { riasecScores: scores.riasecAvg } : {}),
+        ...(miTop.length ? { miTop } : {}),
+        ...(careerGoal ? { careerGoal, goal: careerGoal } : {}),
+        ...(careerTrack ? { careerTrack } : {}),
+        ...(careerInterpretation ? { careerInterpretation, assessment: careerInterpretation } : {}),
+        ...(recommendedCareers.length ? { recommendedCareers } : {})
+      });
+      window.scphsStudentCareerRecord = saved;
+
+      // 2. Mirror into shared students_career/{lrn} for enrollment.html & lis.html
       try {
-        const lrn = localStorage.getItem("scphs_lrn") || "";
-        const scores = payload?.scores || {};
-        if (lrn && scores.topTwoRiasec) {
-          const topLetters = String(scores.topTwoRiasec).split("");
-          const recommendedMap = {
-            R: ["Electrical (EIM) Technician", "Welder (SMAW/GTAW)", "Automotive Technician", "Civil Drafting Aide"],
-            I: ["Software Developer", "Medical Technologist", "Data Analyst", "Cybersecurity Specialist"],
-            A: ["Graphic & Multimedia Designer", "Architectural Drafter", "Content Creator"],
-            S: ["Registered Nurse", "Licensed Teacher", "Guidance Counselor", "Social Worker"],
-            E: ["Agri-Entrepreneur", "Accountant / Financial Analyst", "Tourism Manager"],
-            C: ["Bookkeeper", "Logistics Coordinator", "Public Admin Officer"]
-          };
-          const recommendedCareers = topLetters.flatMap(c => recommendedMap[c] || []).slice(0, 6);
-
+        const meta = await resolveStudentMeta(saved);
+        if (meta.lrn && riasecTop) {
           await saveCareerAssessment({
-            lrn,
-            studentDocId: localStorage.getItem("scphs_studentDocId") || "",
-            classId: localStorage.getItem("scphs_classId") || "",
-            learnerName: currentUser?.displayName || "",
-            grade: "",
-            riasecTop: scores.topTwoRiasec,
+            lrn: meta.lrn,
+            studentDocId: meta.studentDocId,
+            classId: meta.classId,
+            learnerName: meta.learnerName,
+            grade: meta.grade,
+            riasecTop,
             riasecScores: scores.riasecAvg || {},
-            miTop: [],
-            careerGoal: recommendedCareers[0] || "",
-            careerTrack: `RIASEC ${scores.topTwoRiasec}`,
-            careerInterpretation: `Likert ${mode.toUpperCase()} — Confidence: ${scores.confidenceMean}/5 (${scores.confidenceInterpretation || ""}); Awareness: ${scores.awarenessMean}/5`,
+            miTop,
+            careerGoal,
+            careerTrack,
+            careerInterpretation,
             recommendedCareers,
             actorEmail: currentUser?.email || "student"
           });
@@ -1170,7 +1235,6 @@ function renderResults(mode, scores, statusText) {
 
       return true;
     };
-
   </script>
 </body>
 </html>
