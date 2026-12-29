@@ -12,79 +12,153 @@ import {
   writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
+function normalizeLrn(val) {
+  return String(val ?? "").replace(/\D/g, "").trim();
+}
+
+function summarizeAttempt(attempt) {
+  if (!attempt || typeof attempt !== "object") return null;
+  const s = attempt.scores || {};
+  return {
+    topTwoRiasec: s.topTwoRiasec || "",
+    confidenceMean: s.confidenceMean ?? null,
+    confidenceInterpretation: s.confidenceInterpretation || "",
+    awarenessMean: s.awarenessMean ?? null,
+    awarenessStatus: s.awarenessStatus || "",
+    updatedAt: attempt.updatedAt || ""
+  };
+}
+
 /**
- * Looks up Career Profile (MI/RIASEC), SF10/SF9 GWA, and Adviser ECR summary by LRN.
- * Adjust collection names here if your portal uses different top-level names.
+ * Looks up Career Profile (students_career, career_student_profiles, career_profiles),
+ * SF10/SF9 GWA, and Adviser ECR summary by LRN.
  */
 export async function fetchLearnerBridgeData(lrn) {
-  const cleanLrn = String(lrn || "").trim();
+  const rawLrn = String(lrn || "").trim();
+  const cleanLrn = normalizeLrn(rawLrn);
   const result = {
-    career: null,   // { track, strand, careerGoal, miTop, riasecTop, interpretation, source }
-    academic: null, // { gwa, sourceDoc, ecrStanding, honorStatus, source }
+    career: null,
+    academic: null,
     foundAny: false
   };
-  if (!cleanLrn) return result;
+  if (!cleanLrn && !rawLrn) return result;
 
-  // 1. Career Profile (check doc-by-LRN first, then query by lrn field)
-  const careerCollections = ["career_profiles", "careerProfiles", "career_assessments"];
+  const lrnCandidates = [...new Set([cleanLrn, rawLrn].filter(Boolean))];
+
+  // 1. Career Profile — prioritize canonical students_career first
+  const careerCollections = [
+    "students_career",
+    "career_student_profiles",
+    "career_profiles",
+    "careerProfiles",
+    "career_assessments"
+  ];
+
   for (const colName of careerCollections) {
-    try {
-      const snap = await getDoc(doc(db, colName, cleanLrn));
-      if (snap.exists()) {
-        result.career = normalizeCareer(snap.data(), colName);
-        result.foundAny = true;
-        break;
-      }
-      const qSnap = await getDocs(query(collection(db, colName), where("lrn", "==", cleanLrn), limit(1)));
-      if (!qSnap.empty) {
-        result.career = normalizeCareer(qSnap.docs[0].data(), colName);
-        result.foundAny = true;
-        break;
-      }
-    } catch (_) {
-      // Ignore permission/missing-collection errors so manual entry still works
+    let found = false;
+    for (const key of lrnCandidates) {
+      try {
+        const snap = await getDoc(doc(db, colName, key));
+        if (snap.exists()) {
+          result.career = normalizeCareer(snap.data(), colName);
+          result.foundAny = true;
+          found = true;
+          break;
+        }
+      } catch (_) {}
     }
+    if (found) break;
+
+    for (const key of lrnCandidates) {
+      try {
+        const qSnap = await getDocs(query(collection(db, colName), where("lrn", "==", key), limit(1)));
+        if (!qSnap.empty) {
+          result.career = normalizeCareer(qSnap.docs[0].data(), colName);
+          result.foundAny = true;
+          found = true;
+          break;
+        }
+      } catch (_) {}
+    }
+    if (found) break;
   }
 
   // 2. SF10 / SF9 / ECR records
-  const academicCollections = ["sf10_records", "sf10", "ecr_summaries", "student_records"];
+  const academicCollections = ["sf10_archives", "sf10_records", "sf10", "ecr_summaries", "student_records"];
   for (const colName of academicCollections) {
-    try {
-      const snap = await getDoc(doc(db, colName, cleanLrn));
-      if (snap.exists()) {
-        result.academic = normalizeAcademic(snap.data(), colName);
-        result.foundAny = true;
-        break;
-      }
-      const qSnap = await getDocs(query(collection(db, colName), where("lrn", "==", cleanLrn), limit(1)));
-      if (!qSnap.empty) {
-        result.academic = normalizeAcademic(qSnap.docs[0].data(), colName);
-        result.foundAny = true;
-        break;
-      }
-    } catch (_) {
-      // Ignore and allow manual encoding
+    let found = false;
+    for (const key of lrnCandidates) {
+      try {
+        const snap = await getDoc(doc(db, colName, key));
+        if (snap.exists()) {
+          result.academic = normalizeAcademic(snap.data(), colName);
+          result.foundAny = true;
+          found = true;
+          break;
+        }
+      } catch (_) {}
     }
+    if (found) break;
+
+    for (const key of lrnCandidates) {
+      try {
+        const qSnap = await getDocs(query(collection(db, colName), where("lrn", "==", key), limit(1)));
+        if (!qSnap.empty) {
+          result.academic = normalizeAcademic(qSnap.docs[0].data(), colName);
+          result.foundAny = true;
+          found = true;
+          break;
+        }
+      } catch (_) {}
+    }
+    if (found) break;
   }
 
   return result;
 }
 
 function normalizeCareer(d = {}, source = "firestore") {
-  const miTop = d.miTop || d.topMI || d.multipleIntelligencesTop || "";
-  const riasecTop = d.riasecTop || d.topRIASEC || d.riasecCode || "";
-  const track = d.recommendedTrack || d.track || "";
+  const preRaw = d.likertPreTest || d.careerCheck?.likertPreTest || null;
+  const postRaw = d.likertPostTest || d.careerCheck?.likertPostTest || null;
+  const preTestSummary = d.preTestSummary || summarizeAttempt(preRaw);
+  const postTestSummary = d.postTestSummary || summarizeAttempt(postRaw);
+
+  const miTop = d.miTop || d.topMI || d.multipleIntelligencesTop || [];
+  const riasecTop = d.riasecTop || d.topRIASEC || d.riasecCode
+    || postRaw?.scores?.topTwoRiasec || preRaw?.scores?.topTwoRiasec || "";
+  const careerTrack = d.careerTrack || d.recommendedTrack || d.track || "";
   const strand = d.recommendedStrand || d.strand || "";
-  const careerGoal = d.careerGoal || d.desiredCareer || d.careerChoice || "";
+  const careerGoal = d.careerGoal || d.goal || d.desiredCareer || d.careerChoice || "";
+  const recommendedCareers = Array.isArray(d.recommendedCareers) ? d.recommendedCareers : [];
+
+  const miLabel = Array.isArray(miTop) ? miTop.join(", ") : miTop;
   const interpretation =
+    d.careerInterpretation ||
     d.interpretation ||
     d.summary ||
     d.narrative ||
-    [miTop && `MI: ${miTop}`, riasecTop && `RIASEC: ${riasecTop}`, (track || strand) && `Fit: ${[track, strand].filter(Boolean).join(" / ")}`]
+    [
+      miLabel && `MI: ${miLabel}`,
+      riasecTop && `RIASEC: ${riasecTop}`,
+      (careerTrack || strand) && `Fit: ${[careerTrack, strand].filter(Boolean).join(" / ")}`
+    ]
       .filter(Boolean)
       .join(" • ");
 
-  return { track, strand, careerGoal, miTop, riasecTop, interpretation, source };
+  return {
+    track: careerTrack,
+    strand,
+    careerTrack,
+    careerGoal,
+    miTop,
+    riasecTop,
+    recommendedCareers,
+    interpretation,
+    careerInterpretation: interpretation,
+    preTestSummary,
+    postTestSummary,
+    source
+  };
 }
 
 function normalizeAcademic(d = {}, source = "firestore") {
@@ -101,30 +175,32 @@ function normalizeAcademic(d = {}, source = "firestore") {
  */
 export async function saveEnrollmentRecord({ classId, schoolYear, payload, fieldSources, action, actorEmail }) {
   const sy = String(schoolYear || "2026-2027").replace(/[^a-zA-Z0-9_-]/g, "");
-  const docId = `${sy}_${payload.lrn}`;
+  const cleanLrn = normalizeLrn(payload.lrn) || String(payload.lrn || "").trim();
+  const docId = `${sy}_${cleanLrn}`;
   const studentRef = doc(db, "classes", classId, "students", docId);
 
   const record = {
     ...payload,
+    lrn: cleanLrn,
     schoolYear: sy,
     lisAction: action || "Promoted",
     actionUpdatedAt: new Date().toISOString(),
     actionUpdatedBy: actorEmail || "coordinator/portal",
-    fieldSources, // e.g. { careerGoal: "career_profile", gwa: "manual_override" }
+    fieldSources,
     updatedAt: serverTimestamp()
   };
 
   await setDoc(studentRef, record, { merge: true });
 
-  // Mirror a lightweight index doc for Coordinator/Adviser queues & SF1/LIS reconciliation
   await setDoc(
     doc(db, "enrollment_index", docId),
     {
-      lrn: payload.lrn,
+      lrn: cleanLrn,
       fullName: payload.fullName,
       classId,
       schoolYear: sy,
       careerGoal: payload.careerGoal || "",
+      careerTrack: payload.careerTrack || "",
       gwa: payload.gwa ?? null,
       lisAction: record.lisAction,
       reportingStatus: payload.reportingStatus || "Reported",
