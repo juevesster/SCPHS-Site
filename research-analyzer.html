@@ -60,8 +60,6 @@
     .btn-white:hover { background: #eff6ff; }
     .btn-ghost { background: rgba(255,255,255,0.14); color: #fff; border-color: rgba(255,255,255,0.28); }
     .btn-ghost:hover { background: rgba(255,255,255,0.24); }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-dark); }
     .btn-teal { background: var(--teal); color: #fff; }
     .btn-teal:hover { background: #115e59; }
     .btn-outline { background: #fff; color: var(--primary); border-color: #cbd5e1; }
@@ -122,7 +120,7 @@
     .kpi-val { font-size: 1.45rem; font-weight: 800; color: var(--text); margin-top: 2px; }
     .kpi-sub { font-size: 0.74rem; color: var(--muted); }
 
-    /* Chapter 4 & 5 Tables */
+    /* Tables */
     .table-wrap { overflow-x: auto; margin: 10px 0 8px; }
     table.apa {
       width: 100%; border-collapse: collapse; font-size: 0.83rem; background: #fff;
@@ -134,7 +132,7 @@
     }
     table.apa thead th.num, table.apa tbody td.num { text-align: right; }
     table.apa thead th.ctr, table.apa tbody td.ctr { text-align: center; }
-    table.apa tbody td { padding: 7px 10px; border-bottom: 1px solid #e2e8f0; }
+    table.apa tbody td { padding: 7px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
     table.apa tbody tr:last-child td { border-bottom: none; }
     table.apa tbody tr.total-row td { font-weight: 800; background: #f8fafc; border-top: 1px solid #475569; }
     .table-caption { font-size: 0.84rem; font-weight: 800; color: var(--primary-dark); margin: 14px 0 4px; }
@@ -162,6 +160,19 @@
     .bar-track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
     .bar-fill { height: 100%; background: var(--primary); border-radius: 999px; }
 
+    .editable-hint {
+      font-size: 0.76rem; color: var(--teal); font-weight: 700; margin: 4px 0 8px;
+    }
+    [contenteditable="true"] {
+      outline: none;
+      border-bottom: 1px dashed #94a3b8;
+      padding: 1px 2px;
+    }
+    [contenteditable="true"]:focus {
+      background: #eff6ff;
+      border-bottom: 1.5px solid var(--accent);
+    }
+
     .page-break {
       border: none;
       border-top: 2px solid #cbd5e1;
@@ -169,11 +180,12 @@
     }
 
     @media print {
-      .topbar, .no-print { display: none !important; }
+      .topbar, .no-print, .editable-hint { display: none !important; }
       body { background: #fff; }
       .panel { border: none; box-shadow: none; padding: 0; margin-bottom: 18px; }
       .shell { padding: 0; max-width: 100%; }
       .page-break { page-break-before: always; border: none; margin: 0; }
+      [contenteditable="true"] { border-bottom: none; }
     }
   </style>
 </head>
@@ -184,7 +196,7 @@
       <img src="assets/images/deped-logo.png" alt="DepEd Logo" onerror="this.style.display='none'">
       <div>
         <h1>SCPHS Action Research &amp; Statistical Analyzer</h1>
-        <p>Excel / CSV Importer • Descriptive &amp; Inferential Statistics • Auto-Generated Chapters 4 &amp; 5</p>
+        <p>Chapters 4 &amp; 5 • Suggested Intervention Program • Action Plan &amp; Matrix (100% Client-Side)</p>
       </div>
     </div>
     <div class="top-actions">
@@ -192,7 +204,7 @@
       <button type="button" class="btn btn-white" id="btn-load-sample">⚡ Load Sample Dataset</button>
       <button type="button" class="btn btn-ghost" id="btn-dl-word">📄 Download Word</button>
       <button type="button" class="btn btn-ghost" id="btn-dl-excel">📊 Download Excel</button>
-      <button type="button" class="btn btn-ghost" id="btn-copy-ch4">📋 Copy Ch. 4 &amp; 5</button>
+      <button type="button" class="btn btn-ghost" id="btn-copy-ch4">📋 Copy All</button>
       <button type="button" class="btn btn-ghost" onclick="window.print()">🖨 Print / PDF</button>
     </div>
   </header>
@@ -253,14 +265,14 @@
           </select>
         </div>
         <div class="field" style="flex:1; min-width:220px;">
-          <label>Research Title (for Chapter 4 &amp; 5 Header)</label>
+          <label>Research Title (for Report Header)</label>
           <input type="text" id="opt-title" value="SCPHS CAREER CHECK PORTAL: Digital Career Assessment &amp; Enrollment Workflow" />
         </div>
-        <button type="button" class="btn btn-teal" id="btn-run-analysis" style="margin-top:18px;">✨ Compute &amp; Build Chapters 4 &amp; 5</button>
+        <button type="button" class="btn btn-teal" id="btn-run-analysis" style="margin-top:18px;">✨ Build Chapters 4, 5 &amp; Action Plan</button>
       </div>
     </section>
 
-    <!-- Step 3: Output Chapters 4 & 5 -->
+    <!-- Step 3: Complete Output -->
     <div id="output-area" hidden>
       <div class="kpi-grid" id="kpi-row"></div>
 
@@ -306,7 +318,6 @@
         </div>
         <div class="narrative" id="nar-cat1"></div>
 
-        <!-- Secondary Category (Track / Strand / Exit) -->
         <div id="track-section" hidden>
           <div class="table-caption" id="cap-cat2">Table 7. Distribution of Track / Strand</div>
           <div class="table-wrap" id="tbl-cat2"></div>
@@ -316,7 +327,7 @@
         <hr class="page-break" />
 
         <h2 style="font-size:1.25rem; text-align:center; display:block; margin-bottom:2px;">CHAPTER 5</h2>
-        <p style="text-align:center; font-weight:800; color:var(--primary-dark); margin:0 0 14px;">SUMMARY OF FINDINGS, CONCLUSIONS, AND RECOMMENDATIONS</p>
+        <p style="text-align:center; font-weight:800; color:var(--primary-dark); margin:0 0 14px;">SUMMARY OF FINDINGS, CONCLUSIONS, RECOMMENDATIONS, AND ACTION PLAN</p>
 
         <h3>5.1 Summary of Findings</h3>
         <div class="narrative" id="ch5-findings"></div>
@@ -326,6 +337,14 @@
 
         <h3>5.3 Recommendations</h3>
         <div class="narrative" id="ch5-recommendations"></div>
+
+        <h3>5.4 Suggested Intervention Program</h3>
+        <div class="narrative" id="ch5-intervention"></div>
+
+        <h3>5.5 Proposed Action Plan &amp; Implementation Matrix</h3>
+        <p class="editable-hint no-print">✏️ Tip: Click any cell in the <strong>Person(s) Responsible</strong> or <strong>Target Timeframe</strong> columns to customize names/dates before downloading Word or Excel.</p>
+        <div class="table-caption">Table 8. Data-Driven Action Plan &amp; Sustainability Matrix</div>
+        <div class="table-wrap" id="tbl-action-plan"></div>
       </section>
     </div>
   </main>
@@ -498,7 +517,6 @@
       return "Negligible";
     }
 
-    // Regularized incomplete beta approximation for exact t and F p-values
     function logGamma(z) {
       const c = [76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];
       let x = z, y = z, tmp = x + 5.5;
@@ -564,7 +582,6 @@
       const selGradesStr = Array.from(selectedGrades).join(", ");
       $("ch4-subtitle").textContent = `${$("opt-title").value} • Selected Cohort: ${selGradesStr} (n = ${rows.length}, α = ${alpha})`;
 
-      // Extract paired numeric values
       const pairs = [];
       rows.forEach((r) => {
         const pre = preCol !== "" ? parseFloat(r[preCol]) : NaN;
@@ -630,17 +647,18 @@
 
       // 4.3a Paired-Samples t-Test
       let pairedSig = false;
+      let cohenDVal = 0;
       let pairedSummaryTxt = "Paired-samples testing requires at least 2 complete Pre/Post numeric pairs.";
       if (pairs.length >= 2) {
         const df = pairs.length - 1;
         const se = sdDiff / Math.sqrt(pairs.length);
         const tVal = se > 0 ? mDiff / se : 0;
         const pVal = tPValue(tVal, df);
-        const cohenD = sdDiff > 0 ? mDiff / sdDiff : 0;
+        cohenDVal = sdDiff > 0 ? mDiff / sdDiff : 0;
         pairedSig = pVal < alpha;
-        $("tbl-paired").innerHTML = `<table class="apa"><thead><tr><th>Comparison</th><th class="num">Pre Mean</th><th class="num">Post Mean</th><th class="num">Mean Diff.</th><th class="num">t-value</th><th class="num">df</th><th class="num">p-value</th><th class="num">Cohen's d</th><th class="ctr">Decision (H₀)</th></tr></thead><tbody><tr><td>Pre-Test vs. Post-Test</td><td class="num">${mPre.toFixed(2)}</td><td class="num">${mPost.toFixed(2)}</td><td class="num">${mDiff >= 0 ? "+" : ""}${mDiff.toFixed(2)}</td><td class="num">${tVal.toFixed(3)}</td><td class="num">${df}</td><td class="num">${fmtP(pVal)}</td><td class="num">${cohenD.toFixed(2)} (${interpretCohen(cohenD)})</td><td class="ctr"><span class="badge ${pairedSig ? "b-ok" : "b-warn"}">${pairedSig ? "Reject H₀ (Significant)" : "Fail to Reject H₀"}</span></td></tr></tbody></table>`;
-        $("nar-paired").innerHTML = `<strong>Interpretation:</strong> A paired-samples <em>t</em>-test revealed a <strong>${pairedSig ? "statistically significant" : "non-significant"}</strong> difference between pre-test (<em>M</em> = ${mPre.toFixed(2)}) and post-test (<em>M</em> = ${mPost.toFixed(2)}) scores, <em>t</em>(${df}) = ${tVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}, with a <strong>${interpretCohen(cohenD).toLowerCase()}</strong> (<em>d</em> = ${cohenD.toFixed(2)}). ${pairedSig ? "Thus, the portal-integrated intervention significantly improved learner outcomes." : "No statistically significant change was detected at α = " + alpha + "."}`;
-        pairedSummaryTxt = `<em>t</em>(${df}) = ${tVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}, Cohen's <em>d</em> = ${cohenD.toFixed(2)} (<strong>${interpretCohen(cohenD)}</strong>) — <strong>${pairedSig ? "Significant" : "Not Significant"}</strong> at α = ${alpha}.`;
+        $("tbl-paired").innerHTML = `<table class="apa"><thead><tr><th>Comparison</th><th class="num">Pre Mean</th><th class="num">Post Mean</th><th class="num">Mean Diff.</th><th class="num">t-value</th><th class="num">df</th><th class="num">p-value</th><th class="num">Cohen's d</th><th class="ctr">Decision (H₀)</th></tr></thead><tbody><tr><td>Pre-Test vs. Post-Test</td><td class="num">${mPre.toFixed(2)}</td><td class="num">${mPost.toFixed(2)}</td><td class="num">${mDiff >= 0 ? "+" : ""}${mDiff.toFixed(2)}</td><td class="num">${tVal.toFixed(3)}</td><td class="num">${df}</td><td class="num">${fmtP(pVal)}</td><td class="num">${cohenDVal.toFixed(2)} (${interpretCohen(cohenDVal)})</td><td class="ctr"><span class="badge ${pairedSig ? "b-ok" : "b-warn"}">${pairedSig ? "Reject H₀ (Significant)" : "Fail to Reject H₀"}</span></td></tr></tbody></table>`;
+        $("nar-paired").innerHTML = `<strong>Interpretation:</strong> A paired-samples <em>t</em>-test revealed a <strong>${pairedSig ? "statistically significant" : "non-significant"}</strong> difference between pre-test (<em>M</em> = ${mPre.toFixed(2)}) and post-test (<em>M</em> = ${mPost.toFixed(2)}) scores, <em>t</em>(${df}) = ${tVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}, with a <strong>${interpretCohen(cohenDVal).toLowerCase()}</strong> (<em>d</em> = ${cohenDVal.toFixed(2)}). ${pairedSig ? "Thus, the portal-integrated intervention significantly improved learner outcomes." : "No statistically significant change was detected at α = " + alpha + "."}`;
+        pairedSummaryTxt = `<em>t</em>(${df}) = ${tVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}, Cohen's <em>d</em> = ${cohenDVal.toFixed(2)} (<strong>${interpretCohen(cohenDVal)}</strong>) — <strong>${pairedSig ? "Significant" : "Not Significant"}</strong> at α = ${alpha}.`;
       } else {
         $("tbl-paired").innerHTML = `<p style="color:var(--muted); font-size:0.84rem;">At least 2 paired numeric rows are required for the paired-samples <em>t</em>-test.</p>`;
         $("nar-paired").textContent = "—";
@@ -649,6 +667,8 @@
       // 4.3b Independent-Samples t-Test (Male vs Female Post-Test)
       const males = pairs.filter((p) => p.sex === "Male").map((p) => p.post);
       const females = pairs.filter((p) => p.sex === "Female").map((p) => p.post);
+      let sexSig = false;
+      let lowerSex = "";
       let sexSummaryTxt = "";
       if (males.length >= 2 && females.length >= 2) {
         const m1 = mean(males), m2 = mean(females), v1 = sd(males) ** 2, v2 = sd(females) ** 2;
@@ -657,10 +677,11 @@
         const se = Math.sqrt(sp2 * (1 / males.length + 1 / females.length));
         const tVal = se > 0 ? (m1 - m2) / se : 0;
         const pVal = tPValue(tVal, df);
-        const sig = pVal < alpha;
-        $("tbl-indep").innerHTML = `<table class="apa"><thead><tr><th>Group</th><th class="num">n</th><th class="num">Post Mean</th><th class="num">SD</th><th class="num">t-value</th><th class="num">df</th><th class="num">p-value</th><th class="ctr">Decision (H₀)</th></tr></thead><tbody><tr><td>Male</td><td class="num">${males.length}</td><td class="num">${m1.toFixed(2)}</td><td class="num">${Math.sqrt(v1).toFixed(2)}</td><td class="num" rowspan="2" style="vertical-align:middle;">${tVal.toFixed(3)}</td><td class="num" rowspan="2" style="vertical-align:middle;">${df}</td><td class="num" rowspan="2" style="vertical-align:middle;">${fmtP(pVal)}</td><td class="ctr" rowspan="2" style="vertical-align:middle;"><span class="badge ${sig ? "b-ok" : "b-info"}">${sig ? "Significant" : "No Sig. Diff."}</span></td></tr><tr><td>Female</td><td class="num">${females.length}</td><td class="num">${m2.toFixed(2)}</td><td class="num">${Math.sqrt(v2).toFixed(2)}</td></tr></tbody></table>`;
-        $("nar-indep").innerHTML = `<strong>Interpretation:</strong> Comparing post-test scores between Male (<em>M</em> = ${m1.toFixed(2)}, <em>n</em> = ${males.length}) and Female (<em>M</em> = ${m2.toFixed(2)}, <em>n</em> = ${females.length}) learners showed <strong>${sig ? "a statistically significant difference" : "no statistically significant difference"}</strong>, <em>t</em>(${df}) = ${tVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}.`;
-        sexSummaryTxt = `Male (<em>M</em> = ${m1.toFixed(2)}) vs. Female (<em>M</em> = ${m2.toFixed(2)}) showed <strong>${sig ? "a significant" : "no significant"}</strong> difference, <em>t</em>(${df}) = ${tVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}.`;
+        sexSig = pVal < alpha;
+        lowerSex = m1 < m2 ? "Male" : "Female";
+        $("tbl-indep").innerHTML = `<table class="apa"><thead><tr><th>Group</th><th class="num">n</th><th class="num">Post Mean</th><th class="num">SD</th><th class="num">t-value</th><th class="num">df</th><th class="num">p-value</th><th class="ctr">Decision (H₀)</th></tr></thead><tbody><tr><td>Male</td><td class="num">${males.length}</td><td class="num">${m1.toFixed(2)}</td><td class="num">${Math.sqrt(v1).toFixed(2)}</td><td class="num" rowspan="2" style="vertical-align:middle;">${tVal.toFixed(3)}</td><td class="num" rowspan="2" style="vertical-align:middle;">${df}</td><td class="num" rowspan="2" style="vertical-align:middle;">${fmtP(pVal)}</td><td class="ctr" rowspan="2" style="vertical-align:middle;"><span class="badge ${sexSig ? "b-ok" : "b-info"}">${sexSig ? "Significant" : "No Sig. Diff."}</span></td></tr><tr><td>Female</td><td class="num">${females.length}</td><td class="num">${m2.toFixed(2)}</td><td class="num">${Math.sqrt(v2).toFixed(2)}</td></tr></tbody></table>`;
+        $("nar-indep").innerHTML = `<strong>Interpretation:</strong> Comparing post-test scores between Male (<em>M</em> = ${m1.toFixed(2)}, <em>n</em> = ${males.length}) and Female (<em>M</em> = ${m2.toFixed(2)}, <em>n</em> = ${females.length}) learners showed <strong>${sexSig ? "a statistically significant difference" : "no statistically significant difference"}</strong>, <em>t</em>(${df}) = ${tVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}.`;
+        sexSummaryTxt = `Male (<em>M</em> = ${m1.toFixed(2)}) vs. Female (<em>M</em> = ${m2.toFixed(2)}) showed <strong>${sexSig ? "a significant" : "no significant"}</strong> difference, <em>t</em>(${df}) = ${tVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}.`;
       } else {
         $("tbl-indep").innerHTML = `<p style="color:var(--muted); font-size:0.84rem;">Map a Sex column with at least 2 Male and 2 Female records to run the independent-samples <em>t</em>-test.</p>`;
         $("nar-indep").textContent = "—";
@@ -668,6 +689,7 @@
 
       // 4.3c One-Way ANOVA (Mean Gain across Grade Levels)
       const groups = Array.from(byGrade.entries()).filter(([, list]) => list.length >= 2);
+      let anovaSig = false;
       let anovaSummaryTxt = "";
       if (groups.length >= 2) {
         const N = groups.reduce((s, [, l]) => s + l.length, 0);
@@ -682,18 +704,22 @@
         const msBetween = ssBetween / df1, msWithin = df2 > 0 ? ssWithin / df2 : 0;
         const fVal = msWithin > 0 ? msBetween / msWithin : 0;
         const pVal = fPValue(fVal, df1, df2);
-        const sig = pVal < alpha;
-        $("tbl-anova").innerHTML = `<table class="apa"><thead><tr><th>Source of Variation</th><th class="num">SS</th><th class="num">df</th><th class="num">MS</th><th class="num">F-value</th><th class="num">p-value</th><th class="ctr">Decision (H₀)</th></tr></thead><tbody><tr><td>Between Grade Levels</td><td class="num">${ssBetween.toFixed(3)}</td><td class="num">${df1}</td><td class="num">${msBetween.toFixed(3)}</td><td class="num">${fVal.toFixed(3)}</td><td class="num">${fmtP(pVal)}</td><td class="ctr"><span class="badge ${sig ? "b-ok" : "b-info"}">${sig ? "Significant" : "No Sig. Diff."}</span></td></tr><tr><td>Within Groups (Error)</td><td class="num">${ssWithin.toFixed(3)}</td><td class="num">${df2}</td><td class="num">${msWithin.toFixed(3)}</td><td></td><td></td><td></td></tr></tbody></table>`;
-        $("nar-anova").innerHTML = `<strong>Interpretation:</strong> One-Way ANOVA across <strong>${k}</strong> grade levels revealed <strong>${sig ? "a statistically significant difference" : "no statistically significant difference"}</strong> in mean gains, <em>F</em>(${df1}, ${df2}) = ${fVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}.`;
-        anovaSummaryTxt = `Across ${k} grade levels, One-Way ANOVA indicated <strong>${sig ? "a significant" : "no significant"}</strong> difference in mean gains, <em>F</em>(${df1}, ${df2}) = ${fVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}.`;
+        anovaSig = pVal < alpha;
+        $("tbl-anova").innerHTML = `<table class="apa"><thead><tr><th>Source of Variation</th><th class="num">SS</th><th class="num">df</th><th class="num">MS</th><th class="num">F-value</th><th class="num">p-value</th><th class="ctr">Decision (H₀)</th></tr></thead><tbody><tr><td>Between Grade Levels</td><td class="num">${ssBetween.toFixed(3)}</td><td class="num">${df1}</td><td class="num">${msBetween.toFixed(3)}</td><td class="num">${fVal.toFixed(3)}</td><td class="num">${fmtP(pVal)}</td><td class="ctr"><span class="badge ${anovaSig ? "b-ok" : "b-info"}">${anovaSig ? "Significant" : "No Sig. Diff."}</span></td></tr><tr><td>Within Groups (Error)</td><td class="num">${ssWithin.toFixed(3)}</td><td class="num">${df2}</td><td class="num">${msWithin.toFixed(3)}</td><td></td><td></td><td></td></tr></tbody></table>`;
+        $("nar-anova").innerHTML = `<strong>Interpretation:</strong> One-Way ANOVA across <strong>${k}</strong> grade levels revealed <strong>${anovaSig ? "a statistically significant difference" : "no statistically significant difference"}</strong> in mean gains, <em>F</em>(${df1}, ${df2}) = ${fVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}.`;
+        anovaSummaryTxt = `Across ${k} grade levels, One-Way ANOVA indicated <strong>${anovaSig ? "a significant" : "no significant"}</strong> difference in mean gains, <em>F</em>(${df1}, ${df2}) = ${fVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}.`;
       } else {
         $("tbl-anova").innerHTML = `<p style="color:var(--muted); font-size:0.84rem;">Select at least 2 grade levels with 2+ paired records each to run One-Way ANOVA.</p>`;
         $("nar-anova").textContent = "—";
       }
 
       // 4.4 Primary Category / RIASEC Distribution
+      let topCatLabel = "Dominant Profile";
+      let topCatVal = "";
+      let topCatPct = "0.0";
       let catSummaryTxt = "";
       if (catCol) {
+        topCatLabel = catCol;
         $("cap-cat1").textContent = `Table 6. Distribution of ${catCol}`;
         const counts = new Map();
         rows.forEach((r) => {
@@ -702,13 +728,15 @@
         });
         const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
         const topItem = sorted[0];
+        topCatVal = topItem[0];
+        topCatPct = ((topItem[1] / rows.length) * 100).toFixed(1);
         $("tbl-cat1").innerHTML = `<table class="apa"><thead><tr><th>${esc(catCol)}</th><th class="num">Frequency (f)</th><th class="num">Percentage (%)</th></tr></thead><tbody>${sorted.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v}</td><td class="num">${((v / rows.length) * 100).toFixed(1)}%</td></tr>`).join("")}<tr class="total-row"><td>Total</td><td class="num">${rows.length}</td><td class="num">100.0%</td></tr></tbody></table>`;
         $("chart-cat1").innerHTML = sorted.slice(0, 8).map(([k, v]) => {
           const pct = (v / rows.length) * 100;
           return `<div class="bar-row"><div class="bar-lbl"><span>${esc(k)}</span><span>${v} (${pct.toFixed(1)}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
         }).join("");
-        $("nar-cat1").innerHTML = `<strong>Interpretation:</strong> The most dominant category under <em>${esc(catCol)}</em> is <strong>${esc(topItem[0])}</strong> with <strong>${topItem[1]}</strong> learners (<strong>${((topItem[1] / rows.length) * 100).toFixed(1)}%</strong> of the selected cohort).`;
-        catSummaryTxt = `Under <em>${esc(catCol)}</em>, the most dominant category was <strong>${esc(topItem[0])}</strong> (${topItem[1]} learners, ${((topItem[1] / rows.length) * 100).toFixed(1)}%).`;
+        $("nar-cat1").innerHTML = `<strong>Interpretation:</strong> The most dominant category under <em>${esc(catCol)}</em> is <strong>${esc(topItem[0])}</strong> with <strong>${topItem[1]}</strong> learners (<strong>${topCatPct}%</strong> of the selected cohort).`;
+        catSummaryTxt = `Under <em>${esc(catCol)}</em>, the most dominant category was <strong>${esc(topItem[0])}</strong> (${topItem[1]} learners, ${topCatPct}%).`;
       } else {
         $("tbl-cat1").innerHTML = `<p style="color:var(--muted); font-size:0.84rem;">Map a Category / RIASEC / Exit column to display the distribution table.</p>`;
         $("chart-cat1").innerHTML = "";
@@ -716,6 +744,7 @@
       }
 
       // 4.4b Secondary Category (Track / Strand)
+      let topTrackVal = "";
       if (trackCol) {
         $("track-section").hidden = false;
         $("cap-cat2").textContent = `Table 7. Distribution of ${trackCol}`;
@@ -726,16 +755,17 @@
         });
         const tSorted = Array.from(tCounts.entries()).sort((a, b) => b[1] - a[1]);
         const tTop = tSorted[0];
+        topTrackVal = tTop[0];
         $("tbl-cat2").innerHTML = `<table class="apa"><thead><tr><th>${esc(trackCol)}</th><th class="num">Frequency (f)</th><th class="num">Percentage (%)</th></tr></thead><tbody>${tSorted.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v}</td><td class="num">${((v / rows.length) * 100).toFixed(1)}%</td></tr>`).join("")}<tr class="total-row"><td>Total</td><td class="num">${rows.length}</td><td class="num">100.0%</td></tr></tbody></table>`;
         $("nar-cat2").innerHTML = `<strong>Interpretation:</strong> Under <em>${esc(trackCol)}</em>, the leading pathway is <strong>${esc(tTop[0])}</strong> with <strong>${tTop[1]}</strong> learners (<strong>${((tTop[1] / rows.length) * 100).toFixed(1)}%</strong>).`;
       } else {
         $("track-section").hidden = true;
       }
 
-      // --- Chapter 5: Auto-Generated Summary, Conclusions, Recommendations ---
+      // --- Chapter 5: Findings, Conclusions, Recommendations ---
       $("ch5-findings").innerHTML = `<ol style="margin:0; padding-left:18px;">
         <li><strong>Demographic Profile:</strong> A total of <strong>${rows.length}</strong> learners from <strong>${selGradesStr}</strong> participated (${tM} males, ${((tM / rows.length) * 100).toFixed(1)}%; ${tF} females, ${((tF / rows.length) * 100).toFixed(1)}%).</li>
-        <li><strong>Pre-Test vs. Post-Test Levels:</strong> ${pairs.length ? `Learners improved from a pre-test mean of <strong>${mPre.toFixed(2)}</strong> (<em>${interpretLikert(mPre)}</em>) to a post-test mean of <strong>${mPost.toFixed(2)}</strong> (<em>${interpretLikert(mPost)}</em>), yielding a mean gain of <strong>${mDiff >= 0 ? "+" : ""}${mDiff.toFixed(2)}</strong> (${pctChange}% change).` : "Complete numeric Pre-Test and Post-Test columns were not mapped."}</li>
+        <li><strong>Pre-Test vs. Post-Test Levels:</strong> ${pairs.length ? `Learners improved from a pre-test mean of <strong>${mPre.toFixed(2)}</strong> (<em>${interpretLikert(mPre)}</em>) to a post-test mean of <strong>${mPost.toFixed(2)}</strong> (<em>${interpretLikert(mPost)}</em>), yielding a mean gain of <strong>${mDiff >= 0 ? "+" : ""}${mDiff.toFixed(2)}</strong> (${pctChange}% change, computed from unrounded scores).` : "Complete numeric Pre-Test and Post-Test columns were not mapped."}</li>
         <li><strong>Significance of Intervention:</strong> ${pairedSummaryTxt}</li>
         ${sexSummaryTxt ? `<li><strong>Sex-Disaggregated Comparison:</strong> ${sexSummaryTxt}</li>` : ""}
         ${anovaSummaryTxt ? `<li><strong>Grade-Level Comparison:</strong> ${anovaSummaryTxt}</li>` : ""}
@@ -754,6 +784,103 @@
         <li><strong>For Future Researchers:</strong> Extend the study by toggling additional cohorts (e.g., <strong>Grades 7–9</strong>) in the analyzer for longitudinal career readiness tracking across all secondary grade levels.</li>
       </ol>`;
 
+      // --- 5.4 Auto-Suggested Intervention Program (Data-Driven) ---
+      const interventionTitle = pairedSig
+        ? "Institutionalization & Scale-Up of the Integrated Digital Career-to-Enrollment Workflow"
+        : "Enhanced Homeroom Guidance & Targeted Career Advising Cycle";
+      const interventionRationale = pairedSig
+        ? `Because the paired-samples <em>t</em>-test showed a statistically significant gain (Δ = ${mDiff >= 0 ? "+" : ""}${mDiff.toFixed(2)}, <em>d</em> = ${cohenDVal.toFixed(2)}, <em>${interpretCohen(cohenDVal)}</em>), the data strongly supports <strong>institutionalizing</strong> this intervention as a permanent annual school process rather than a one-time research activity.`
+        : `Because the paired-samples <em>t</em>-test did not reach statistical significance at α = ${alpha}, the recommended intervention focuses on <strong>deepening learner advising</strong> through structured Homeroom Guidance sessions and one-on-one counseling before re-assessment.`;
+
+      const equityNote = sexSig
+        ? `<li><strong>Gender-Responsive Support:</strong> Since post-test scores differed significantly by sex, provide targeted mentoring and orientation materials specifically supporting <strong>${lowerSex}</strong> learners.</li>`
+        : `<li><strong>Equitable Delivery:</strong> With no significant gap between male and female learners, maintain the current gender-responsive digital workflow across all sections.</li>`;
+
+      const anovaNote = anovaSig
+        ? `<li><strong>Cohort-Specific Pacing:</strong> Because mean gains varied significantly across grade levels, differentiate advising modules by grade-level readiness.</li>`
+        : `<li><strong>Consistent Cross-Grade Impact:</strong> Since mean gains did not differ significantly across grade levels, deploy the unified portal workflow uniformly across ${selGradesStr}.</li>`;
+
+      $("ch5-intervention").innerHTML = `
+        <p style="margin:0 0 8px;"><strong>Recommended Program:</strong> <em>${interventionTitle}</em></p>
+        <p style="margin:0 0 8px;"><strong>Data-Driven Rationale:</strong> ${interventionRationale}</p>
+        <ul style="margin:0; padding-left:18px;">
+          <li><strong>3-Stage Workflow:</strong> (1) Pre-Enrollment Digital Profiling via the Career Check Portal, (2) Adviser-Guided Conferencing using exported summaries${topCatVal ? ` (with tailored emphasis on dominant <em>${esc(topCatLabel)}</em>: <strong>${esc(topCatVal)}</strong>, ${topCatPct}%${topTrackVal ? ` and leading pathway <strong>${esc(topTrackVal)}</strong>` : ""})` : ""}, and (3) Client-Side Statistical Monitoring via <code>research-analyzer.html</code>.</li>
+          ${equityNote}
+          ${anovaNote}
+        </ul>`;
+
+      // --- 5.5 Data-Driven Action Plan & Matrix ---
+      const phase1Obj = pairedSig
+        ? "<strong>1. Institutionalization</strong><br>Embed portal into annual enrollment"
+        : "<strong>1. Workflow Refinement</strong><br>Strengthen pre-enrollment orientation";
+      const phase1Act = pairedSig
+        ? "Integrate the SCPHS Career Check Portal link with the LIS Enrollment Desk as a required pre-enrollment step for incoming Grade 11 and exiting Grade 12 learners."
+        : "Conduct hands-on orientation walkthroughs with learners prior to completing the online career check to improve assessment completion and reflection.";
+
+      const actionRows = [
+        [
+          phase1Obj,
+          phase1Act,
+          "School Head, ICT Coordinator, LIS Coordinator",
+          "May – June (Pre-SY)",
+          "Existing school PCs/Lab, GitHub Pages (₱0)",
+          "Approved School Memorandum; updated Enrollment Flowchart",
+          "100% of target enrollees complete digital profiling before sectioning"
+        ],
+        [
+          "<strong>2. Data-Driven Advising</strong><br>Align learners to Academic / Tech-Pro pathways",
+          `Conduct Homeroom Guidance and parent–student advising conferences using exported sex-disaggregated${topCatVal ? `, ${esc(topCatLabel)} (e.g., dominant <em>${esc(topCatVal)}</em>)` : ""}, and Track/Strand summaries.`,
+          sexSig ? `Guidance Advocate, Class Advisers (${lowerSex} mentoring focus)` : "Guidance Advocate, Class Advisers (G10–G12)",
+          "June – July (Q1)",
+          "Exported .xlsx / .doc reports (₱0)",
+          "Conference attendance sheets, signed Career Guidance Forms",
+          "≥ 90% of learners confirm track/exit alignment with assessment profile"
+        ],
+        [
+          "<strong>3. Intervention &amp; Monitoring</strong><br>Track career readiness gains",
+          "Administer Pre-Test (orientation) and Post-Test (post-advising) checks; process anonymized CSVs locally through the browser-based Statistical Analyzer.",
+          "Research Proponent, Guidance Advocate, Class Advisers",
+          "July – March (SY-wide)",
+          "research-analyzer.html (₱0 Firestore cost)",
+          "Auto-generated Chapters 4 & 5 reports, paired t-test & ANOVA logs",
+          `Statistically significant positive gain (α = ${alpha}) sustained annually`
+        ],
+        [
+          "<strong>4. Scale-Up (Phase 2)</strong><br>Longitudinal JHS–SHS tracking",
+          "Toggle Grades 7–9 in research-analyzer.html to expand career interest monitoring across all secondary grade levels.",
+          "School Head, JHS Advisers, Research Team",
+          "Next SY (Q1–Q4)",
+          "Existing web portal & spreadsheets (₱0)",
+          "Longitudinal cohort Excel workbook (G7–G12)",
+          "Complete 6-year baseline dataset established for SCPHS"
+        ]
+      ];
+
+      $("tbl-action-plan").innerHTML = `<table class="apa">
+        <thead>
+          <tr>
+            <th>Phase / Objective</th>
+            <th>Key Activities &amp; Strategies</th>
+            <th>Person(s) Responsible</th>
+            <th>Target Timeframe</th>
+            <th>Resources / Budget</th>
+            <th>Means of Verification (MOVs)</th>
+            <th>Success Indicator</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${actionRows.map((r) => `<tr>
+            <td>${r[0]}</td>
+            <td>${r[1]}</td>
+            <td contenteditable="true">${r[2]}</td>
+            <td contenteditable="true">${r[3]}</td>
+            <td>${r[4]}</td>
+            <td>${r[5]}</td>
+            <td>${r[6]}</td>
+          </tr>`).join("")}
+        </tbody>
+      </table>`;
+
       LAST_EXPORT = {
         title: $("opt-title").value.trim() || "Action Research Chapters 4 & 5",
         grades: Array.from(selectedGrades),
@@ -769,21 +896,23 @@
     // --- Download Word (.doc) ---
     $("btn-dl-word").addEventListener("click", () => {
       if ($("output-area").hidden) return alert("Load data and run the analysis first.");
-      const content = $("chapter4-content").innerHTML;
+      const clone = $("chapter4-content").cloneNode(true);
+      clone.querySelectorAll(".editable-hint, .no-print").forEach((el) => el.remove());
+      clone.querySelectorAll("[contenteditable]").forEach((el) => el.removeAttribute("contenteditable"));
       const wordHtml = `<!DOCTYPE html>
 <html xmlns:o="urn:schemas-microsoft-com:office:office"
       xmlns:w="urn:schemas-microsoft-com:office:word"
       xmlns="http://www.w3.org/TR/REC-html40">
 <head>
   <meta charset="utf-8" />
-  <title>Chapters 4 and 5</title>
+  <title>Chapters 4, 5 &amp; Action Plan</title>
   <style>
     body { font-family: "Times New Roman", serif; font-size: 11pt; line-height: 1.5; color: #000; }
     h2, h3 { color: #000; margin-top: 14pt; margin-bottom: 6pt; }
     .table-caption { font-weight: bold; margin-top: 12pt; margin-bottom: 4pt; }
     .table-note { font-size: 9pt; font-style: italic; color: #333; margin: 2pt 0 8pt; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 10pt; font-size: 10pt; }
-    th, td { border-bottom: 1px solid #999; padding: 5pt 6pt; text-align: left; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 10pt; font-size: 9.5pt; }
+    th, td { border-bottom: 1px solid #999; padding: 4pt 5pt; text-align: left; vertical-align: top; }
     thead th { border-top: 1.5pt solid #000; border-bottom: 1pt solid #000; background: #f2f2f2; font-weight: bold; }
     tbody tr:last-child td { border-bottom: 1.5pt solid #000; }
     .num { text-align: right; }
@@ -794,13 +923,13 @@
     .page-break { page-break-before: always; border: none; }
   </style>
 </head>
-<body>${content}</body>
+<body>${clone.innerHTML}</body>
 </html>`;
       const blob = new Blob(["\ufeff", wordHtml], { type: "application/msword" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "SCPHS_Chapters4_and_5_Action_Research.doc";
+      a.download = "SCPHS_Ch4_Ch5_and_Action_Plan.doc";
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -846,22 +975,23 @@
       if (!$("track-section").hidden) {
         addTableSheet("tbl-cat2", "7_Track_Dist");
       }
+      addTableSheet("tbl-action-plan", "8_Action_Plan");
 
       if (rows.length) {
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Filtered_Raw_Data");
       }
 
-      XLSX.writeFile(wb, "SCPHS_Chapters4_and_5_Statistics.xlsx");
+      XLSX.writeFile(wb, "SCPHS_Ch4_Ch5_and_Action_Plan.xlsx");
     });
 
-    // --- Copy Chapters 4 & 5 to Clipboard ---
+    // --- Copy Chapters 4, 5 & Action Plan to Clipboard ---
     $("btn-copy-ch4").addEventListener("click", async () => {
       if ($("output-area").hidden) return alert("Load data and run the analysis first.");
       try {
         await navigator.clipboard.writeText($("chapter4-content").innerText);
-        alert("✓ Chapters 4 & 5 copied! You can paste them directly into Microsoft Word or Google Docs.");
+        alert("✓ Chapters 4, 5 & Action Plan copied! Paste directly into Microsoft Word or Google Docs.");
       } catch {
-        alert("Select the Chapters 4 & 5 text and press Ctrl+C to copy.");
+        alert("Select the report text and press Ctrl+C to copy.");
       }
     });
 
@@ -869,7 +999,7 @@
     $("btn-load-sample").addEventListener("click", () => {
       const sample = [];
       const grades = [["Grade 10", 30], ["Grade 11", 28], ["Grade 12", 26]];
-      const riasecs = ["RS", "RI", "SI", "EC", "IA", "RC"];
+      const riasecs = ["RS", "RI", "SI", "EC", "IA", "RC", "IS"];
       const tracks = ["Tech-Pro (Automotive)", "Tech-Pro (ICT)", "Academic (STEM)", "Academic (HUMSS)", "Academic (ABM)"];
       let seed = 42;
       const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
