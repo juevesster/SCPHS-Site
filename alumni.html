@@ -237,7 +237,7 @@
       <div class="brand-icon">🎓</div>
       <div>
         <h1>SCPHS Alumni Tracer &amp; Network Portal</h1>
-        <p>Sta. Cruz Pingkian High School • Graduate Outcomes &amp; Tracer Study (100% Client-Side)</p>
+        <p id="sync-status-line">Sta. Cruz Pingkian High School • Graduate Outcomes &amp; Tracer Study (Local Cache + Firestore Sync)</p>
       </div>
     </div>
     <div class="top-actions">
@@ -270,7 +270,7 @@
             <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-edit" hidden>Cancel Edit</button>
           </div>
         </h2>
-        <p class="sub">Help Sta. Cruz Pingkian High School track graduate outcomes and strengthen career guidance for future Grades 10–12 learners. All records save locally in your browser (<strong>zero Firestore cost</strong>).</p>
+        <p class="sub">Help Sta. Cruz Pingkian High School track graduate outcomes and strengthen career guidance for future Grades 10–12 learners. Records save locally in your browser and sync to Firestore when signed in.</p>
 
         <form id="alumni-form">
           <input type="hidden" id="edit-id" value="" />
@@ -399,7 +399,7 @@
 
           <label class="consent-box">
             <input type="checkbox" id="f-consent" required />
-            <span><strong>Data Privacy Consent (RA 10173):</strong> I consent to the collection and local processing of my graduate profile strictly for Sta. Cruz Pingkian High School's Alumni Tracer Study, career advising, and DepEd reporting.</span>
+            <span><strong>Data Privacy Consent (RA 10173):</strong> I consent to the collection and processing of my graduate profile strictly for Sta. Cruz Pingkian High School's Alumni Tracer Study, career advising, and DepEd reporting.</span>
           </label>
 
           <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
@@ -536,12 +536,13 @@
         <h2>
           <span>Alumni Directory &amp; Record Management</span>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-sync-firestore-now">☁ Sync Firestore Now</button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-dir-promote">🎓 Promote Grade 12</button>
             <label class="btn btn-teal btn-sm" style="cursor:pointer;">
               📥 Import Excel / CSV
               <input type="file" id="import-file" accept=".xlsx,.xls,.csv" hidden />
             </label>
-            <button type="button" class="btn btn-danger btn-sm" id="btn-clear-all">🗑 Clear All Data</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-clear-all">🗑 Clear Local Data</button>
           </div>
         </h2>
         <p class="sub">Search, filter, inspect revision history, edit, or delete graduate records. Auto-enrolled Grade 12 learners appear with <strong>Graduating / Pending Tracer Update</strong>.</p>
@@ -677,7 +678,7 @@
   <div class="modal-backdrop" id="event-modal" aria-hidden="true">
     <div class="modal">
       <h3>Add Event or Volunteer Opportunity</h3>
-      <p class="sub" style="margin-bottom:12px;">Saved locally in your browser so you can organize alumni engagement activities.</p>
+      <p class="sub" style="margin-bottom:12px;">Saved locally and synced to Firestore when signed in.</p>
       <form id="event-form">
         <div class="field" style="margin-bottom:10px;">
           <label for="ev-title">Event Title *</label>
@@ -823,13 +824,26 @@
       return `TRC-${batch || "2026"}-${rand}`;
     }
 
+    function cleanLrn(lrn = "") {
+      return String(lrn || "").replace(/\D/g, "").trim();
+    }
+
+    function recordKey(rec) {
+      const batch = String(rec.batch || "2026").trim();
+      const lrn = cleanLrn(rec.lrn);
+      if (lrn) return `${batch}_${lrn}`;
+      if (rec.tracerToken) return `${batch}_${String(rec.tracerToken).trim()}`;
+      return String(rec.id || "");
+    }
+
     function normalizeRecord(raw) {
       const batch = String(raw.batch || "2026");
+      const lrn = cleanLrn(raw.lrn) || String(raw.lrn || "").trim();
       return {
-        id: raw.id || "al_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
+        id: raw.id || (lrn ? `${batch}_${lrn}` : ("al_" + Date.now() + "_" + Math.floor(Math.random() * 10000))),
         tracerToken: raw.tracerToken || generateTracerToken(batch),
         name: raw.name || "",
-        lrn: String(raw.lrn || "").trim(),
+        lrn,
         batch,
         sex: raw.sex || "Unspecified",
         track: raw.track || "Other",
@@ -884,19 +898,53 @@
     const saveAlumni = () => localStorage.setItem(STORAGE_ALUMNI, JSON.stringify(ALUMNI));
     const saveEvents = () => localStorage.setItem(STORAGE_EVENTS, JSON.stringify(EVENTS));
 
+    function mergeAlumniRecords(incomingList) {
+      if (!Array.isArray(incomingList) || !incomingList.length) return;
+      const byKey = new Map();
+      ALUMNI.forEach((a) => byKey.set(recordKey(a), normalizeRecord(a)));
+
+      incomingList.forEach((raw) => {
+        const norm = normalizeRecord(raw);
+        const k = recordKey(norm);
+        const prev = byKey.get(k);
+        if (!prev) {
+          byKey.set(k, norm);
+        } else {
+          const prevHist = Array.isArray(prev.history) ? prev.history : [];
+          const nextHist = Array.isArray(norm.history) ? norm.history : [];
+          const mergedHist = nextHist.length >= prevHist.length ? nextHist : prevHist;
+          const preferNext = String(norm.updatedAt || "") >= String(prev.updatedAt || "");
+          byKey.set(k, normalizeRecord({
+            ...(preferNext ? prev : norm),
+            ...(preferNext ? norm : prev),
+            id: prev.id || norm.id,
+            tracerToken: prev.tracerToken || norm.tracerToken,
+            history: mergedHist
+          }));
+        }
+      });
+
+      ALUMNI = Array.from(byKey.values()).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      saveAlumni();
+    }
+
     // --- Cross-Page Sync Bridge (LIS -> Alumni) ---
     function ingestSyncedG12Payload(payload) {
       if (!payload) return 0;
       const list = Array.isArray(payload) ? payload : (Array.isArray(payload.students) ? payload.students : []);
       const batch = (payload && payload.batch) || $("pr-batch").value || "2026";
-      let count = 0;
+      const addedRecords = [];
       list.forEach((s) => {
         const name = String(s.name || s.fullName || s["Full Name"] || "").trim();
-        const lrn = String(s.lrn || s.LRN || "").trim();
+        const lrn = cleanLrn(s.lrn || s.LRN || "");
         if (!name && !lrn) return;
-        const existingIdx = ALUMNI.findIndex((a) => (lrn && a.lrn === lrn) || (name && a.name.toLowerCase() === name.toLowerCase()));
+        const existingIdx = ALUMNI.findIndex((a) =>
+          (lrn && cleanLrn(a.lrn) === lrn && String(a.batch) === String(batch))
+          || (name && a.name.toLowerCase() === name.toLowerCase() && String(a.batch) === String(batch))
+        );
         if (existingIdx >= 0) return;
-        ALUMNI.unshift(normalizeRecord({
+        const rec = normalizeRecord({
+          id: lrn ? `${batch}_${lrn}` : undefined,
           name: name || `Learner ${lrn}`,
           lrn,
           batch,
@@ -911,15 +959,19 @@
             action: "Auto-Enrolled from LIS Sync",
             snapshot: { status: "Graduating / Pending Tracer Update", batch }
           }]
-        }));
-        count++;
+        });
+        ALUMNI.unshift(rec);
+        addedRecords.push(rec);
       });
-      if (count > 0) {
+      if (addedRecords.length > 0) {
         saveAlumni();
         renderAll();
-        toast(`🎓 Auto-enrolled ${count} Grade 12 learner(s) from LIS sync!`);
+        toast(`🎓 Auto-enrolled ${addedRecords.length} Grade 12 learner(s) from LIS sync!`);
+        if (window.__scphsAlumniFirestore?.syncBatch) {
+          window.__scphsAlumniFirestore.syncBatch(addedRecords).catch(() => {});
+        }
       }
-      return count;
+      return addedRecords.length;
     }
 
     function checkUrlBridge() {
@@ -973,7 +1025,7 @@
     });
 
     // --- Form Submission (Create / Update) ---
-    $("alumni-form").addEventListener("submit", (e) => {
+    $("alumni-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const editId = $("edit-id").value;
       const status = $("f-status").value;
@@ -1024,12 +1076,17 @@
         toast("✓ Alumni record updated with revision log!");
       } else {
         ALUMNI.unshift(rec);
-        toast("✓ Alumni record saved to localStorage!");
+        toast("✓ Alumni record saved locally!");
       }
 
       saveAlumni();
       resetForm();
       renderAll();
+
+      if (window.__scphsAlumniFirestore?.saveRecord) {
+        const res = await window.__scphsAlumniFirestore.saveRecord(rec);
+        if (res?.ok) toast("☁ Synced alumni record to Firestore.");
+      }
     });
 
     function resetForm() {
@@ -1070,23 +1127,26 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    function deleteRecord(id) {
+    async function deleteRecord(id) {
       const a = ALUMNI.find((x) => x.id === id);
       if (!a) return;
       if (!confirm(`Delete alumni record for "${a.name}"?`)) return;
       ALUMNI = ALUMNI.filter((x) => x.id !== id);
       saveAlumni();
       renderAll();
+      if (window.__scphsAlumniFirestore?.deleteRecord) {
+        await window.__scphsAlumniFirestore.deleteRecord(a.id);
+      }
       toast("Record deleted.");
     }
 
     $("btn-clear-all").addEventListener("click", () => {
-      if (!ALUMNI.length) return toast("No alumni records to clear.");
-      if (!confirm(`Are you sure you want to permanently delete all ${ALUMNI.length} alumni records from this browser?`)) return;
+      if (!ALUMNI.length) return toast("No local alumni records to clear.");
+      if (!confirm(`Clear all ${ALUMNI.length} local alumni records from this browser? (Firestore records are not deleted.)`)) return;
       ALUMNI = [];
       saveAlumni();
       renderAll();
-      toast("All alumni records cleared.");
+      toast("Local alumni cache cleared.");
     });
 
     // --- Self-Service "Update My Profile" ---
@@ -1138,18 +1198,28 @@
       $("self-update-form").hidden = false;
     }
 
-    function performSelfLookup(rawQuery) {
+    async function performSelfLookup(rawQuery) {
       const q = String(rawQuery ?? $("lookup-query").value ?? "").trim().toLowerCase();
       const box = $("lookup-results");
       if (!q) {
         box.innerHTML = `<p style="font-size:0.83rem; color:var(--warn);">Enter an LRN, Tracer Token, or Full Name to search.</p>`;
         return;
       }
-      const matches = ALUMNI.filter((a) =>
+      let matches = ALUMNI.filter((a) =>
         (a.lrn && a.lrn.toLowerCase() === q) ||
         (a.tracerToken && a.tracerToken.toLowerCase() === q) ||
         (a.name && a.name.toLowerCase().includes(q))
       );
+
+      if (!matches.length && window.__scphsAlumniFirestore?.findByQuery) {
+        const remote = await window.__scphsAlumniFirestore.findByQuery(q);
+        if (remote?.length) {
+          mergeAlumniRecords(remote);
+          renderAll();
+          matches = remote.map(normalizeRecord);
+        }
+      }
+
       if (!matches.length) {
         box.innerHTML = `<p style="font-size:0.83rem; color:var(--danger);">No alumni profile matched "<strong>${esc(q)}</strong>". Check your LRN or submit a new profile in the Tracer Survey Form.</p>`;
         $("self-update-form").hidden = true;
@@ -1174,7 +1244,7 @@
       if (e.key === "Enter") { e.preventDefault(); performSelfLookup(); }
     });
 
-    $("self-update-form").addEventListener("submit", (e) => {
+    $("self-update-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const id = $("su-id").value;
       const idx = ALUMNI.findIndex((a) => a.id === id);
@@ -1211,7 +1281,12 @@
       saveAlumni();
       renderAll();
       loadIntoSelfUpdate(updated);
-      toast("✓ Profile updated & revision snapshot saved!");
+      toast("✓ Profile updated locally!");
+
+      if (window.__scphsAlumniFirestore?.saveRecord) {
+        const res = await window.__scphsAlumniFirestore.saveRecord(updated);
+        if (res?.ok) toast("☁ Synced profile update to Firestore.");
+      }
     });
 
     // --- Shareable Link & QR Modal ---
@@ -1330,17 +1405,18 @@
       reader.readAsArrayBuffer(file);
     });
 
-    $("btn-confirm-promote").addEventListener("click", () => {
+    $("btn-confirm-promote").addEventListener("click", async () => {
       const batch = $("pr-batch").value.trim() || "2026";
       const checkedIndices = Array.from(document.querySelectorAll(".pr-chk:checked")).map((c) => Number(c.dataset.idx));
       if (!checkedIndices.length) return toast("Select at least one Grade 12 learner.");
-      let added = 0;
+      const added = [];
       checkedIndices.forEach((idx) => {
         const c = PROMOTE_CANDIDATES[idx];
         if (!c) return;
-        const dup = ALUMNI.some((a) => (c.lrn && a.lrn === c.lrn) || (c.name && a.name.toLowerCase() === c.name.toLowerCase() && a.batch === batch));
+        const dup = ALUMNI.some((a) => (c.lrn && cleanLrn(a.lrn) === cleanLrn(c.lrn) && String(a.batch) === batch) || (c.name && a.name.toLowerCase() === c.name.toLowerCase() && a.batch === batch));
         if (dup) return;
-        ALUMNI.unshift(normalizeRecord({
+        const rec = normalizeRecord({
+          id: cleanLrn(c.lrn) ? `${batch}_${cleanLrn(c.lrn)}` : undefined,
           name: c.name || `Learner ${c.lrn}`,
           lrn: c.lrn,
           batch,
@@ -1355,13 +1431,19 @@
             action: "Auto-Enrolled Grade 12 Graduation Bridge",
             snapshot: { status: "Graduating / Pending Tracer Update", batch }
           }]
-        }));
-        added++;
+        });
+        ALUMNI.unshift(rec);
+        added.push(rec);
       });
       saveAlumni();
       renderAll();
       $("promote-modal").classList.remove("open");
-      toast(`🎓 Auto-enrolled ${added} Grade 12 graduate(s) into Alumni Tracer!`);
+      toast(`🎓 Auto-enrolled ${added.length} Grade 12 graduate(s)!`);
+
+      if (added.length && window.__scphsAlumniFirestore?.syncBatch) {
+        const res = await window.__scphsAlumniFirestore.syncBatch(added);
+        if (res?.synced) toast(`☁ Synced ${res.synced} Grade 12 record(s) to Firestore.`);
+      }
     });
 
     // --- Follow-Up Filter Pills ---
@@ -1572,35 +1654,39 @@
 
     $("btn-open-event-modal").addEventListener("click", () => $("event-modal").classList.add("open"));
     $("btn-close-event-modal").addEventListener("click", () => $("event-modal").classList.remove("open"));
-    $("event-form").addEventListener("submit", (e) => {
+    $("event-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      EVENTS.push({
+      const evObj = {
         id: "ev_" + Date.now(),
         title: $("ev-title").value.trim(),
         type: $("ev-type").value,
         date: $("ev-date").value,
         location: $("ev-location").value.trim(),
         desc: $("ev-desc").value.trim()
-      });
+      };
+      EVENTS.push(evObj);
       saveEvents();
       renderEvents();
       $("event-form").reset();
       $("event-modal").classList.remove("open");
       toast("✓ Event added to board!");
+      if (window.__scphsAlumniFirestore?.saveEvent) {
+        await window.__scphsAlumniFirestore.saveEvent(evObj);
+      }
     });
 
     // --- Excel / CSV Import ---
-    $("import-file").addEventListener("change", (e) => {
+    $("import-file").addEventListener("change", async (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onload = async (ev) => {
         try {
           const wb = XLSX.read(new Uint8Array(ev.target.result), { type: "array" });
           const ws = wb.Sheets[wb.SheetNames[0]];
           const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
           if (!rows.length) return toast("Spreadsheet is empty.");
-          let added = 0;
+          const imported = [];
           rows.forEach((r) => {
             const pick = (keys) => {
               for (const k of Object.keys(r)) {
@@ -1610,7 +1696,7 @@
             };
             const name = pick([/full\s*name|^name$|alumni/]);
             if (!name) return;
-            ALUMNI.push(normalizeRecord({
+            const rec = normalizeRecord({
               name,
               lrn: pick([/lrn/]),
               batch: pick([/batch|year/]) || "2024",
@@ -1626,12 +1712,17 @@
               alignment: pick([/align/]) || "Aligned",
               income: pick([/income|salary/]),
               message: pick([/message|feedback|advice/])
-            }));
-            added++;
+            });
+            ALUMNI.push(rec);
+            imported.push(rec);
           });
           saveAlumni();
           renderAll();
-          toast(`✓ Imported ${added} alumni records!`);
+          toast(`✓ Imported ${imported.length} alumni records!`);
+          if (imported.length && window.__scphsAlumniFirestore?.syncBatch) {
+            const res = await window.__scphsAlumniFirestore.syncBatch(imported);
+            if (res?.synced) toast(`☁ Synced ${res.synced} imported record(s) to Firestore.`);
+          }
         } catch (err) {
           alert("Could not import file: " + err.message);
         }
@@ -1685,7 +1776,7 @@
       if (!ALUMNI.length) return toast("No alumni records to export.");
       const ws = XLSX.utils.json_to_sheet(exportRows());
       const csv = XLSX.utils.sheet_to_csv(ws);
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -1731,6 +1822,244 @@
     loadData();
     renderAll();
     checkUrlBridge();
+  </script>
+
+  <!-- Firestore Sync Bridge (matches your published alumni/{alumniId} rules) -->
+  <script type="module">
+    import { auth, db } from "./assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import {
+      collection, doc, getDoc, getDocs, setDoc, deleteDoc, query, where, limit, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const statusLine = document.getElementById("sync-status-line");
+    const syncBtn = document.getElementById("btn-sync-firestore-now");
+    let currentUser = null;
+    let isStaffUser = false;
+
+    function docIdFor(rec) {
+      const batch = String(rec.batch || "2026").trim();
+      const lrn = String(rec.lrn || "").replace(/\D/g, "").trim();
+      if (lrn) return `${batch}_${lrn}`;
+      return String(rec.id || `${batch}_${Date.now()}`);
+    }
+
+    async function detectStaffRole(user) {
+      if (!user) return false;
+      const superAdmins = [
+        "ricardo.jueves@deped.gov.ph",
+        "juevesster@gmail.com",
+        "arman.puyao@deped.gov.ph",
+        "puyaoarman@gmail.com",
+        "shereen.paraguas@deped.gov.ph",
+        "darna.bugnay@deped.gov.ph"
+      ];
+      if (user.email && superAdmins.includes(user.email.toLowerCase())) return true;
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (!snap.exists()) return false;
+        const d = snap.data() || {};
+        const role = d.primaryRole || d.role || "";
+        return role === "admin" || role === "teacher" || d.permissions?.canManageGuidance === true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function syncBatch(records) {
+      if (!currentUser || !Array.isArray(records) || !records.length) return { synced: 0 };
+      let synced = 0;
+      for (const r of records) {
+        const id = docIdFor(r);
+        const payload = {
+          uid: r.uid || currentUser.uid,
+          name: String(r.name || "").trim(),
+          lrn: String(r.lrn || "").replace(/\D/g, "").trim(),
+          batch: String(r.batch || "2026").trim(),
+          sex: r.sex || "Unspecified",
+          track: r.track || "Other",
+          status: r.status || "Graduating / Pending Tracer Update",
+          tracerToken: r.tracerToken || "",
+          email: r.email || "",
+          mobile: r.mobile || "",
+          social: r.social || "",
+          role: r.role || "",
+          institution: r.institution || "",
+          location: r.location || "Nueva Vizcaya",
+          alignment: r.alignment || "Pending Evaluation",
+          income: r.income || "",
+          message: r.message || "",
+          autoEnrolledG12: Boolean(r.autoEnrolledG12),
+          needsFollowUp: Boolean(r.needsFollowUp),
+          history: Array.isArray(r.history) ? r.history : [],
+          updatedAt: r.updatedAt || new Date().toISOString().slice(0, 10),
+          serverUpdatedAt: serverTimestamp()
+        };
+        if (!payload.name || !payload.batch) continue;
+        try {
+          await setDoc(doc(db, "alumni", id), payload, { merge: true });
+          synced++;
+        } catch (err) {
+          console.warn("[Alumni Firestore] syncBatch skipped", id, err?.code || err?.message);
+        }
+      }
+      return { synced };
+    }
+
+    async function saveRecord(rec) {
+      if (!currentUser) return { ok: false, reason: "signed-out" };
+      const id = docIdFor(rec);
+      const ref = doc(db, "alumni", id);
+      const existingSnap = await getDoc(ref).catch(() => null);
+      const exists = Boolean(existingSnap && existingSnap.exists());
+
+      try {
+        if (!exists) {
+          await setDoc(ref, {
+            uid: currentUser.uid,
+            name: String(rec.name || "").trim(),
+            lrn: String(rec.lrn || "").replace(/\D/g, "").trim(),
+            batch: String(rec.batch || "2026").trim(),
+            tracerToken: rec.tracerToken || "",
+            source: "alumni-portal",
+            sex: rec.sex || "Unspecified",
+            track: rec.track || "Other",
+            status: rec.status || "Graduating / Pending Tracer Update",
+            email: rec.email || "",
+            mobile: rec.mobile || "",
+            social: rec.social || "",
+            role: rec.role || "",
+            institution: rec.institution || "",
+            location: rec.location || "Nueva Vizcaya",
+            alignment: rec.alignment || "Pending Evaluation",
+            income: rec.income || "",
+            message: rec.message || "",
+            autoEnrolledG12: Boolean(rec.autoEnrolledG12),
+            needsFollowUp: Boolean(rec.needsFollowUp),
+            history: Array.isArray(rec.history) ? rec.history : [],
+            updatedAt: rec.updatedAt || new Date().toISOString().slice(0, 10),
+            serverUpdatedAt: serverTimestamp()
+          }, { merge: true });
+        } else {
+          // Omit protected fields (uid, lrn, batch, tracerToken, source, isSeedSample) for non-staff updates
+          const patch = {
+            name: String(rec.name || "").trim(),
+            sex: rec.sex || "Unspecified",
+            track: rec.track || "Other",
+            status: rec.status || "Graduating / Pending Tracer Update",
+            email: rec.email || "",
+            mobile: rec.mobile || "",
+            social: rec.social || "",
+            role: rec.role || "",
+            institution: rec.institution || "",
+            location: rec.location || "Nueva Vizcaya",
+            alignment: rec.alignment || "Pending Evaluation",
+            income: rec.income || "",
+            message: rec.message || "",
+            needsFollowUp: Boolean(rec.needsFollowUp),
+            history: Array.isArray(rec.history) ? rec.history : [],
+            updatedAt: rec.updatedAt || new Date().toISOString().slice(0, 10),
+            serverUpdatedAt: serverTimestamp()
+          };
+          await setDoc(ref, patch, { merge: true });
+        }
+        return { ok: true, id };
+      } catch (err) {
+        console.warn("[Alumni Firestore] saveRecord failed:", err?.code || err?.message);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function deleteRecord(id) {
+      if (!currentUser || !isStaffUser) return;
+      try {
+        await deleteDoc(doc(db, "alumni", id));
+      } catch (err) {
+        console.warn("[Alumni Firestore] deleteRecord failed:", err?.code || err?.message);
+      }
+    }
+
+    async function saveEvent(evObj) {
+      if (!currentUser || !isStaffUser) return;
+      try {
+        await setDoc(doc(db, "alumni_events", evObj.id), { ...evObj, updatedAt: serverTimestamp() }, { merge: true });
+      } catch (err) {
+        console.warn("[Alumni Firestore] saveEvent failed:", err?.code || err?.message);
+      }
+    }
+
+    async function findByQuery(qText) {
+      if (!currentUser) return [];
+      const clean = String(qText || "").trim();
+      const digits = clean.replace(/\D/g, "");
+      const out = [];
+      try {
+        if (digits.length >= 10) {
+          const s1 = await getDocs(query(collection(db, "alumni"), where("lrn", "==", digits), limit(5)));
+          s1.forEach((d) => out.push({ id: d.id, ...d.data() }));
+        }
+        if (!out.length && clean.toLowerCase().startsWith("trc-")) {
+          const s2 = await getDocs(query(collection(db, "alumni"), where("tracerToken", "==", clean.toUpperCase()), limit(5)));
+          s2.forEach((d) => out.push({ id: d.id, ...d.data() }));
+        }
+      } catch (err) {
+        console.warn("[Alumni Firestore] lookup failed:", err?.code || err?.message);
+      }
+      return out;
+    }
+
+    async function pullFromFirestoreAndMerge() {
+      if (!currentUser) return;
+      try {
+        const snap = await getDocs(collection(db, "alumni"));
+        const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (docs.length) {
+          mergeAlumniRecords(docs);
+          renderAll();
+        }
+        if (isStaffUser && ALUMNI.length) {
+          await syncBatch(ALUMNI);
+        }
+      } catch (err) {
+        console.warn("[Alumni Firestore] pull failed:", err?.code || err?.message);
+      }
+    }
+
+    window.__scphsAlumniFirestore = {
+      syncBatch,
+      saveRecord,
+      deleteRecord,
+      saveEvent,
+      findByQuery,
+      pullFromFirestoreAndMerge
+    };
+
+    syncBtn?.addEventListener("click", async () => {
+      if (!currentUser) {
+        toast("Sign in first to sync alumni records with Firestore.");
+        return;
+      }
+      syncBtn.disabled = true;
+      await pullFromFirestoreAndMerge();
+      syncBtn.disabled = false;
+      toast("☁ Synced alumni directory with Firestore.");
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user || null;
+      if (!user) {
+        isStaffUser = false;
+        if (statusLine) {
+          statusLine.textContent = "Sta. Cruz Pingkian High School • Local Browser Mode (Sign in for Firestore sync)";
+        }
+        return;
+      }
+      isStaffUser = await detectStaffRole(user);
+      if (statusLine) {
+        statusLine.textContent = `Sta. Cruz Pingkian High School • Firestore Connected (${isStaffUser ? "Staff/Admin" : "Alumni"})`;
+      }
+      await pullFromFirestoreAndMerge();
+    });
   </script>
 </body>
 </html>
