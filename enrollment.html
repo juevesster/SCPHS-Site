@@ -330,6 +330,29 @@
     .annex1-sig-box { width: 46%; }
     .annex1-sig-line { border-bottom: 0.9pt solid #000; height: 18pt; margin-bottom: 2pt; }
     .annex1-sig-caption { font-size: 7.5pt; font-weight: 700; text-align: center; }
+
+    .res-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.res-card { background: #fff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 10px 12px; font-size: 0.82rem; }
+.res-card.res-pending { background: #f8fafc; border-style: dashed; color: #64748b; }
+.res-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; color: #0f4c81; }
+.res-metrics { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.78rem; margin-bottom: 6px; }
+.res-interp { border-top: 1px dashed #cbd5e1; padding-top: 6px; color: #334155; line-height: 1.45; }
+.res-kpi-strip {
+  display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; padding: 8px 12px;
+  background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; color: #14532d; font-size: 0.8rem;
+}
+.res-table-wrap { overflow-x: auto; margin-top: 10px; }
+.res-table { width: 100%; border-collapse: collapse; background: #fff; font-size: 0.78rem; border: 1px solid #dbeafe; }
+.res-table th, .res-table td { padding: 5px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+.res-table th { background: #eff6ff; color: #1e3a8a; }
+.res-table .pos { color: #15803d; font-weight: 700; }
+.res-table .neg { color: #b91c1c; font-weight: 700; }
+.res-narrative {
+  margin-top: 10px; padding: 10px 12px; background: #fff; border: 1px solid #cbd5e1;
+  border-radius: 8px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  font-size: 0.81rem; line-height: 1.45;
+}
+@media (max-width: 640px) { .res-grid { grid-template-columns: 1fr; } .res-narrative { flex-direction: column; } }
   </style>
 </head>
 <body>
@@ -498,6 +521,11 @@
           </h4>
           <div id="careerSummaryBox" style="font-size:0.86rem; line-height:1.55; color:#1e293b;"></div>
           <div id="careerRecList" style="margin-top:6px;"></div>
+        </div>
+
+        <div id="careerSummaryBox" style="font-size:0.86rem; line-height:1.55; color:#1e293b;"></div>
+          <div id="careerRecList" style="margin-top:6px;"></div>
+          <div id="careerResearchBox"></div>
         </div>
 
         <!-- GRADES & GWA PANEL -->
@@ -701,6 +729,7 @@
       collection, getDocs, addDoc, doc, getDoc, setDoc, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getCareerByLRN, saveCareerAssessment } from "./assets/js/career-bridge.js";
+    import { renderEnrollmentResearchPanel } from "./assets/js/career-research-compare.js";
 
     const form = document.getElementById('enroll-form');
     const classSelect = document.getElementById('f-classId');
@@ -978,16 +1007,17 @@
       const badge = document.getElementById('careerTopBadge');
       const box = document.getElementById('careerSummaryBox');
       const recList = document.getElementById('careerRecList');
+      const researchBox = document.getElementById('careerResearchBox');
 
+      panel.style.display = "block";
       if (!rec) {
-        panel.style.display = "block";
         badge.textContent = "Pending Career Profile";
         box.innerHTML = `<span style="color:#b45309; font-weight:700;">No career assessment found yet for this learner.</span>`;
         recList.innerHTML = "";
+        if (researchBox) researchBox.innerHTML = "";
         return;
       }
 
-      panel.style.display = "block";
       badge.textContent = `RIASEC: ${rec.riasecTop || "—"}`;
       const mi = Array.isArray(rec.miTop) ? rec.miTop.join(", ") : (rec.miTop || "—");
       box.innerHTML = `
@@ -998,6 +1028,24 @@
       `;
       const recs = Array.isArray(rec.recommendedCareers) ? rec.recommendedCareers : [];
       recList.innerHTML = recs.map(c => `<span class="career-tag">${c}</span>`).join("");
+
+      let localLikert = {};
+      try {
+        localLikert = JSON.parse(localStorage.getItem("scphs_career_likert_30_v1") || "{}");
+      } catch (_) {}
+
+      const lastName = document.getElementById('f-lastName')?.value?.trim() || "";
+      const firstName = document.getElementById('f-firstName')?.value?.trim() || "";
+      const learnerName = (lastName || firstName)
+        ? `${lastName}, ${firstName}`.trim()
+        : (rec.learnerName || rec.fullName || "Learner");
+      const lrn = document.getElementById('f-lrn')?.value?.trim() || rec.lrn || "";
+
+      renderEnrollmentResearchPanel(
+        researchBox,
+        { ...rec, learnerName, lrn },
+        localLikert
+      );
     }
 
     async function loadCareerForStudent(student) {
@@ -1160,6 +1208,9 @@
     });
 
     document.getElementById('btnNewStudent')?.addEventListener('click', () => {
+      document.getElementById('careerPanel').style.display = 'none';
+      const researchBox = document.getElementById('careerResearchBox');
+      if (researchBox) researchBox.innerHTML = '';
       SELECTED_STUDENT_ID = null;
       CURRENT_CAREER = null;
       clearStudentFields();
