@@ -8,8 +8,16 @@ const RIASEC_LABELS = {
   C: "Conventional (Admin / Systems)"
 };
 
+const RIASEC_LETTERS = ["R", "I", "A", "S", "E", "C"];
+
 function toNum(v) {
   if (v === null || v === undefined || v === "") return null;
+  if (typeof v === "string") {
+    const cleaned = v.replace(/\/5\s*$/i, "").trim();
+    if (!cleaned) return null;
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? n : null;
+  }
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
@@ -20,38 +28,154 @@ function fmtSigned(n, digits = 2) {
   return `${num > 0 ? "+" : ""}${num.toFixed(digits)}`;
 }
 
+function hasEntries(obj) {
+  return Boolean(obj && typeof obj === "object" && Object.keys(obj).length > 0);
+}
+
+function normalizeRiasecMap(sourceObj) {
+  if (!hasEntries(sourceObj)) return {};
+  const out = {};
+  for (const code of RIASEC_LETTERS) {
+    const val = toNum(
+      sourceObj[code] ??
+      sourceObj[code.toLowerCase()] ??
+      sourceObj[`riasec${code}`] ??
+      sourceObj[`${code}_avg`]
+    );
+    if (val !== null) out[code] = val;
+  }
+  return out;
+}
+
+function extractInterpretationText(text) {
+  if (typeof text !== "string") return "";
+  return text.trim();
+}
+
+function inferMeansFromInterpretation(text, mode) {
+  if (!text) return { confidence: null, awareness: null };
+  const suffix = mode === "post" ? "POST" : "PRE";
+  const regex = new RegExp(`Likert\\s+${suffix}`, "i");
+  if (!regex.test(text)) return { confidence: null, awareness: null };
+
+  const confMatch = text.match(/Confidence:\s*([0-5](?:\.\d+)?)\s*\/\s*5/i);
+  const awareMatch = text.match(/Awareness:\s*([0-5](?:\.\d+)?)\s*\/\s*5/i);
+  return {
+    confidence: confMatch ? toNum(confMatch[1]) : null,
+    awareness: awareMatch ? toNum(awareMatch[1]) : null
+  };
+}
+
 function normalizeAttempt(record, mode, localLikert = {}) {
   if (!record && !localLikert) return null;
 
-  const direct = mode === "post" ? record?.postTestSummary : record?.preTestSummary;
+  const isPost = mode === "post";
+  const direct = isPost
+    ? (record?.postTestSummary || record?.postTest || record?.post || null)
+    : (record?.preTestSummary || record?.preTest || record?.pre || null);
+
   const raw =
-    (mode === "post"
-      ? (record?.likertPostTest || record?.careerCheck?.likertPostTest)
-      : (record?.likertPreTest || record?.careerCheck?.likertPreTest)) ||
+    (isPost
+      ? (record?.likertPostTest || record?.careerCheck?.likertPostTest || record?.postTestAttempt)
+      : (record?.likertPreTest || record?.careerCheck?.likertPreTest || record?.preTestAttempt)) ||
     localLikert?.[mode] ||
     null;
 
-  const scores = raw?.scores || {};
-  const riasecAvg =
-    (direct?.riasecAvg && Object.keys(direct.riasecAvg).length ? direct.riasecAvg : null) ||
-    (scores.riasecAvg && Object.keys(scores.riasecAvg).length ? scores.riasecAvg : null) ||
-    (record?.riasecScores && Object.keys(record.riasecScores).length ? record.riasecScores : null) ||
-    {};
+  const scores = (raw && typeof raw === "object" && (raw.scores || raw.summary || raw)) || {};
+  const nestedScores = scores.scores && typeof scores.scores === "object" ? scores.scores : scores;
 
-  const confidenceMean = toNum(direct?.confidenceMean ?? scores.confidenceMean);
-  const awarenessMean = toNum(direct?.awarenessMean ?? scores.awarenessMean);
-  const skillsMean = toNum(direct?.skillsMean ?? scores.skillsMean ?? scores.aptitudeMean);
-  const valuesMean = toNum(direct?.valuesMean ?? scores.valuesMean ?? scores.careerValuesMean);
+  const riasecAvg = (() => {
+    const candidates = [
+      direct?.riasecAvg,
+      direct?.riasecScores,
+      nestedScores?.riasecAvg,
+      nestedScores?.riasecScores,
+      scores?.riasecAvg,
+      record?.riasecScores
+    ];
+    for (const cand of candidates) {
+      const normalized = normalizeRiasecMap(cand);
+      if (Object.keys(normalized).length > 0) return normalized;
+    }
+    return {};
+  })();
+
+  const inferred = inferMeansFromInterpretation(
+    extractInterpretationText(
+      direct?.interpretation ||
+      raw?.interpretation ||
+      raw?.summary ||
+      record?.careerInterpretation ||
+      ""
+    ),
+    mode
+  );
+
+  const confidenceMean = toNum(
+    direct?.confidenceMean ??
+    direct?.confidenceAvg ??
+    direct?.confidenceScore ??
+    direct?.confidence ??
+    nestedScores?.confidenceMean ??
+    nestedScores?.confidenceAvg ??
+    nestedScores?.confidenceScore ??
+    nestedScores?.confidence ??
+    scores?.confidenceMean ??
+    scores?.confidence ??
+    inferred.confidence
+  );
+
+  const awarenessMean = toNum(
+    direct?.awarenessMean ??
+    direct?.awarenessAvg ??
+    direct?.awarenessScore ??
+    direct?.awareness ??
+    nestedScores?.awarenessMean ??
+    nestedScores?.awarenessAvg ??
+    nestedScores?.awarenessScore ??
+    nestedScores?.awareness ??
+    scores?.awarenessMean ??
+    scores?.awareness ??
+    inferred.awareness
+  );
+
+  const skillsMean = toNum(
+    direct?.skillsMean ??
+    direct?.aptitudeMean ??
+    nestedScores?.skillsMean ??
+    nestedScores?.aptitudeMean ??
+    scores?.skillsMean
+  );
+
+  const valuesMean = toNum(
+    direct?.valuesMean ??
+    direct?.careerValuesMean ??
+    nestedScores?.valuesMean ??
+    nestedScores?.careerValuesMean ??
+    scores?.valuesMean
+  );
 
   const riasecTop = String(
     direct?.topTwoRiasec ||
-    scores.topTwoRiasec ||
-    (mode === "post" ? record?.riasecTop : "") ||
+    direct?.riasecTop ||
+    nestedScores?.topTwoRiasec ||
+    nestedScores?.riasecTop ||
+    scores?.topTwoRiasec ||
+    (isPost ? record?.riasecTop : "") ||
     ""
-  ).toUpperCase().trim();
+  ).toUpperCase().replace(/[^A-Z]/g, "").trim();
 
-  const confLabel = direct?.confidenceInterpretation || scores.confidenceInterpretation || "";
-  const awareStatus = direct?.awarenessStatus || scores.awarenessStatus || "";
+  const confLabel =
+    direct?.confidenceInterpretation ||
+    nestedScores?.confidenceInterpretation ||
+    scores?.confidenceInterpretation ||
+    "";
+
+  const awareStatus =
+    direct?.awarenessStatus ||
+    nestedScores?.awarenessStatus ||
+    scores?.awarenessStatus ||
+    "";
 
   if (
     !direct &&
@@ -75,11 +199,11 @@ function normalizeAttempt(record, mode, localLikert = {}) {
   if (valuesMean !== null) parts.push(`Values ${valuesMean.toFixed(2)}/5`);
 
   const interpretation =
-    direct?.interpretation ||
-    raw?.interpretation ||
-    raw?.summary ||
+    extractInterpretationText(direct?.interpretation) ||
+    extractInterpretationText(raw?.interpretation) ||
+    extractInterpretationText(raw?.summary) ||
     (parts.length
-      ? `${mode === "post" ? "Post-Test" : "Pre-Test"} profile: ${parts.join(" • ")}.`
+      ? `${isPost ? "Post-Test" : "Pre-Test"} profile: ${parts.join(" • ")}.`
       : "Attempt recorded without narrative interpretation.");
 
   return {
@@ -112,8 +236,7 @@ export function buildCareerResearchComparison(record = {}, localLikert = {}) {
       ? post.valuesMean - pre.valuesMean : null
   };
 
-  const letters = ["R", "I", "A", "S", "E", "C"];
-  const riasecDeltas = letters.map((code) => {
+  const riasecDeltas = RIASEC_LETTERS.map((code) => {
     const preVal = toNum(pre?.riasecAvg?.[code]);
     const postVal = toNum(post?.riasecAvg?.[code]);
     return {
@@ -155,21 +278,25 @@ export function buildCareerResearchComparison(record = {}, localLikert = {}) {
     ? [
         `For ${learnerName} (LRN ${lrn}), Pre-to-Post career readiness recorded Δ Confidence ${fmtSigned(delta.confidence)}`,
         delta.awareness !== null ? `and Δ Awareness ${fmtSigned(delta.awareness)}` : "",
-        `with ${stabilityStatus.toLowerCase()}`,
+        `with ${stabilityStatus}`,
         jaccard !== null ? `(RIASEC Jaccard similarity: ${(jaccard * 100).toFixed(0)}%)` : "",
         topGainDomain && topGainDomain.delta > 0
           ? `. Strongest interest gain appeared in ${topGainDomain.label} (${fmtSigned(topGainDomain.delta)}).`
           : ".",
-        ` Aligned goal: ${goal} (${track}).`
-      ].join("")
+        `Aligned goal: ${goal} (${track}).`
+      ]
+        .join(" ")
+        .replace(/\s+([.,;:])/g, "$1")
+        .replace(/\s{2,}/g, " ")
+        .trim()
     : "Complete both Pre-Test (Week 1) and Post-Test (Week 6) to generate a paired longitudinal research interpretation.";
 
   const plainTextSummary = [
-    `SCPHS Career Pre/Post Research Summary`,
+    "SCPHS Career Pre/Post Research Summary",
     `Learner: ${learnerName} | LRN: ${lrn}`,
     `Career Goal: ${goal} | Track: ${track}`,
-    `Pre-Test (Wk 1): ${pre ? `${pre.riasecTop || "—"} | Conf ${pre.confidenceMean ?? "—"}/5 | Aware ${pre.awarenessMean ?? "—"}/5` : "Pending"}`,
-    `Post-Test (Wk 6): ${post ? `${post.riasecTop || "—"} | Conf ${post.confidenceMean ?? "—"}/5 | Aware ${post.awarenessMean ?? "—"}/5` : "Pending"}`,
+    `Pre-Test (Wk 1): ${pre ? `${pre.riasecTop || "—"} | Conf ${pre.confidenceMean !== null ? pre.confidenceMean.toFixed(2) : "—"}/5 | Aware ${pre.awarenessMean !== null ? pre.awarenessMean.toFixed(2) : "—"}/5` : "Pending"}`,
+    `Post-Test (Wk 6): ${post ? `${post.riasecTop || "—"} | Conf ${post.confidenceMean !== null ? post.confidenceMean.toFixed(2) : "—"}/5 | Aware ${post.awarenessMean !== null ? post.awarenessMean.toFixed(2) : "—"}/5` : "Pending"}`,
     `Deltas: Conf ${fmtSigned(delta.confidence)} | Aware ${fmtSigned(delta.awareness)} | Stability: ${stabilityStatus}`,
     `Narrative: ${narrative}`
   ].join("\n");
