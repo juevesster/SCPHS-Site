@@ -18,7 +18,7 @@ function normalizeName(val) {
 
 function cleanPayload(obj) {
   const out = {};
-  for (const [k, v] of Object.entries(obj)) {
+  for (const [k, v] of Object.entries(obj || {})) {
     if (v === undefined || v === null) continue;
     if (typeof v === "string" && v.trim() === "") continue;
     if (Array.isArray(v) && v.length === 0) continue;
@@ -35,16 +35,38 @@ function cleanPayload(obj) {
   return out;
 }
 
+function extractAttempt(d, mode) {
+  if (!d) return null;
+  const topKey = mode === "post" ? "likertPostTest" : "likertPreTest";
+  const nestedKey = mode === "post" ? "likertPostTest" : "likertPreTest";
+  return d[topKey] || d.careerCheck?.[nestedKey] || null;
+}
+
+function summarizeAttempt(attempt) {
+  if (!attempt || typeof attempt !== "object") return null;
+  const s = attempt.scores || {};
+  return {
+    topTwoRiasec: s.topTwoRiasec || "",
+    confidenceMean: s.confidenceMean ?? null,
+    confidenceInterpretation: s.confidenceInterpretation || "",
+    awarenessMean: s.awarenessMean ?? null,
+    awarenessStatus: s.awarenessStatus || "",
+    updatedAt: attempt.updatedAt || ""
+  };
+}
+
 function hasCareerData(d) {
   if (!d) return false;
-  const pre = d.likertPreTest || null;
-  const post = d.likertPostTest || null;
+  const pre = extractAttempt(d, "pre");
+  const post = extractAttempt(d, "post");
   return Boolean(
     d.riasecTop ||
     d.careerGoal ||
+    d.goal ||
     d.careerTrack ||
     d.pathway ||
     d.assessment ||
+    d.careerInterpretation ||
     (Array.isArray(d.recommendedCareers) && d.recommendedCareers.length) ||
     (Array.isArray(d.miTop) && d.miTop.length) ||
     pre?.scores?.topTwoRiasec ||
@@ -53,8 +75,11 @@ function hasCareerData(d) {
 }
 
 function normalizeProfileDoc(id, d, fallbackLrn = "", fallbackName = "") {
-  const pre = d.likertPreTest || null;
-  const post = d.likertPostTest || null;
+  const pre = extractAttempt(d, "pre");
+  const post = extractAttempt(d, "post");
+  const preSummary = summarizeAttempt(pre);
+  const postSummary = summarizeAttempt(post);
+
   const riasecTop =
     d.riasecTop ||
     post?.scores?.topTwoRiasec ||
@@ -74,8 +99,16 @@ function normalizeProfileDoc(id, d, fallbackLrn = "", fallbackName = "") {
     [];
 
   const careerGoal = d.careerGoal || d.goal || "";
-  const careerTrack = d.careerTrack || d.pathway || d.assessment || "";
-  const careerInterpretation = d.careerInterpretation || d.assessment || "";
+  const careerTrack = d.careerTrack || d.pathway || "";
+  const careerInterpretation =
+    d.careerInterpretation ||
+    d.assessment ||
+    (postSummary
+      ? `Post-Test: Confidence ${postSummary.confidenceMean ?? "—"}/5, Awareness ${postSummary.awarenessMean ?? "—"}/5`
+      : preSummary
+        ? `Pre-Test: Confidence ${preSummary.confidenceMean ?? "—"}/5, Awareness ${preSummary.awarenessMean ?? "—"}/5`
+        : "");
+
   const recommendedCareers =
     (Array.isArray(d.recommendedCareers) && d.recommendedCareers.length
       ? d.recommendedCareers
@@ -83,6 +116,7 @@ function normalizeProfileDoc(id, d, fallbackLrn = "", fallbackName = "") {
 
   return {
     id,
+    uid: d.uid || "",
     lrn: normalizeLrn(d.lrn) || fallbackLrn,
     learnerName: d.learnerName || d.name || d.fullName || fallbackName,
     grade: d.grade || "",
@@ -93,6 +127,8 @@ function normalizeProfileDoc(id, d, fallbackLrn = "", fallbackName = "") {
     careerTrack,
     careerInterpretation,
     recommendedCareers,
+    preTestSummary: preSummary,
+    postTestSummary: postSummary,
     source: d.source || "career_bridge"
   };
 }
@@ -100,7 +136,8 @@ function normalizeProfileDoc(id, d, fallbackLrn = "", fallbackName = "") {
 export async function saveCareerAssessment({
   lrn, studentDocId, classId, learnerName, grade,
   riasecTop, riasecScores, miTop, careerGoal, careerTrack,
-  careerInterpretation, recommendedCareers, actorEmail
+  careerInterpretation, recommendedCareers, preTestSummary, postTestSummary,
+  uid, actorEmail
 }) {
   const cleanLrn = normalizeLrn(lrn);
   const cleanId = String(studentDocId || "").trim();
@@ -109,6 +146,7 @@ export async function saveCareerAssessment({
 
   const payload = cleanPayload({
     lrn: cleanLrn,
+    uid: String(uid || "").trim(),
     studentDocId: cleanId,
     classId: String(classId || "").trim(),
     learnerName: String(learnerName || "").trim(),
@@ -120,6 +158,8 @@ export async function saveCareerAssessment({
     careerTrack,
     careerInterpretation,
     recommendedCareers,
+    preTestSummary,
+    postTestSummary,
     updatedAt: serverTimestamp(),
     updatedBy: String(actorEmail || "").trim()
   });
@@ -137,6 +177,8 @@ export async function saveCareerAssessment({
       miTop,
       careerInterpretation,
       recommendedCareers,
+      preTestSummary,
+      postTestSummary,
       careerUpdatedAt: serverTimestamp()
     });
     if (Object.keys(studentPatch).length > 0) {
@@ -151,20 +193,13 @@ export async function saveCareerAssessment({
   return payload;
 }
 
-/**
- * Multi-layer lookup:
- * 1. students_career/{normalizedLrn} & students_career/{rawLrn} & students_career/{studentDocId}
- * 2. classes/{classId}/students/{studentDocId} inline fields
- * 3. enrollment_index/{studentDocId} (and query by lrn)
- * 4. career_student_profiles/{uid} via users.lrn (string/numeric) or email
- */
 export async function getCareerByLRN(lrn, studentDocId = "", classId = "", studentObj = null) {
   const rawLrn = String(lrn ?? "").trim();
   const normLrn = normalizeLrn(lrn);
   const normId = String(studentDocId || "").trim();
   const keys = [...new Set([normLrn, rawLrn, normId].filter(Boolean))];
 
-  // Layer 1: students_career
+  // Layer 1: students_career (primary coordinator source)
   for (const key of keys) {
     try {
       const snap = await getDoc(doc(db, "students_career", key));
@@ -199,7 +234,7 @@ export async function getCareerByLRN(lrn, studentDocId = "", classId = "", stude
     } catch (_) {}
   }
 
-  // Layer 4: career_student_profiles/{uid} via users lookup (string + numeric LRN, then email)
+  // Layer 4: direct career_student_profiles/{uid} if uid is known
   const tryProfileByUid = async (uid, fallbackName = "") => {
     if (!uid) return null;
     try {
@@ -211,14 +246,21 @@ export async function getCareerByLRN(lrn, studentDocId = "", classId = "", stude
     return null;
   };
 
+  const directUid = String(studentObj?.uid || "").trim();
+  if (directUid) {
+    const rec = await tryProfileByUid(directUid, studentObj?.fullName || "");
+    if (rec) return rec;
+  }
+
+  // Only attempt users lookup if rules allow (avoids noisy console errors for non-admins)
   const candidates = [...new Set([normLrn, rawLrn].filter(Boolean))];
   for (const cand of candidates) {
     const queriesToTry = [
-      query(collection(db, "users"), where("lrn", "==", cand), limit(5))
+      query(collection(db, "users"), where("lrn", "==", cand), limit(3))
     ];
     if (/^\d+$/.test(cand)) {
       queriesToTry.push(
-        query(collection(db, "users"), where("lrn", "==", Number(cand)), limit(5))
+        query(collection(db, "users"), where("lrn", "==", Number(cand)), limit(3))
       );
     }
     for (const q of queriesToTry) {
@@ -229,15 +271,16 @@ export async function getCareerByLRN(lrn, studentDocId = "", classId = "", stude
           const rec = await tryProfileByUid(uDoc.id, u.name || u.fullName || "");
           if (rec) return rec;
         }
-      } catch (_) {}
+      } catch (_) {
+        break;
+      }
     }
   }
 
   const email = String(studentObj?.email || "").trim().toLowerCase();
   if (email) {
     try {
-      const uQ = query(collection(db, "users"), where("email", "==", email), limit(3));
-      const uSnap = await getDocs(uQ);
+      const uSnap = await getDocs(query(collection(db, "users"), where("email", "==", email), limit(2)));
       for (const uDoc of uSnap.docs) {
         const u = uDoc.data();
         const rec = await tryProfileByUid(uDoc.id, u.name || u.fullName || "");
@@ -246,7 +289,7 @@ export async function getCareerByLRN(lrn, studentDocId = "", classId = "", stude
     } catch (_) {}
   }
 
-  // Last-resort name match only if LRN was missing
+  // Last-resort name match only when LRN is absent
   const fullName = studentObj?.fullName || "";
   if (!normLrn && fullName) {
     try {
@@ -254,8 +297,7 @@ export async function getCareerByLRN(lrn, studentDocId = "", classId = "", stude
       const uSnap = await getDocs(collection(db, "users"));
       for (const uDoc of uSnap.docs) {
         const u = uDoc.data();
-        const uName = normalizeName(u.name || u.fullName || "");
-        if (uName && uName === target) {
+        if (normalizeName(u.name || u.fullName || "") === target) {
           const rec = await tryProfileByUid(uDoc.id, u.name || u.fullName || "");
           if (rec) return rec;
         }
@@ -268,10 +310,18 @@ export async function getCareerByLRN(lrn, studentDocId = "", classId = "", stude
 
 export async function getCareerMapByLRNs(lrns = []) {
   const map = new Map();
-  const valid = [...new Set(lrns.map(v => normalizeLrn(v) || String(v || "").trim()).filter(Boolean))];
-  await Promise.all(valid.map(async (lrn) => {
-    const rec = await getCareerByLRN(lrn);
-    if (rec) map.set(lrn, rec);
-  }));
+  const valid = [...new Set(lrns.map((v) => normalizeLrn(v) || String(v || "").trim()).filter(Boolean))];
+  const limitCount = 6;
+  let cursor = 0;
+
+  const workers = Array.from({ length: Math.min(limitCount, valid.length) }, async () => {
+    while (cursor < valid.length) {
+      const lrn = valid[cursor++];
+      const rec = await getCareerByLRN(lrn);
+      if (rec) map.set(lrn, rec);
+    }
+  });
+
+  await Promise.all(workers);
   return map;
 }
