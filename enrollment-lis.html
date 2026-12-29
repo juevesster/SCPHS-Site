@@ -12,6 +12,7 @@
       --primary: #0f4c81;
       --primary-dark: #0a365d;
       --accent: #2563eb;
+      --teal: #0f766e;
       --bg: #f1f5f9;
       --card: #ffffff;
       --border: #e2e8f0;
@@ -60,6 +61,8 @@
     .btn-ghost:hover { background: rgba(255,255,255,0.24); }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-dark); }
+    .btn-teal { background: var(--teal); color: #fff; }
+    .btn-teal:hover { background: #115e59; }
     .btn-outline { background: #fff; color: var(--primary); border-color: #cbd5e1; }
     .btn-outline:hover { border-color: var(--primary); background: #f8fafc; }
     .btn-success { background: var(--success); color: #fff; }
@@ -183,6 +186,16 @@
       border-radius: 999px; font-size: 0.72rem; font-weight: 700;
     }
 
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 9999;
+      background: var(--primary-dark); color: #fff; padding: 11px 16px;
+      border-radius: 10px; font-size: 0.83rem; font-weight: 700;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+      transform: translateY(20px); opacity: 0; pointer-events: none; transition: 0.2s ease;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
     /* Shared Research Comparison Styles (Compact Drawer Layout) */
     .res-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
     .res-card { background: #fff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 9px 11px; font-size: 0.79rem; }
@@ -227,6 +240,7 @@
       <a href="enrollment.html" class="btn btn-white">+ New / Online Form</a>
       <a href="sf1.html" class="btn btn-ghost">SF1 Import</a>
       <button type="button" class="btn btn-ghost" id="btn-export-csv">↓ Export LIS CSV</button>
+      <button type="button" class="btn btn-teal" id="btn-sync-alumni">🎓 Sync G12 → Alumni</button>
       <button type="button" class="btn btn-ghost" onclick="window.print()">🖨 Print Roster</button>
       <a href="research-analyzer.html" class="btn btn-ghost">📊 Research Analyzer</a>
     </div>
@@ -282,6 +296,7 @@
             <option value="Transferred Out">Transferred Out</option>
           </select>
           <button type="button" class="btn btn-primary btn-sm" id="btn-bulk-apply">Apply ACTION to Selected</button>
+          <button type="button" class="btn btn-teal btn-sm" id="btn-bulk-sync-alumni">Sync Selected → Alumni</button>
           <button type="button" class="btn btn-outline btn-sm" id="btn-bulk-clear">Clear</button>
         </div>
       </div>
@@ -307,6 +322,8 @@
       </div>
     </section>
   </main>
+
+  <div class="toast" id="toast"></div>
 
   <div class="drawer-backdrop" id="drawer">
     <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
@@ -388,6 +405,9 @@
     import { getCareerByLRN, saveCareerAssessment } from "./assets/js/career-bridge.js";
     import { buildCareerResearchComparison, renderEnrollmentResearchPanel } from "./assets/js/career-research-compare.js";
 
+    const SYNC_KEY_G12_TO_ALUMNI = "SCPHS_PORTAL_SYNC_G12_TO_ALUMNI";
+    const CHANNEL_NAME = "scphs_portal_sync_channel";
+
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({
       "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
     }[m]));
@@ -402,6 +422,15 @@
 
     const $ = (id) => document.getElementById(id);
 
+    function toast(msg) {
+      const el = $("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 3400);
+    }
+
     function formatLearnerName(name = "") {
       return String(name || "Edit Learner").replace(/,\s*([A-Za-z])/g, ", $1").trim();
     }
@@ -414,6 +443,17 @@
 
     function detectLevel(label = "") {
       return /11|12|SHS|STEM|ABM|HUMSS|TVL|GAS/i.test(String(label)) ? "SHS" : "JHS";
+    }
+
+    function isGrade12Row(r) {
+      return /\b12\b|grade\s*12/i.test(`${r?.classLabel || ""} ${r?.grade || ""}`);
+    }
+
+    function inferBatchYear(rows) {
+      const sy = String(rows?.[0]?.schoolYear || "");
+      const m = sy.match(/(20\d{2})\s*$/);
+      if (m) return m[1];
+      return String(new Date().getFullYear());
     }
 
     function actionBadge(action = "Promoted") {
@@ -630,6 +670,123 @@
       $("bulk-bar").classList.toggle("show", SELECTED.size > 0);
     }
 
+    // --- Unified Alumni Sync Bridge ---
+    function syncRowsToAlumniPortal(sourceRows, { openPortal = false, label = "Grade 12" } = {}) {
+      const candidates = (sourceRows || []).filter((r) => isGrade12Row(r) || sourceRows === LEARNERS && isGrade12Row(r));
+      const rowsToSync = candidates.length ? candidates : (sourceRows || []);
+      if (!rowsToSync.length) {
+        alert("No learners available to sync to the Alumni Tracer portal.");
+        return 0;
+      }
+
+      const batch = inferBatchYear(rowsToSync);
+      const students = rowsToSync.map((r) => ({
+        lrn: String(r.lrn || "").trim(),
+        name: formatLearnerName(r.fullName || ""),
+        sex: r.sex || r.gender || "Unspecified",
+        track: r.careerTrack || r.track || r.strand || "Other",
+        section: r.classLabel || "",
+        classId: r.classId || "",
+        status: "Graduating / Pending Tracer Update"
+      }));
+
+      const payload = {
+        batch,
+        syncedAt: new Date().toISOString(),
+        source: `enrollment-lis.html (${label})`,
+        students,
+        consumed: false
+      };
+
+      try {
+        localStorage.setItem(SYNC_KEY_G12_TO_ALUMNI, JSON.stringify(payload));
+      } catch (err) {
+        console.warn("[LIS] localStorage sync write failed:", err);
+      }
+
+      if ("BroadcastChannel" in window) {
+        try {
+          const bc = new BroadcastChannel(CHANNEL_NAME);
+          bc.postMessage({ type: "G12_TO_ALUMNI", payload });
+          bc.close();
+        } catch (err) {
+          console.warn("[LIS] BroadcastChannel post failed:", err);
+        }
+      }
+
+      toast(`🎓 Synced ${students.length} ${label} learner(s) to Alumni Tracer (Batch ${batch}).`);
+
+      if (openPortal) {
+        const alumniUrl = new URL("alumni.html", window.location.href).href;
+        window.open(alumniUrl, "_blank", "noopener");
+      }
+      return students.length;
+    }
+
+    function downloadCsv(rows, { syncAlumni = false, label = "Filtered" } = {}) {
+      if (!rows.length) {
+        alert("No learners match the current filters to export.");
+        return;
+      }
+
+      const headers = [
+        "LRN", "Full Name", "Level", "Grade/Section", "School Year",
+        "Career Goal", "Track/Strand", "RIASEC Top", "MI Top",
+        "Pre-Test Conf", "Post-Test Conf", "Confidence Gain", "RIASEC Stability",
+        "Recommended Careers", "Career Interpretation",
+        "GWA", "ECR Standing", "Reporting Status", "LIS ACTION"
+      ];
+      const csvLines = [headers.join(",")];
+
+      rows.forEach((r) => {
+        const rec = r._careerRecord || r;
+        let cmp = null;
+        try {
+          cmp = buildCareerResearchComparison({
+            ...rec,
+            lrn: r.lrn,
+            learnerName: formatLearnerName(r.fullName)
+          });
+        } catch (cmpErr) {
+          console.warn("[LIS CSV] comparison skipped for", r.lrn || r.fullName, cmpErr);
+        }
+
+        const preConf = cmp?.pre?.confidenceMean != null ? Number(cmp.pre.confidenceMean).toFixed(2) : "";
+        const postConf = cmp?.post?.confidenceMean != null ? Number(cmp.post.confidenceMean).toFixed(2) : "";
+        const gain = cmp?.delta?.confidence != null ? Number(cmp.delta.confidence).toFixed(2) : "";
+        const stability = cmp?.stabilityStatus || "";
+        const miStr = Array.isArray(r.miTop) ? r.miTop.join("; ") : (r.miTop || "");
+        const recStr = Array.isArray(r.recommendedCareers) ? r.recommendedCareers.join("; ") : "";
+
+        const vals = [
+          r.lrn, formatLearnerName(r.fullName), r.level, r.classLabel, r.schoolYear,
+          r.careerGoal, r.careerTrack, r.riasecTop, miStr,
+          preConf, postConf, gain, stability,
+          recStr, r.careerInterpretation,
+          hasValidGwa(r.gwa) ? r.gwa : "", r.ecrStanding, r.reportingStatus || "Reported", r.lisAction || "Promoted"
+        ];
+        csvLines.push(vals.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+      });
+
+      if (syncAlumni) {
+        const g12Rows = rows.filter(isGrade12Row);
+        if (g12Rows.length) {
+          syncRowsToAlumniPortal(g12Rows, { openPortal: false, label: "CSV Export G12" });
+        }
+      }
+
+      const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `SCPHS_LIS_Enrollment_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast(`✓ Exported ${rows.length} ${label} row(s) to CSV.`);
+    }
+
     async function hydrateDrawerCareer(row) {
       const detail = $("drawer-career-detail");
       const topBadge = $("drawer-career-top");
@@ -763,6 +920,22 @@
       SELECTED.clear();
       $("chk-all").checked = false;
       render();
+    });
+
+    $("btn-bulk-sync-alumni").addEventListener("click", () => {
+      const chosen = LEARNERS.filter((r) => SELECTED.has(`${r.classId}::${r.docId}`));
+      syncRowsToAlumniPortal(chosen, { openPortal: true, label: "Bulk Selected" });
+    });
+
+    $("btn-sync-alumni").addEventListener("click", () => {
+      const filtered = getFiltered();
+      const g12 = filtered.filter(isGrade12Row);
+      const source = g12.length ? g12 : LEARNERS.filter(isGrade12Row);
+      if (!source.length) {
+        alert("No Grade 12 learners found in the current view. You can also select rows and click 'Sync Selected → Alumni'.");
+        return;
+      }
+      syncRowsToAlumniPortal(source, { openPortal: true, label: "Grade 12" });
     });
 
     $("btn-bulk-apply").addEventListener("click", async () => {
@@ -931,43 +1104,12 @@
     });
 
     $("btn-export-csv").addEventListener("click", () => {
-      const rows = getFiltered();
-      const headers = [
-        "LRN", "Full Name", "Level", "Grade/Section", "School Year",
-        "Career Goal", "Track/Strand", "RIASEC Top", "MI Top",
-        "Pre-Test Conf", "Post-Test Conf", "Confidence Gain", "RIASEC Stability",
-        "Recommended Careers", "Career Interpretation",
-        "GWA", "ECR Standing", "Reporting Status", "LIS ACTION"
-      ];
-      const csvLines = [headers.join(",")];
-      rows.forEach((r) => {
-        const rec = r._careerRecord || r;
-        const cmp = buildCareerResearchComparison({
-          ...rec,
-          lrn: r.lrn,
-          learnerName: formatLearnerName(r.fullName)
-        });
-        const preConf = cmp.pre?.confidenceMean != null ? cmp.pre.confidenceMean.toFixed(2) : "";
-        const postConf = cmp.post?.confidenceMean != null ? cmp.post.confidenceMean.toFixed(2) : "";
-        const gain = cmp.delta.confidence != null ? cmp.delta.confidence.toFixed(2) : "";
-        const miStr = Array.isArray(r.miTop) ? r.miTop.join("; ") : (r.miTop || "");
-        const recStr = Array.isArray(r.recommendedCareers) ? r.recommendedCareers.join("; ") : "";
-        const vals = [
-          r.lrn, formatLearnerName(r.fullName), r.level, r.classLabel, r.schoolYear,
-          r.careerGoal, r.careerTrack, r.riasecTop, miStr,
-          preConf, postConf, gain, cmp.stabilityStatus,
-          recStr, r.careerInterpretation,
-          hasValidGwa(r.gwa) ? r.gwa : "", r.ecrStanding, r.reportingStatus || "Reported", r.lisAction || "Promoted"
-        ];
-        csvLines.push(vals.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
-      });
-      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `SCPHS_LIS_Enrollment_${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      try {
+        downloadCsv(getFiltered(), { syncAlumni: true, label: "Filtered" });
+      } catch (err) {
+        console.error("[LIS CSV] export failed:", err);
+        alert("Export LIS CSV failed: " + (err?.message || err));
+      }
     });
 
     onAuthStateChanged(auth, (user) => {
@@ -983,3 +1125,4 @@
   </script>
 </body>
 </html>
+```[cite: 9]
