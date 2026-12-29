@@ -485,13 +485,46 @@
       return results;
     }
 
+    let CAREER_CACHE = new Map();
+
+    function applyCareerToLearner(r, rec) {
+      if (!rec) return;
+      r._careerRecord = rec;
+      r.riasecTop = r.riasecTop || rec.riasecTop || "";
+      r.miTop = (Array.isArray(r.miTop) && r.miTop.length) ? r.miTop : (rec.miTop || []);
+      r.careerGoal = r.careerGoal || rec.careerGoal || "";
+      r.careerTrack = r.careerTrack || rec.careerTrack || "";
+      r.careerInterpretation = r.careerInterpretation || rec.careerInterpretation || "";
+      r.recommendedCareers = (Array.isArray(r.recommendedCareers) && r.recommendedCareers.length)
+        ? r.recommendedCareers
+        : (rec.recommendedCareers || []);
+    }
+
+    async function loadCareerBulkMap() {
+      const map = new Map();
+      try {
+        const snap = await getDocs(collection(db, "students_career"));
+        snap.forEach((d) => {
+          const data = d.data() || {};
+          const normLrn = String(data.lrn || d.id || "").replace(/\D/g, "").trim();
+          const rec = { id: d.id, ...data, lrn: normLrn || data.lrn || "" };
+          if (normLrn) map.set(normLrn, rec);
+          map.set(d.id, rec);
+          if (data.studentDocId) map.set(String(data.studentDocId).trim(), rec);
+        });
+      } catch (err) {
+        console.warn("[LIS] bulk students_career read skipped, falling back to per-LRN:", err.code || err.message);
+      }
+      return map;
+    }
+
     async function loadAll() {
       if (!auth.currentUser) {
         $("roster-body").innerHTML = '<tr><td colspan="8" style="text-align:center; padding:32px; color:#b91c1c;">Please sign in to view the LIS masterlist.</td></tr>';
         return;
       }
 
-      $("roster-body").innerHTML = '<tr><td colspan="8" style="text-align:center; padding:32px; color:#64748b;">Syncing from Firestore…</td></tr>';
+      $("roster-body").innerHTML = '<tr><td colspan="8" style="text-align:center; padding:32px; color:#64748b;">Syncing roster from Firestore…</td></tr>';
       CLASSES = [];
       CLASS_MAP.clear();
       LEARNERS = [];
@@ -510,46 +543,56 @@
           CLASSES.map((c) => `<option value="${esc(c.id)}">${esc(c.classLabel || c.id)} (SY ${esc(c.schoolYear || "2026-2027")})</option>`).join("");
         $("flt-class").value = prevClass;
 
-        await Promise.all(CLASSES.map(async (c) => {
-          const sSnap = await getDocs(collection(db, "classes", c.id, "students"));
-          sSnap.forEach((sd) => {
-            const data = sd.data();
-            LEARNERS.push({
+        // 1. Fetch class rosters + bulk students_career in parallel
+        const [rosterLists, bulkCareerMap] = await Promise.all([
+          Promise.all(CLASSES.map(async (c) => {
+            const sSnap = await getDocs(collection(db, "classes", c.id, "students"));
+            return sSnap.docs.map((sd) => ({
               docId: sd.id,
               classId: c.id,
               classLabel: c.classLabel || c.id,
               schoolYear: c.schoolYear || "2026-2027",
               level: detectLevel(c.classLabel || ""),
-              ...data
-            });
-          });
-        }));
+              ...sd.data()
+            }));
+          })),
+          loadCareerBulkMap()
+        ]);
 
-        const missingCareer = LEARNERS.filter((r) => r.lrn);
-        if (missingCareer.length) {
-          let careerMap = new Map();
-          if (typeof getCareerMapByLRNs === "function") {
-            try { careerMap = await getCareerMapByLRNs(missingCareer.map((r) => r.lrn)); } catch (_) {}
+        CAREER_CACHE = bulkCareerMap;
+        LEARNERS = rosterLists.flat();
+
+        // 2. Apply bulk career map immediately
+        const unresolved = [];
+        for (const r of LEARNERS) {
+          const normLrn = String(r.lrn || "").replace(/\D/g, "").trim();
+          const hit = (normLrn && CAREER_CACHE.get(normLrn))
+            || (r.lrn && CAREER_CACHE.get(r.lrn))
+            || CAREER_CACHE.get(r.docId);
+          if (hit) {
+            applyCareerToLearner(r, hit);
+          } else if (normLrn && !r.riasecTop && !r.recommendedCareers?.length) {
+            unresolved.push(r);
           }
-          await mapWithConcurrency(missingCareer, 6, async (r) => {
-            const normKey = String(r.lrn).replace(/\D/g, "").trim();
-            const rec = careerMap.get(normKey) || careerMap.get(r.lrn) || await getCareerByLRN(r.lrn, r.docId, r.classId, r);
-            if (rec) {
-              r._careerRecord = rec;
-              r.riasecTop = r.riasecTop || rec.riasecTop || "";
-              r.miTop = (Array.isArray(r.miTop) && r.miTop.length) ? r.miTop : (rec.miTop || []);
-              r.careerGoal = r.careerGoal || rec.careerGoal || "";
-              r.careerTrack = r.careerTrack || rec.careerTrack || "";
-              r.careerInterpretation = r.careerInterpretation || rec.careerInterpretation || "";
-              r.recommendedCareers = (Array.isArray(r.recommendedCareers) && r.recommendedCareers.length)
-                ? r.recommendedCareers
-                : (rec.recommendedCareers || []);
-            }
-          });
         }
 
         LEARNERS.sort((a, b) => (a.fullName || "").localeCompare(b.fullName || ""));
+
+        // 3. Render immediately so the coordinator isn't stuck on "Syncing..."
         render();
+
+        // 4. Hydrate any remaining unresolved learners in the background
+        if (unresolved.length) {
+          await mapWithConcurrency(unresolved, 6, async (r) => {
+            const rec = await getCareerByLRN(r.lrn, r.docId, r.classId, r);
+            if (rec) {
+              const normLrn = String(r.lrn || "").replace(/\D/g, "").trim();
+              if (normLrn) CAREER_CACHE.set(normLrn, rec);
+              applyCareerToLearner(r, rec);
+            }
+          });
+          render();
+        }
       } catch (err) {
         console.error("[LIS] loadAll failed:", err);
         $("roster-body").innerHTML = `<tr><td colspan="8" style="text-align:center; padding:32px; color:#b91c1c;">Failed to load LIS data: ${esc(err.message || err.code || "check permissions")}</td></tr>`;
