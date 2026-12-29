@@ -19,7 +19,8 @@
       --muted: #475569;
       --radius: 16px;
     }
-    * { box-sizing: border-box; }
+
+    *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
     .wrap { max-width: 1260px; margin: 0 auto; padding: 0 18px; }
     main.wrap { padding-bottom: 84px; }
@@ -1206,6 +1207,7 @@ function renderResults(mode, scores, statusText) {
 
     window.syncRiasecResult = async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway }) {
       const user = auth.currentUser || currentUser;
+      const existing = window.scphsStudentCareerRecord || {};
       const miTop = getActiveMiTop();
       const recommendedCareers = goal
         ? [goal, ...buildRecommendedCareers(riasecTop)].filter((v, i, a) => a.indexOf(v) === i).slice(0, 6)
@@ -1238,6 +1240,7 @@ function renderResults(mode, scores, statusText) {
         if (bridgeMod?.saveCareerAssessment && (meta.lrn || meta.studentDocId)) {
           await bridgeMod.saveCareerAssessment({
             lrn: meta.lrn,
+            uid: user?.uid || "",
             studentDocId: meta.studentDocId,
             classId: meta.classId,
             learnerName: meta.learnerName,
@@ -1249,6 +1252,8 @@ function renderResults(mode, scores, statusText) {
             careerTrack: careerTrack || saved?.careerTrack || "",
             careerInterpretation: careerInterpretation || saved?.careerInterpretation || "",
             recommendedCareers: recommendedCareers.length ? recommendedCareers : (saved?.recommendedCareers || []),
+            preTestSummary: saved?.preTestSummary || existing?.preTestSummary || null,
+            postTestSummary: saved?.postTestSummary || existing?.postTestSummary || null,
             actorEmail: user?.email || "student"
           });
         }
@@ -1268,20 +1273,47 @@ function renderResults(mode, scores, statusText) {
         return "Saved to local backup only — sign in with your student account to sync to Firestore.";
       }
 
-      const field = mode === "post" ? "likertPostTest" : "likertPreTest";
+      const isPost = mode === "post";
+      const field = isPost ? "likertPostTest" : "likertPreTest";
+      const summaryField = isPost ? "postTestSummary" : "preTestSummary";
       const scores = payload?.scores || {};
       const riasecTop = scores.topTwoRiasec || "";
       const miTop = getActiveMiTop();
       const recommendedCareers = buildRecommendedCareers(riasecTop);
       const careerGoal = recommendedCareers[0] || "";
       const careerTrack = riasecTop ? `RIASEC ${riasecTop}` : "";
-      const careerInterpretation = scores.confidenceMean
+      const careerInterpretation = scores.confidenceMean != null
         ? `Likert ${mode.toUpperCase()} — Confidence: ${scores.confidenceMean}/5 (${scores.confidenceInterpretation || ""}); Awareness: ${scores.awarenessMean}/5 (${scores.awarenessStatus || ""})`
         : "";
 
+      const summaryPayload = {
+        mode,
+        riasecTop,
+        topTwoRiasec: riasecTop,
+        riasecAvg: scores.riasecAvg || {},
+        riasecScores: scores.riasecAvg || {},
+        skillsMean: scores.skillsMean ?? null,
+        valuesMean: scores.valuesMean ?? null,
+        awarenessMean: scores.awarenessMean ?? null,
+        awarenessStatus: scores.awarenessStatus || "",
+        confidenceMean: scores.confidenceMean ?? null,
+        confidenceInterpretation: scores.confidenceInterpretation || "",
+        interpretation: careerInterpretation,
+        updatedAt: payload?.updatedAt || new Date().toISOString()
+      };
+
+      const existing = window.scphsStudentCareerRecord || {};
+      const preTestSummary = isPost ? (existing.preTestSummary || null) : summaryPayload;
+      const postTestSummary = isPost ? summaryPayload : (existing.postTestSummary || null);
+
       const patch = {
         [field]: payload,
-        careerCheck: { [field]: payload },
+        [summaryField]: summaryPayload,
+        careerCheck: {
+          ...(existing.careerCheck || {}),
+          [field]: payload,
+          [summaryField]: summaryPayload
+        },
         ...(riasecTop ? { riasecTop } : {}),
         ...(scores.riasecAvg ? { riasecScores: scores.riasecAvg } : {}),
         ...(miTop.length ? { miTop } : {}),
@@ -1300,10 +1332,11 @@ function renderResults(mode, scores, statusText) {
 
         const bridgeMod = await getBridgeModule();
         const meta = await resolveStudentMeta(saved);
-        if (bridgeMod?.saveCareerAssessment && meta.lrn && riasecTop) {
+        if (bridgeMod?.saveCareerAssessment && (meta.lrn || meta.studentDocId) && riasecTop) {
           try {
             await bridgeMod.saveCareerAssessment({
               lrn: meta.lrn,
+              uid: user.uid,
               studentDocId: meta.studentDocId,
               classId: meta.classId,
               learnerName: meta.learnerName,
@@ -1315,9 +1348,11 @@ function renderResults(mode, scores, statusText) {
               careerTrack,
               careerInterpretation,
               recommendedCareers,
+              preTestSummary: preTestSummary || saved?.preTestSummary || null,
+              postTestSummary: postTestSummary || saved?.postTestSummary || null,
               actorEmail: user.email || "student"
             });
-            return `Saved ${mode.toUpperCase()}-Test to Firestore (profile & bridge synced; sync module fallback active if 404).`;
+            return `Saved ${mode.toUpperCase()}-Test to Firestore (profile & students_career/${meta.lrn} synced).`;
           } catch (bridgeErr) {
             return `Saved ${mode.toUpperCase()}-Test to career_student_profiles/${user.uid} (bridge skipped: ${bridgeErr.code || bridgeErr.message}).`;
           }
