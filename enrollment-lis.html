@@ -64,6 +64,12 @@
     .btn-outline:hover { border-color: var(--primary); background: #f8fafc; }
     .btn-success { background: var(--success); color: #fff; }
     .btn-sm { padding: 5px 10px; font-size: 0.76rem; border-radius: 6px; }
+    .btn-mini {
+      padding: 5px 10px; border-radius: 6px; font-size: 0.74rem; font-weight: 700;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--primary); cursor: pointer;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .btn-mini:hover { background: #eff6ff; border-color: var(--accent); }
 
     .shell { max-width: 1380px; margin: 0 auto; padding: 18px 16px 40px; }
 
@@ -135,7 +141,7 @@
     }
     .drawer-backdrop.open { display: flex; }
     .drawer {
-      width: 100%; max-width: 540px; background: #fff; height: 100%;
+      width: 100%; max-width: 560px; background: #fff; height: 100%;
       display: flex; flex-direction: column; box-shadow: -8px 0 30px rgba(15,23,42,0.2);
     }
     .drawer-head {
@@ -176,21 +182,28 @@
       background: #dbeafe; color: #1e40af; padding: 2px 8px;
       border-radius: 999px; font-size: 0.72rem; font-weight: 700;
     }
-    .drawer-likert-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px; margin-top: 10px;
+
+    /* Shared Research Comparison Styles (Compact Drawer Layout) */
+    .res-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+    .res-card { background: #fff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 9px 11px; font-size: 0.79rem; }
+    .res-card.res-pending { background: #f8fafc; border-style: dashed; color: #64748b; }
+    .res-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; color: #0f4c81; }
+    .res-metrics { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.75rem; margin-bottom: 4px; }
+    .res-interp { border-top: 1px dashed #cbd5e1; padding-top: 5px; color: #334155; line-height: 1.4; }
+    .res-kpi-strip {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding: 7px 10px;
+      background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; color: #14532d; font-size: 0.75rem;
     }
-    .drawer-likert-card {
-      background: #fff; border: 1px solid #cbd5e1; border-radius: 8px;
-      padding: 8px 10px; font-size: 0.78rem; line-height: 1.35;
-    }
-    .drawer-likert-card strong {
-      display: block; font-size: 0.68rem; text-transform: uppercase;
-      color: #0f766e; margin-bottom: 2px;
-    }
-    .drawer-likert-gain {
-      grid-column: 1 / -1; background: #f0fdf4; border-color: #86efac;
-      color: #166534; font-weight: 700;
+    .res-table-wrap { overflow-x: auto; margin-top: 8px; }
+    .res-table { width: 100%; border-collapse: collapse; background: #fff; font-size: 0.74rem; border: 1px solid #dbeafe; }
+    .res-table th, .res-table td { padding: 4px 7px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+    .res-table th { background: #eff6ff; color: #1e3a8a; }
+    .res-table .pos { color: #15803d; font-weight: 700; }
+    .res-table .neg { color: #b91c1c; font-weight: 700; }
+    .res-narrative {
+      margin-top: 8px; padding: 9px 11px; background: #fff; border: 1px solid #cbd5e1;
+      border-radius: 8px; display: flex; flex-direction: column; gap: 8px;
+      font-size: 0.76rem; line-height: 1.42;
     }
 
     @media print {
@@ -310,6 +323,7 @@
           </h4>
           <div id="drawer-career-detail">Loading career profile…</div>
           <div id="drawer-career-rec" class="career-tag-list"></div>
+          <div id="drawer-career-research"></div>
         </div>
 
         <button type="button" class="btn btn-outline btn-sm" id="btn-drawer-fetch" style="justify-self:start;">
@@ -370,7 +384,8 @@
       collection, doc, getDocs, setDoc, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { fetchLearnerBridgeData, batchUpdateLisAction } from "./assets/js/enrollment-bridge.js";
-    import { getCareerByLRN, getCareerMapByLRNs, saveCareerAssessment } from "./assets/js/career-bridge.js";
+    import { getCareerByLRN, saveCareerAssessment } from "./assets/js/career-bridge.js";
+    import { buildCareerResearchComparison, renderEnrollmentResearchPanel } from "./assets/js/career-research-compare.js";
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({
       "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -381,6 +396,7 @@
     let LEARNERS = [];
     let ACTIVE_ROW = null;
     let AUTH_READY = false;
+    let CAREER_CACHE = new Map();
     const SELECTED = new Set();
 
     const $ = (id) => document.getElementById(id);
@@ -402,90 +418,6 @@
       if (a.startsWith("Transferred")) return `<span class="badge b-amber">${esc(a)}</span>`;
       return `<span class="badge b-gray">${esc(a)}</span>`;
     }
-
-    function pickAttemptSummary(career, mode) {
-      if (!career || typeof career !== "object") return null;
-      const direct = mode === "post" ? career.postTestSummary : career.preTestSummary;
-      if (direct && typeof direct === "object") return direct;
-
-      const raw = mode === "post"
-        ? (career.likertPostTest || career.careerCheck?.likertPostTest)
-        : (career.likertPreTest || career.careerCheck?.likertPreTest);
-      if (!raw || typeof raw !== "object") return null;
-
-      const s = raw.scores || {};
-      return {
-        topTwoRiasec: s.topTwoRiasec || "",
-        confidenceMean: s.confidenceMean ?? null,
-        awarenessMean: s.awarenessMean ?? null,
-        awarenessStatus: s.awarenessStatus || ""
-      };
-    }
-
-    function formatAttemptCard(label, summary) {
-      if (!summary) {
-        return `<div class="drawer-likert-card"><strong>${label}</strong>Pending / Not recorded</div>`;
-      }
-      const conf = summary.confidenceMean != null ? `${Number(summary.confidenceMean).toFixed(2)}/5` : "—";
-      const aware = summary.awarenessMean != null ? `${Number(summary.awarenessMean).toFixed(2)}/5` : "—";
-      const riasec = summary.topTwoRiasec ? `RIASEC ${esc(summary.topTwoRiasec)}` : "RIASEC —";
-      const status = summary.awarenessStatus ? ` (${esc(summary.awarenessStatus)})` : "";
-      return `
-        <div class="drawer-likert-card">
-          <strong>${label}</strong>
-          <div>${riasec}</div>
-          <div>Conf: <b>${conf}</b> • Aware: <b>${aware}</b>${status}</div>
-        </div>
-      `;
-    }
-
-    function renderDrawerLikertSummaries(career) {
-      const host = $("drawer-career-detail");
-      if (!host) return;
-
-      const pre = pickAttemptSummary(career, "pre");
-      const post = pickAttemptSummary(career, "post");
-
-      let gainHtml = "";
-      if (pre?.confidenceMean != null && post?.confidenceMean != null) {
-        const delta = Number(post.confidenceMean) - Number(pre.confidenceMean);
-        const sign = delta > 0 ? "+" : "";
-        gainHtml = `
-          <div class="drawer-likert-card drawer-likert-gain">
-            Confidence Gain (Pre → Post): ${sign}${delta.toFixed(2)}
-            (${Number(pre.confidenceMean).toFixed(2)} → ${Number(post.confidenceMean).toFixed(2)})
-          </div>
-        `;
-      }
-
-      let block = host.querySelector(".drawer-likert-grid");
-      if (!block) {
-        block = document.createElement("div");
-        block.className = "drawer-likert-grid";
-        host.appendChild(block);
-      }
-
-      block.innerHTML = `
-        ${formatAttemptCard("Pre-Test (Wk 1)", pre)}
-        ${formatAttemptCard("Post-Test (Wk 6)", post)}
-        ${gainHtml}
-      `;
-    }
-
-    async function mapWithConcurrency(items, limit, fn) {
-      const results = new Array(items.length);
-      let cursor = 0;
-      const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-        while (cursor < items.length) {
-          const idx = cursor++;
-          results[idx] = await fn(items[idx], idx);
-        }
-      });
-      await Promise.all(workers);
-      return results;
-    }
-
-    let CAREER_CACHE = new Map();
 
     function applyCareerToLearner(r, rec) {
       if (!rec) return;
@@ -518,6 +450,19 @@
       return map;
     }
 
+    async function mapWithConcurrency(items, limit, fn) {
+      const results = new Array(items.length);
+      let cursor = 0;
+      const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+        while (cursor < items.length) {
+          const idx = cursor++;
+          results[idx] = await fn(items[idx], idx);
+        }
+      });
+      await Promise.all(workers);
+      return results;
+    }
+
     async function loadAll() {
       if (!auth.currentUser) {
         $("roster-body").innerHTML = '<tr><td colspan="8" style="text-align:center; padding:32px; color:#b91c1c;">Please sign in to view the LIS masterlist.</td></tr>';
@@ -543,7 +488,6 @@
           CLASSES.map((c) => `<option value="${esc(c.id)}">${esc(c.classLabel || c.id)} (SY ${esc(c.schoolYear || "2026-2027")})</option>`).join("");
         $("flt-class").value = prevClass;
 
-        // 1. Fetch class rosters + bulk students_career in parallel
         const [rosterLists, bulkCareerMap] = await Promise.all([
           Promise.all(CLASSES.map(async (c) => {
             const sSnap = await getDocs(collection(db, "classes", c.id, "students"));
@@ -562,7 +506,6 @@
         CAREER_CACHE = bulkCareerMap;
         LEARNERS = rosterLists.flat();
 
-        // 2. Apply bulk career map immediately
         const unresolved = [];
         for (const r of LEARNERS) {
           const normLrn = String(r.lrn || "").replace(/\D/g, "").trim();
@@ -577,11 +520,8 @@
         }
 
         LEARNERS.sort((a, b) => (a.fullName || "").localeCompare(b.fullName || ""));
-
-        // 3. Render immediately so the coordinator isn't stuck on "Syncing..."
         render();
 
-        // 4. Hydrate any remaining unresolved learners in the background
         if (unresolved.length) {
           await mapWithConcurrency(unresolved, 6, async (r) => {
             const rec = await getCareerByLRN(r.lrn, r.docId, r.classId, r);
@@ -689,27 +629,42 @@
       const detail = $("drawer-career-detail");
       const topBadge = $("drawer-career-top");
       const recBox = $("drawer-career-rec");
+      const researchHost = $("drawer-career-research");
 
       detail.textContent = "Loading career profile…";
       topBadge.textContent = "—";
       recBox.innerHTML = "";
+      if (researchHost) researchHost.innerHTML = "";
 
+      const normLrn = String(row.lrn || "").replace(/\D/g, "").trim();
+      const cached = (normLrn && CAREER_CACHE.get(normLrn)) || row._careerRecord || null;
       const rec = await getCareerByLRN(row.lrn, row.docId, row.classId, row);
-      const merged = rec || row._careerRecord || {
-        riasecTop: row.riasecTop || "",
-        miTop: row.miTop || [],
-        careerGoal: row.careerGoal || "",
-        careerTrack: row.careerTrack || "",
-        careerInterpretation: row.careerInterpretation || "",
-        recommendedCareers: row.recommendedCareers || []
+
+      const merged = {
+        ...(cached || {}),
+        ...(rec || {}),
+        riasecTop: rec?.riasecTop || cached?.riasecTop || row.riasecTop || "",
+        miTop: (Array.isArray(rec?.miTop) && rec.miTop.length) ? rec.miTop
+          : ((Array.isArray(cached?.miTop) && cached.miTop.length) ? cached.miTop : (row.miTop || [])),
+        careerGoal: rec?.careerGoal || cached?.careerGoal || row.careerGoal || "",
+        careerTrack: rec?.careerTrack || cached?.careerTrack || row.careerTrack || "",
+        careerInterpretation: rec?.careerInterpretation || cached?.careerInterpretation || row.careerInterpretation || "",
+        recommendedCareers: (Array.isArray(rec?.recommendedCareers) && rec.recommendedCareers.length) ? rec.recommendedCareers
+          : ((Array.isArray(cached?.recommendedCareers) && cached.recommendedCareers.length) ? cached.recommendedCareers : (row.recommendedCareers || [])),
+        preTestSummary: rec?.preTestSummary || cached?.preTestSummary || null,
+        postTestSummary: rec?.postTestSummary || cached?.postTestSummary || null,
+        likertPreTest: rec?.likertPreTest || cached?.likertPreTest || null,
+        likertPostTest: rec?.likertPostTest || cached?.likertPostTest || null
       };
       row._careerRecord = merged;
 
       if (!merged.riasecTop && !merged.careerGoal && !merged.careerTrack && !merged.recommendedCareers?.length) {
         topBadge.textContent = "Pending";
         detail.innerHTML = `<span class="badge b-amber">No Career Assessment Record Yet</span><br>
-          <span style="font-size:0.78rem; color:#64748b;">Ask the learner to complete the O*NET-Style RIASEC Profiler in Guidance → Career Assessment.</span>`;
-        renderDrawerLikertSummaries(merged);
+          <span style="font-size:0.78rem; color:#64748b;">Ask the learner to complete the 30-Item Career Check / RIASEC Profiler.</span>`;
+        if (researchHost) {
+          renderEnrollmentResearchPanel(researchHost, { ...merged, lrn: row.lrn, learnerName: row.fullName });
+        }
         return;
       }
 
@@ -724,10 +679,18 @@
         <strong>Interpretation:</strong> ${esc(merged.careerInterpretation || "—")}
       `;
 
-      renderDrawerLikertSummaries(merged);
-
       const recs = Array.isArray(merged.recommendedCareers) ? merged.recommendedCareers : [];
       recBox.innerHTML = recs.map((c) => `<span class="career-tag">${esc(c)}</span>`).join("");
+
+      if (researchHost) {
+        renderEnrollmentResearchPanel(researchHost, {
+          ...merged,
+          lrn: row.lrn || merged.lrn || "",
+          learnerName: row.fullName || merged.learnerName || "",
+          careerGoal: row.careerGoal || merged.careerGoal || "",
+          careerTrack: row.careerTrack || merged.careerTrack || ""
+        });
+      }
     }
 
     async function openDrawer(row) {
@@ -743,6 +706,7 @@
       const act = row.lisAction || "Promoted";
       const rEl = document.querySelector(`input[name="edAction"][value="${act}"]`);
       if (rEl) rEl.checked = true;
+      $("drawer-career-research").innerHTML = "";
       $("drawer").classList.add("open");
 
       await hydrateDrawerCareer(row);
@@ -934,8 +898,8 @@
             careerTrack,
             careerInterpretation,
             recommendedCareers: existingCareer.recommendedCareers || ACTIVE_ROW.recommendedCareers || [],
-            preTestSummary: existingCareer.preTestSummary || pickAttemptSummary(existingCareer, "pre"),
-            postTestSummary: existingCareer.postTestSummary || pickAttemptSummary(existingCareer, "post"),
+            preTestSummary: existingCareer.preTestSummary || null,
+            postTestSummary: existingCareer.postTestSummary || null,
             actorEmail: auth.currentUser?.email || "coordinator"
           });
         }
@@ -956,26 +920,23 @@
       const headers = [
         "LRN", "Full Name", "Level", "Grade/Section", "School Year",
         "Career Goal", "Track/Strand", "RIASEC Top", "MI Top",
-        "Pre-Test Conf", "Post-Test Conf", "Confidence Gain",
+        "Pre-Test Conf", "Post-Test Conf", "Confidence Gain", "RIASEC Stability",
         "Recommended Careers", "Career Interpretation",
         "GWA", "ECR Standing", "Reporting Status", "LIS ACTION"
       ];
       const csvLines = [headers.join(",")];
       rows.forEach((r) => {
         const rec = r._careerRecord || r;
-        const pre = pickAttemptSummary(rec, "pre");
-        const post = pickAttemptSummary(rec, "post");
-        const preConf = pre?.confidenceMean != null ? Number(pre.confidenceMean).toFixed(2) : "";
-        const postConf = post?.confidenceMean != null ? Number(post.confidenceMean).toFixed(2) : "";
-        const gain = (pre?.confidenceMean != null && post?.confidenceMean != null)
-          ? (Number(post.confidenceMean) - Number(pre.confidenceMean)).toFixed(2)
-          : "";
+        const cmp = buildCareerResearchComparison({ ...rec, lrn: r.lrn, learnerName: r.fullName });
+        const preConf = cmp.pre?.confidenceMean != null ? cmp.pre.confidenceMean.toFixed(2) : "";
+        const postConf = cmp.post?.confidenceMean != null ? cmp.post.confidenceMean.toFixed(2) : "";
+        const gain = cmp.delta.confidence != null ? cmp.delta.confidence.toFixed(2) : "";
         const miStr = Array.isArray(r.miTop) ? r.miTop.join("; ") : (r.miTop || "");
         const recStr = Array.isArray(r.recommendedCareers) ? r.recommendedCareers.join("; ") : "";
         const vals = [
           r.lrn, r.fullName, r.level, r.classLabel, r.schoolYear,
           r.careerGoal, r.careerTrack, r.riasecTop, miStr,
-          preConf, postConf, gain,
+          preConf, postConf, gain, cmp.stabilityStatus,
           recStr, r.careerInterpretation,
           hasValidGwa(r.gwa) ? r.gwa : "", r.ecrStanding, r.reportingStatus || "Reported", r.lisAction || "Promoted"
         ];
