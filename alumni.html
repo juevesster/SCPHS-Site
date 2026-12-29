@@ -74,6 +74,7 @@
     .btn-teal:hover { background: #115e59; }
     .btn-outline { background: #fff; color: var(--primary); border-color: #cbd5e1; }
     .btn-outline:hover { border-color: var(--primary); background: #f8fafc; }
+    .btn-outline.active-pill { background: var(--primary); color: #fff; border-color: var(--primary); }
     .btn-danger { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
     .btn-danger:hover { background: #fee2e2; }
     .btn-sm { padding: 4px 9px; font-size: 0.74rem; border-radius: 6px; }
@@ -285,19 +286,19 @@
             </div>
             <div class="field">
               <label for="f-batch">Batch / Year Graduated <span class="req">*</span></label>
-              <select id="f-batch" required>
-                <option value="">Select Batch Year</option>
-                <option value="2027">2027</option>
-                <option value="2026">2026</option>
-                <option value="2025">2025</option>
-                <option value="2024">2024</option>
-                <option value="2023">2023</option>
-                <option value="2022">2022</option>
-                <option value="2021">2021</option>
-                <option value="2020">2020</option>
-                <option value="2019">2019</option>
-                <option value="2018">2018</option>
-              </select>
+              <input type="text" id="f-batch" list="batch-suggestions" required placeholder="Type or select year (e.g., 2005, 2026)" pattern="[0-9]{4}" title="Enter a 4-digit graduation year (e.g., 2005)" />
+              <datalist id="batch-suggestions">
+                <option value="2027"></option>
+                <option value="2026"></option>
+                <option value="2025"></option>
+                <option value="2024"></option>
+                <option value="2023"></option>
+                <option value="2022"></option>
+                <option value="2021"></option>
+                <option value="2020"></option>
+                <option value="2019"></option>
+                <option value="2018"></option>
+              </datalist>
             </div>
             <div class="field">
               <label for="f-sex">Sex <span class="req">*</span></label>
@@ -320,6 +321,7 @@
                 <option value="Tech-Pro - Automotive">Tech-Pro - Automotive</option>
                 <option value="Tech-Pro - EIM">Tech-Pro - EIM</option>
                 <option value="Tech-Pro - Home Economics">Tech-Pro - Home Economics</option>
+                <option value="N/A - Pre-SHS / Old Curriculum">N/A - Pre-SHS / Old Curriculum (Before 2018)</option>
                 <option value="Other">Other</option>
               </select>
             </div>
@@ -808,6 +810,14 @@
     let ONLY_FOLLOWUP = false;
     let ACTIVE_SELF_RECORD = null;
 
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
     function generateTracerToken(batch = "2026") {
       const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
       return `TRC-${batch || "2026"}-${rand}`;
@@ -816,7 +826,7 @@
     function normalizeRecord(raw) {
       const batch = String(raw.batch || "2026");
       return {
-        id: raw.id || "al_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        id: raw.id || "al_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
         tracerToken: raw.tracerToken || generateTracerToken(batch),
         name: raw.name || "",
         lrn: String(raw.lrn || "").trim(),
@@ -918,8 +928,10 @@
       const lookupParam = params.get("lrn") || params.get("token") || (hash.startsWith("#update=") ? decodeURIComponent(hash.slice(8)) : "");
       if (lookupParam) {
         document.querySelector('[data-tab="tab-self-update"]').click();
-        $("lookup-query").value = lookupParam;
-        performSelfLookup(lookupParam);
+        if (lookupParam !== "lookup") {
+          $("lookup-query").value = lookupParam;
+          performSelfLookup(lookupParam);
+        }
       }
       const syncParam = params.get("g12_sync");
       if (syncParam) {
@@ -987,7 +999,7 @@
         tracerToken: $("f-token").value || (existing && existing.tracerToken) || generateTracerToken($("f-batch").value),
         name: $("f-name").value.trim(),
         lrn: $("f-lrn").value.trim(),
-        batch: $("f-batch").value,
+        batch: $("f-batch").value.trim(),
         sex: $("f-sex").value,
         track: $("f-track").value,
         status,
@@ -1068,6 +1080,15 @@
       toast("Record deleted.");
     }
 
+    $("btn-clear-all").addEventListener("click", () => {
+      if (!ALUMNI.length) return toast("No alumni records to clear.");
+      if (!confirm(`Are you sure you want to permanently delete all ${ALUMNI.length} alumni records from this browser?`)) return;
+      ALUMNI = [];
+      saveAlumni();
+      renderAll();
+      toast("All alumni records cleared.");
+    });
+
     // --- Self-Service "Update My Profile" ---
     function renderHistoryHtml(history) {
       if (!history || !history.length) {
@@ -1118,7 +1139,7 @@
     }
 
     function performSelfLookup(rawQuery) {
-      const q = String(rawQuery || $("lookup-query").value || "").trim().toLowerCase();
+      const q = String(rawQuery ?? $("lookup-query").value ?? "").trim().toLowerCase();
       const box = $("lookup-results");
       if (!q) {
         box.innerHTML = `<p style="font-size:0.83rem; color:var(--warn);">Enter an LRN, Tracer Token, or Full Name to search.</p>`;
@@ -1357,93 +1378,6 @@
       renderDirectory();
     });
 
-    // --- Form Submission (Create / Update) ---
-    $("alumni-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const editId = $("edit-id").value;
-      const rec = {
-        id: editId || "al_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-        name: $("f-name").value.trim(),
-        lrn: $("f-lrn").value.trim(),
-        batch: $("f-batch").value,
-        sex: $("f-sex").value,
-        track: $("f-track").value,
-        status: $("f-status").value,
-        role: $("f-role").value.trim(),
-        institution: $("f-inst").value.trim(),
-        location: $("f-loc").value,
-        alignment: $("f-align").value,
-        income: $("f-income").value,
-        message: $("f-msg").value.trim(),
-        updatedAt: new Date().toISOString().slice(0, 10)
-      };
-
-      if (editId) {
-        const idx = ALUMNI.findIndex((a) => a.id === editId);
-        if (idx >= 0) ALUMNI[idx] = rec;
-        toast("✓ Alumni record updated!");
-      } else {
-        ALUMNI.unshift(rec);
-        toast("✓ Alumni record saved to localStorage!");
-      }
-
-      saveAlumni();
-      resetForm();
-      renderAll();
-    });
-
-    function resetForm() {
-      $("alumni-form").reset();
-      $("edit-id").value = "";
-      $("form-heading").textContent = "Graduate Profile & Tracer Survey";
-      $("btn-submit-alumni").textContent = "💾 Submit Alumni Record";
-      $("btn-cancel-edit").hidden = true;
-    }
-    $("btn-cancel-edit").addEventListener("click", resetForm);
-
-    function startEdit(id) {
-      const a = ALUMNI.find((x) => x.id === id);
-      if (!a) return;
-      $("edit-id").value = a.id;
-      $("f-name").value = a.name || "";
-      $("f-lrn").value = a.lrn || "";
-      $("f-batch").value = a.batch || "";
-      $("f-sex").value = a.sex || "";
-      $("f-track").value = a.track || "";
-      $("f-status").value = a.status || "";
-      $("f-role").value = a.role || "";
-      $("f-inst").value = a.institution || "";
-      $("f-loc").value = a.location || "";
-      $("f-align").value = a.alignment || "";
-      $("f-income").value = a.income || "";
-      $("f-msg").value = a.message || "";
-      $("f-consent").checked = true;
-      $("form-heading").textContent = `Editing Profile: ${a.name}`;
-      $("btn-submit-alumni").textContent = "💾 Update Alumni Record";
-      $("btn-cancel-edit").hidden = false;
-      document.querySelector('[data-tab="tab-form"]').click();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    function deleteRecord(id) {
-      const a = ALUMNI.find((x) => x.id === id);
-      if (!a) return;
-      if (!confirm(`Delete alumni record for "${a.name}"?`)) return;
-      ALUMNI = ALUMNI.filter((x) => x.id !== id);
-      saveAlumni();
-      renderAll();
-      toast("Record deleted.");
-    }
-
-    $("btn-clear-all").addEventListener("click", () => {
-      if (!ALUMNI.length) return toast("No alumni records to clear.");
-      if (!confirm(`Are you sure you want to permanently delete all ${ALUMNI.length} alumni records from this browser?`)) return;
-      ALUMNI = [];
-      saveAlumni();
-      renderAll();
-      toast("All alumni records cleared.");
-    });
-
     // --- Directory Rendering & Filtering ---
     function populateFilters() {
       const fill = (id, vals, label) => {
@@ -1501,7 +1435,7 @@
 
       const tb = $("directory-tbody");
       if (!filtered.length) {
-        tb.innerHTML = `<tr><td colspan="9" class="empty-state">No matching alumni records found. Submit a form, promote Grade 12, or click <strong>⚡ Load Sample Alumni</strong> above.</td></tr>`;
+        tb.innerHTML = `<tr><td colspan="10" class="empty-state">No matching alumni records found. Submit a form, promote Grade 12, or click <strong>⚡ Load Sample Alumni</strong> above.</td></tr>`;
         return;
       }
 
@@ -1552,7 +1486,7 @@
 
     function renderAnalytics() {
       const total = ALUMNI.length;
-      const engaged = ALUMNI.filter((a) => a.status !== "Seeking Employment").length;
+      const engaged = ALUMNI.filter((a) => a.status !== "Seeking Employment" && a.status !== "Graduating / Pending Tracer Update").length;
       const aligned = ALUMNI.filter((a) => a.alignment === "Aligned").length;
       const ofwOrEnt = ALUMNI.filter((a) => a.status === "Employed - Overseas/OFW" || a.status === "Entrepreneur / Self-Employed").length;
 
@@ -1568,14 +1502,14 @@
       renderBars("chart-track", countMap("track"), total, "#2563eb");
       renderBars("chart-batch", countMap("batch").sort((a, b) => a[0].localeCompare(b[0])), total, "#0a365d");
 
-      // Sex-disaggregated outcomes table
       const statuses = [
         "Higher Education / College",
         "Employed - Local",
         "Employed - Overseas/OFW",
         "Tech-Voc / TESDA",
         "Entrepreneur / Self-Employed",
-        "Seeking Employment"
+        "Seeking Employment",
+        "Graduating / Pending Tracer Update"
       ];
       const mTotal = ALUMNI.filter((a) => a.sex === "Male").length;
       const fTotal = ALUMNI.filter((a) => a.sex === "Female").length;
@@ -1676,22 +1610,23 @@
             };
             const name = pick([/full\s*name|^name$|alumni/]);
             if (!name) return;
-            ALUMNI.push({
-              id: "imp_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
+            ALUMNI.push(normalizeRecord({
               name,
               lrn: pick([/lrn/]),
               batch: pick([/batch|year/]) || "2024",
               sex: pick([/sex|gender/]) || "Unspecified",
               track: pick([/track|strand/]) || "Other",
               status: pick([/status|exit/]) || "Higher Education / College",
+              email: pick([/email/]),
+              mobile: pick([/mobile|phone|contact/]),
+              social: pick([/social|linkedin|facebook/]),
               role: pick([/course|job|role|position/]),
               institution: pick([/company|school|institution/]),
               location: pick([/location|address|province/]) || "Nueva Vizcaya",
               alignment: pick([/align/]) || "Aligned",
               income: pick([/income|salary/]),
-              message: pick([/message|feedback|advice/]),
-              updatedAt: new Date().toISOString().slice(0, 10)
-            });
+              message: pick([/message|feedback|advice/])
+            }));
             added++;
           });
           saveAlumni();
@@ -1737,7 +1672,7 @@
       const summary = [
         ["Metric", "Value"],
         ["Total Alumni Tracked", ALUMNI.length],
-        ["Employed / Higher Ed", ALUMNI.filter((a) => a.status !== "Seeking Employment").length],
+        ["Employed / Higher Ed", ALUMNI.filter((a) => a.status !== "Seeking Employment" && a.status !== "Graduating / Pending Tracer Update").length],
         ["Strictly Aligned", ALUMNI.filter((a) => a.alignment === "Aligned").length],
         ["OFW & Entrepreneurs", ALUMNI.filter((a) => a.status === "Employed - Overseas/OFW" || a.status === "Entrepreneur / Self-Employed").length]
       ];
@@ -1776,9 +1711,9 @@
         { name: "Daniel Kurt Aquino", lrn: "104142180064", batch: "2022", sex: "Male", track: "Academic - GAS", status: "Employed - Local", role: "Customer Service Associate", institution: "BPO Hub", location: "NCR", alignment: "Partially Aligned", income: "₱20,001 – ₱35,000", message: "Communication skills from SHS really matter." },
         { name: "Marisol Fernandez", lrn: "104142200088", batch: "2024", sex: "Female", track: "Tech-Pro - Agri-Crop", status: "Higher Education / College", role: "BS Agriculture", institution: "NVSU", location: "Nueva Vizcaya", alignment: "Aligned", income: "", message: "Proud Agri-Crop graduate!" }
       ];
-      samples.forEach((s, i) => {
+      samples.forEach((s) => {
         if (!ALUMNI.some((a) => a.name === s.name && a.batch === s.batch)) {
-          ALUMNI.push({ id: "smp_" + i + "_" + Date.now(), ...s, updatedAt: new Date().toISOString().slice(0, 10) });
+          ALUMNI.push(normalizeRecord(s));
         }
       });
       saveAlumni();
