@@ -1072,13 +1072,15 @@ function renderResults(mode, scores, statusText) {
 
     <!-- Firebase Student Sync + 30-Item Likert Scale (Module script) -->
   <script type="module">
-    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { auth, db } from "../../assets/js/firebase-config.js";
     import { loadStudentCareerRecord, saveStudentCareerRecord } from "./career-student-sync.js";
     import { saveCareerAssessment } from "../../assets/js/career-bridge.js";
 
-    const auth = window.scphsAuth || getAuth();
-    const db = window.scphsDb || getFirestore();
+    window.scphsAuth = auth;
+    window.scphsDb = db;
+
     let currentUser = null;
 
     const RECOMMENDED_MAP = {
@@ -1120,70 +1122,21 @@ function renderResults(mode, scores, statusText) {
 
     function buildRecommendedCareers(riasecCode) {
       const letters = String(riasecCode || "").toUpperCase().split("").filter(Boolean);
-      const unique = [...new Set(letters.flatMap((c) => RECOMMENDED_MAP[c] || []))];
-      return unique.slice(0, 6);
+      return [...new Set(letters.flatMap((c) => RECOMMENDED_MAP[c] || []))].slice(0, 6);
     }
 
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
+      if (!user) return;
       const rec = await loadStudentCareerRecord(db, user);
       window.scphsStudentCareerRecord = rec;
     });
 
-    // Sync RIASEC / Goal from MI & Profession Navigator buttons
-    window.syncRiasecResult = async function syncRiasecResult({ riasecTop, riasecScores, goal, pathway }) {
-      const miTop = getActiveMiTop();
-      const recommendedCareers = goal
-        ? [goal, ...buildRecommendedCareers(riasecTop)].filter((v, i, a) => a.indexOf(v) === i).slice(0, 6)
-        : buildRecommendedCareers(riasecTop);
-      const careerTrack = riasecTop ? `RIASEC ${riasecTop}` : (pathway || "");
-      const careerInterpretation = pathway
-        ? `Pathway aligned: ${pathway}${riasecTop ? ` (RIASEC ${riasecTop})` : ""}`
-        : (riasecTop ? `RIASEC Top: ${riasecTop}` : "");
-
-      const patch = {
-        ...(riasecTop ? { riasecTop } : {}),
-        ...(riasecScores ? { riasecScores } : {}),
-        ...(miTop.length ? { miTop } : {}),
-        ...(goal ? { goal, careerGoal: goal } : {}),
-        ...(pathway ? { pathway } : {}),
-        ...(careerTrack ? { careerTrack } : {}),
-        ...(careerInterpretation ? { assessment: careerInterpretation, careerInterpretation } : {}),
-        ...(recommendedCareers.length ? { recommendedCareers } : {})
-      };
-
-      const saved = await saveStudentCareerRecord(db, currentUser, patch);
-      window.scphsStudentCareerRecord = saved;
-
-      try {
-        const meta = await resolveStudentMeta(saved);
-        if (meta.lrn || meta.studentDocId) {
-          await saveCareerAssessment({
-            lrn: meta.lrn,
-            studentDocId: meta.studentDocId,
-            classId: meta.classId,
-            learnerName: meta.learnerName,
-            grade: meta.grade,
-            riasecTop: riasecTop || saved?.riasecTop || "",
-            riasecScores: riasecScores || saved?.riasecScores || {},
-            miTop: miTop.length ? miTop : (saved?.miTop || []),
-            careerGoal: goal || saved?.careerGoal || saved?.goal || "",
-            careerTrack: careerTrack || saved?.careerTrack || "",
-            careerInterpretation: careerInterpretation || saved?.careerInterpretation || "",
-            recommendedCareers: recommendedCareers.length ? recommendedCareers : (saved?.recommendedCareers || []),
-            actorEmail: currentUser?.email || "student"
-          });
-        }
-      } catch (err) {
-        console.warn("[career-assessment] shared bridge sync warning:", err);
-      }
-
-      return saved;
-    };
-
-    // Save 30-Item Likert attempt to BOTH career_student_profiles/{uid} AND students_career/{lrn}
     window.saveLikertToCloud = async function saveLikertToCloud(mode, payload) {
-      if (!currentUser) return false;
+      const user = auth.currentUser || currentUser;
+      if (!user) {
+        return "Saved to local backup only — sign in with your student account to sync to Firestore.";
+      }
 
       const field = mode === "post" ? "likertPostTest" : "likertPreTest";
       const scores = payload?.scores || {};
@@ -1196,44 +1149,49 @@ function renderResults(mode, scores, statusText) {
         ? `Likert ${mode.toUpperCase()} — Confidence: ${scores.confidenceMean}/5 (${scores.confidenceInterpretation || ""}); Awareness: ${scores.awarenessMean}/5 (${scores.awarenessStatus || ""})`
         : "";
 
-      // 1. Always save flattened summary fields directly on career_student_profiles/{uid}
-      const saved = await saveStudentCareerRecord(db, currentUser, {
-        [field]: payload,
-        ...(riasecTop ? { riasecTop } : {}),
-        ...(scores.riasecAvg ? { riasecScores: scores.riasecAvg } : {}),
-        ...(miTop.length ? { miTop } : {}),
-        ...(careerGoal ? { careerGoal, goal: careerGoal } : {}),
-        ...(careerTrack ? { careerTrack } : {}),
-        ...(careerInterpretation ? { careerInterpretation, assessment: careerInterpretation } : {}),
-        ...(recommendedCareers.length ? { recommendedCareers } : {})
-      });
-      window.scphsStudentCareerRecord = saved;
-
-      // 2. Mirror into shared students_career/{lrn} for enrollment.html & lis.html
       try {
+        const saved = await saveStudentCareerRecord(db, user, {
+          [field]: payload,
+          ...(riasecTop ? { riasecTop } : {}),
+          ...(scores.riasecAvg ? { riasecScores: scores.riasecAvg } : {}),
+          ...(miTop.length ? { miTop } : {}),
+          ...(careerGoal ? { careerGoal, goal: careerGoal } : {}),
+          ...(careerTrack ? { careerTrack } : {}),
+          ...(careerInterpretation ? { careerInterpretation, assessment: careerInterpretation } : {}),
+          ...(recommendedCareers.length ? { recommendedCareers } : {})
+        });
+        window.scphsStudentCareerRecord = saved;
+
         const meta = await resolveStudentMeta(saved);
         if (meta.lrn && riasecTop) {
-          await saveCareerAssessment({
-            lrn: meta.lrn,
-            studentDocId: meta.studentDocId,
-            classId: meta.classId,
-            learnerName: meta.learnerName,
-            grade: meta.grade,
-            riasecTop,
-            riasecScores: scores.riasecAvg || {},
-            miTop,
-            careerGoal,
-            careerTrack,
-            careerInterpretation,
-            recommendedCareers,
-            actorEmail: currentUser?.email || "student"
-          });
+          try {
+            await saveCareerAssessment({
+              lrn: meta.lrn,
+              studentDocId: meta.studentDocId,
+              classId: meta.classId,
+              learnerName: meta.learnerName,
+              grade: meta.grade,
+              riasecTop,
+              riasecScores: scores.riasecAvg || {},
+              miTop,
+              careerGoal,
+              careerTrack,
+              careerInterpretation,
+              recommendedCareers,
+              actorEmail: user.email || "student"
+            });
+            return `Saved ${mode.toUpperCase()}-Test to Firestore (career_student_profiles & students_career).`;
+          } catch (bridgeErr) {
+            console.warn("[career-assessment] bridge mirror skipped:", bridgeErr);
+            return `Saved ${mode.toUpperCase()}-Test to career_student_profiles/${user.uid} (bridge mirror skipped: ${bridgeErr.code || bridgeErr.message}).`;
+          }
         }
-      } catch (err) {
-        console.warn("[career-assessment] likert bridge sync warning:", err);
-      }
 
-      return true;
+        return `Saved ${mode.toUpperCase()}-Test to career_student_profiles/${user.uid} (no LRN on profile yet for bridge mirror).`;
+      } catch (err) {
+        console.error("[career-assessment] Firestore save failed:", err);
+        return `Local backup only — Firestore save failed (${err.code || err.message || "permission-denied"}).`;
+      }
     };
   </script>
 </body>

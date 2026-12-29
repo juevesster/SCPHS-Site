@@ -85,7 +85,7 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 12px;
-      margin: 14px 0 18px;
+      margin: 14px 0 14px;
     }
     .career-stat {
       background: #fff;
@@ -95,6 +95,16 @@
     }
     .career-stat small { display: block; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--teal); margin-bottom: 4px; }
     .career-stat strong { font-size: 0.95rem; color: var(--text); word-break: break-word; }
+    .career-post-summary {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid #99f6e4;
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 0.86rem;
+      color: #0f172a;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
     .career-actions { display: flex; flex-wrap: wrap; gap: 10px; }
     .btn-career {
       display: inline-flex; align-items: center; gap: 8px;
@@ -239,6 +249,9 @@
               <strong id="careerGoalSummary">—</strong>
             </div>
           </div>
+          <div class="career-post-summary" id="careerPostSummary">
+            Post-Test Result: Complete Week 6 in the 30-Item Career Check to view your confidence gain and interpretation.
+          </div>
           <div class="career-actions">
             <a class="btn-career btn-career-primary" href="support-services/guidance/career-assessment.html#scphs-likert-30">
               <i class="fas fa-clipboard-check"></i> Take 30-Item Career Check
@@ -296,7 +309,6 @@
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import { doc, getDoc, collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getCareerByLRN } from "./assets/js/career-bridge.js";
-    //import { doc, getDoc, getDocs, setDoc, query, where, collection } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
     let CURRENT_USER = null;
     let PROFILE = null;
@@ -318,24 +330,52 @@
       return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     }
 
+    function isStaffRole(userProfile = {}) {
+      const role = String(userProfile.primaryRole || userProfile.role || "").toLowerCase();
+      return ["admin", "teacher", "staff", "guidance"].includes(role)
+        || Boolean(userProfile.permissions?.canManageGuidance);
+    }
+
+    async function backfillCareerSafely(db, user, userProfile = {}) {
+      if (!db || !user) return {};
+
+      const profileRef = doc(db, "career_student_profiles", user.uid);
+      let profileData = {};
+      try {
+        const snap = await getDoc(profileRef);
+        if (snap.exists()) profileData = snap.data();
+      } catch (err) {
+        console.warn("[student] profile read skipped:", err.code || err.message);
+      }
+
+      if (!isStaffRole(userProfile)) {
+        return profileData;
+      }
+
+      const lrn = String(profileData.lrn || userProfile.lrn || "").replace(/\D/g, "").trim();
+      if (!lrn) return profileData;
+
+      try {
+        const careerSnap = await getDoc(doc(db, "students_career", lrn));
+        return careerSnap.exists() ? { ...careerSnap.data(), ...profileData } : profileData;
+      } catch (err) {
+        console.warn("[student] staff career bridge read skipped:", err.code || err.message);
+        return profileData;
+      }
+    }
+
     async function renderCareerStatus(user) {
       let localLikert = {};
       let localPlan = {};
       try { localLikert = JSON.parse(localStorage.getItem(LIKERT_CACHE_KEY) || "{}"); } catch {}
       try { localPlan = JSON.parse(localStorage.getItem(PLAN_CACHE_KEY) || "{}"); } catch {}
 
-      let cloudProfile = {};
-      if (user) {
-        try {
-          const snap = await getDoc(doc(db, "career_student_profiles", user.uid));
-          if (snap.exists()) cloudProfile = snap.data();
-        } catch {}
-      }
+      const cloudProfile = await backfillCareerSafely(db, user, PROFILE || {});
 
       let sharedCareer = null;
-      const lrnCandidate = STUDENT_INFO?.lrn || PROFILE?.lrn || "";
+      const lrnCandidate = STUDENT_INFO?.lrn || PROFILE?.lrn || cloudProfile?.lrn || "";
 
-      if (lrnCandidate) {
+      if (lrnCandidate && isStaffRole(PROFILE || {})) {
         try {
           sharedCareer = await getCareerByLRN(lrnCandidate, STUDENT_INFO?.id, CLASS_INFO?.id);
         } catch (err) {
@@ -343,21 +383,29 @@
         }
       }
 
-      const pre = cloudProfile.likertPreTest || localLikert.pre || null;
-      const post = cloudProfile.likertPostTest || localLikert.post || null;
+      const pre = cloudProfile.likertPreTest
+        || cloudProfile.careerCheck?.likertPreTest
+        || localLikert.pre
+        || null;
+      const post = cloudProfile.likertPostTest
+        || cloudProfile.careerCheck?.likertPostTest
+        || localLikert.post
+        || null;
 
       const riasec = sharedCareer?.riasecTop
         || cloudProfile.riasecTop
+        || post?.scores?.topTwoRiasec
         || pre?.scores?.topTwoRiasec
         || localPlan.assessment
         || "";
       const goal = sharedCareer?.careerGoal
+        || cloudProfile.careerGoal
         || cloudProfile.goal
         || localPlan.goal
         || "";
-      const track = sharedCareer?.careerTrack || "";
+      const track = sharedCareer?.careerTrack || cloudProfile.careerTrack || "";
 
-      if (lrnCandidate && (riasec || goal)) {
+      if (lrnCandidate && isStaffRole(PROFILE || {}) && (riasec || goal)) {
         try {
           const topLetters = String(riasec || "").match(/[RIASEC]/g) || [];
           const riasecTop = [...new Set(topLetters)].slice(0, 3).join("");
@@ -384,7 +432,7 @@
             miTop: cloudProfile.miTop || [],
             careerGoal: goal,
             careerTrack: track || (riasecTop ? `RIASEC ${riasecTop}` : ""),
-            careerInterpretation: cloudProfile.assessment || cloudProfile.interpretation || "",
+            careerInterpretation: cloudProfile.careerInterpretation || cloudProfile.assessment || "",
             recommendedCareers: recs,
             actorEmail: user?.email || "student"
           });
@@ -401,6 +449,18 @@
         ? `Done (${Number(post.scores?.confidenceMean || 0).toFixed(2)}/5)`
         : "Pending";
 
+      const postSummaryEl = document.getElementById("careerPostSummary");
+      if (post) {
+        const postConf = Number(post.scores?.confidenceMean || 0).toFixed(2);
+        const postAware = Number(post.scores?.awarenessMean || 0).toFixed(2);
+        const postRiasec = post.scores?.topTwoRiasec || riasec || "—";
+        const gainText = pre?.scores?.confidenceMean != null
+          ? ` • Gain vs. Pre: ${(Number(post.scores.confidenceMean) - Number(pre.scores.confidenceMean) >= 0 ? "+" : "")}${(Number(post.scores.confidenceMean) - Number(pre.scores.confidenceMean)).toFixed(2)}`
+          : "";
+        const interp = cloudProfile.careerInterpretation || post.scores?.confidenceInterpretation || "";
+        postSummaryEl.innerHTML = `<strong>Post-Test Result:</strong> RIASEC <strong>${postRiasec}</strong> • Confidence <strong>${postConf}/5</strong> • Awareness <strong>${postAware}/5</strong>${gainText}${interp ? `<br><span style="color:var(--muted);">${interp}</span>` : ""}`;
+      }
+
       const summaryParts = [riasec, goal, track].filter(Boolean);
       document.getElementById("careerGoalSummary").textContent = summaryParts.length
         ? summaryParts.join(" • ")
@@ -415,14 +475,17 @@
 
       const hubCard = document.querySelector(".career-card");
       let recHost = document.getElementById("studentCareerRecs");
-      if (hubCard && sharedCareer) {
+      const recs = Array.isArray(sharedCareer?.recommendedCareers) && sharedCareer.recommendedCareers.length
+        ? sharedCareer.recommendedCareers
+        : (Array.isArray(cloudProfile?.recommendedCareers) ? cloudProfile.recommendedCareers : []);
+
+      if (hubCard) {
         if (!recHost) {
           recHost = document.createElement("div");
           recHost.id = "studentCareerRecs";
-          recHost.style.cssText = "margin-top:12px; display:flex; flex-wrap:wrap; gap:6px;";
+          recHost.style.cssText = "margin-bottom:12px; display:flex; flex-wrap:wrap; gap:6px;";
           hubCard.insertBefore(recHost, hubCard.querySelector(".career-actions"));
         }
-        const recs = Array.isArray(sharedCareer.recommendedCareers) ? sharedCareer.recommendedCareers : [];
         recHost.innerHTML = recs.length
           ? recs.map(r => `<span style="background:#ccfbf1; color:#0f766e; border:1px solid #99f6e4; padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700;">${r}</span>`).join("")
           : "";
@@ -473,7 +536,6 @@
           }
 
           if (CLASS_INFO && STUDENT_INFO) {
-            // Load program subjects AND all ECR docs to match by name or code
             const [progSnap, ecrSnap] = await Promise.all([
               getDocs(collection(db, "classes", CLASS_INFO.id, "program")),
               getDocs(collection(db, "classes", CLASS_INFO.id, "ecr"))
@@ -487,7 +549,6 @@
             const isDO009ThreeTerm = /grade\s*12|\b12\b/.test(classLbl) && /2026/.test(syLbl);
             const ACTIVE_TERMS = isDO009ThreeTerm ? ["1", "2", "3"] : ["1", "2", "3", "4"];
 
-            // Build combined subject list from program + ECR docs (so automotive subject shows even if program label has slashes)
             const combined = [];
             const seen = new Set();
 
@@ -565,9 +626,6 @@
 
           if (CLASS_INFO) {
             await loadMyExams(CLASS_INFO.id);
-          }
-
-          if (CLASS_INFO) {
             await loadStudentAttendance(CLASS_INFO.id);
           }
 
@@ -706,41 +764,41 @@
     }
 
     async function loadStudentAttendance(classId) {
-  if (!classId || !STUDENT_INFO?.id) return;
+      if (!classId || !STUDENT_INFO?.id) return;
 
-  try {
-    const attSnap = await getDocs(collection(db, "classes", classId, "attendance"));
-    let present = 0, late = 0, absent = 0, total = 0;
+      try {
+        const attSnap = await getDocs(collection(db, "classes", classId, "attendance"));
+        let present = 0, late = 0, absent = 0, total = 0;
 
-    attSnap.forEach(d => {
-      const data = d.data();
-      const rec = data?.records?.[STUDENT_INFO.id];
-      if (!rec) return;
-      const st = rec.status;
-      if (st === "Present") present++;
-      else if (st === "Late") late++;
-      else if (st === "Absent") absent++;
-      total++;
-    });
+        attSnap.forEach(d => {
+          const data = d.data();
+          const rec = data?.records?.[STUDENT_INFO.id];
+          if (!rec) return;
+          const st = rec.status;
+          if (st === "Present") present++;
+          else if (st === "Late") late++;
+          else if (st === "Absent") absent++;
+          total++;
+        });
 
-    const attended = present + late; // Late is still attended per SF2
-    const percent = total > 0 ? Math.round((attended / total) * 100) : null;
+        const attended = present + late;
+        const percent = total > 0 ? Math.round((attended / total) * 100) : null;
 
-    STUDENT_ATTENDANCE = { present, late, absent, totalDays: total, percent };
+        STUDENT_ATTENDANCE = { present, late, absent, totalDays: total, percent };
 
-    const el = document.getElementById("statAtt");
-    if (el) el.textContent = percent != null ? `${percent}%` : "--%";
+        const el = document.getElementById("statAtt");
+        if (el) el.textContent = percent != null ? `${percent}%` : "--%";
 
-    // Optional: update the "Coming soon" subtitle under Attendance
-    const attCard = el?.closest(".bento-item");
-    const sub = attCard?.querySelector(".bento-sub");
-    if (sub && total > 0) {
-      sub.textContent = `Present: ${present} • Late: ${late} • Absent: ${absent} (${total} days)`;
+        const attCard = el?.closest(".bento-item");
+        const sub = attCard?.querySelector(".bento-sub");
+        if (sub && total > 0) {
+          sub.textContent = `Present: ${present} • Late: ${late} • Absent: ${absent} (${total} days)`;
+        }
+      } catch (err) {
+        console.warn("[student] attendance load failed:", err);
+      }
     }
-  } catch (err) {
-    console.warn("[student] attendance load failed:", err);
-  }
-}
+
     async function loadMyExams(classId) {
       try {
         const container = document.getElementById("examsContainer");
