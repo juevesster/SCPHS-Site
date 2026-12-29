@@ -241,6 +241,7 @@
     </div>
     <div class="top-actions">
       <a href="enrollment-lis.html" class="btn btn-ghost">← Back to Career &amp; LIS Desk</a>
+      <button type="button" class="btn btn-teal" id="btn-open-promote-modal">🎓 Promote Grade 12</button>
       <button type="button" class="btn btn-white" id="btn-load-sample">⚡ Load Sample Alumni</button>
       <button type="button" class="btn btn-ghost" id="btn-export-xlsx">📊 Export Excel (.xlsx)</button>
       <button type="button" class="btn btn-ghost" id="btn-export-csv">📄 Export CSV</button>
@@ -252,6 +253,7 @@
     <!-- Tab Navigation -->
     <nav class="tab-bar no-print" aria-label="Portal sections">
       <button type="button" class="tab-btn active" data-tab="tab-form">📝 Tracer Survey Form</button>
+      <button type="button" class="tab-btn" data-tab="tab-self-update">🔄 Update My Profile</button>
       <button type="button" class="tab-btn" data-tab="tab-directory">📋 Alumni Directory &amp; Management <span class="badge b-info" id="dir-count-badge">0</span></button>
       <button type="button" class="tab-btn" data-tab="tab-analytics">📊 Analytics &amp; DepEd Tracer Dashboard</button>
       <button type="button" class="tab-btn" data-tab="tab-events">🤝 Events &amp; Mentorship Board</button>
@@ -262,12 +264,16 @@
       <div class="panel">
         <h2>
           <span id="form-heading">Graduate Profile &amp; Tracer Survey</span>
-          <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-edit" hidden>Cancel Edit</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-teal btn-sm" id="btn-form-promote">🎓 Auto-Enroll Grade 12 Batch</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-edit" hidden>Cancel Edit</button>
+          </div>
         </h2>
         <p class="sub">Help Sta. Cruz Pingkian High School track graduate outcomes and strengthen career guidance for future Grades 10–12 learners. All records save locally in your browser (<strong>zero Firestore cost</strong>).</p>
 
         <form id="alumni-form">
           <input type="hidden" id="edit-id" value="" />
+          <input type="hidden" id="f-token" value="" />
           <div class="grid-3">
             <div class="field">
               <label for="f-name">Full Name <span class="req">*</span></label>
@@ -281,6 +287,7 @@
               <label for="f-batch">Batch / Year Graduated <span class="req">*</span></label>
               <select id="f-batch" required>
                 <option value="">Select Batch Year</option>
+                <option value="2027">2027</option>
                 <option value="2026">2026</option>
                 <option value="2025">2025</option>
                 <option value="2024">2024</option>
@@ -320,6 +327,7 @@
               <label for="f-status">Current Exit / Status <span class="req">*</span></label>
               <select id="f-status" required>
                 <option value="">Select Current Status</option>
+                <option value="Graduating / Pending Tracer Update">Graduating / Pending Tracer Update</option>
                 <option value="Employed - Local">Employed - Local</option>
                 <option value="Employed - Overseas/OFW">Employed - Overseas/OFW</option>
                 <option value="Higher Education / College">Higher Education / College</option>
@@ -327,6 +335,18 @@
                 <option value="Entrepreneur / Self-Employed">Entrepreneur / Self-Employed</option>
                 <option value="Seeking Employment">Seeking Employment</option>
               </select>
+            </div>
+            <div class="field">
+              <label for="f-email">Email Address (For Future Updates)</label>
+              <input type="email" id="f-email" placeholder="e.g., juan.delacruz@email.com" />
+            </div>
+            <div class="field">
+              <label for="f-mobile">Mobile / Contact No.</label>
+              <input type="tel" id="f-mobile" placeholder="e.g., 0917 123 4567" />
+            </div>
+            <div class="field">
+              <label for="f-social">Facebook / LinkedIn / Portfolio</label>
+              <input type="text" id="f-social" placeholder="e.g., fb.com/juandelacruz or LinkedIn URL" />
             </div>
             <div class="field">
               <label for="f-role">Current Course / Job Title</label>
@@ -351,6 +371,7 @@
               <label for="f-align">Alignment to SHS Track <span class="req">*</span></label>
               <select id="f-align" required>
                 <option value="">Select Alignment</option>
+                <option value="Pending Evaluation">Pending Evaluation</option>
                 <option value="Aligned">Aligned</option>
                 <option value="Partially Aligned">Partially Aligned</option>
                 <option value="Not Aligned">Not Aligned</option>
@@ -387,12 +408,133 @@
       </div>
     </section>
 
+    <!-- TAB 1B: SELF-SERVICE UPDATE MY PROFILE -->
+    <section class="tab-panel" id="tab-self-update">
+      <div class="panel">
+        <h2>
+          <span>Self-Service Alumni Check-In ("Update My Profile")</span>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-open-share-modal">🔗 Shareable Link &amp; QR</button>
+        </h2>
+        <p class="sub">Graduating Grade 12 learners and alumni can look up their record by <strong>LRN</strong>, <strong>Tracer Token</strong>, or <strong>Full Name</strong> to update contact details, employment/college status, and career alignment years later.</p>
+
+        <div class="grid-3" style="align-items:end; margin-bottom:14px;">
+          <div class="field" style="grid-column:span 2;">
+            <label for="lookup-query">Search by LRN, Tracer Token, or Full Name</label>
+            <input type="text" id="lookup-query" placeholder="e.g., 104142200045, TRC-2026-8F4A, or Princess Joy Bautista" />
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-primary" id="btn-lookup-alumni" style="width:100%;">🔍 Find My Profile</button>
+          </div>
+        </div>
+
+        <div id="lookup-results" style="margin-bottom:14px;"></div>
+
+        <form id="self-update-form" hidden>
+          <input type="hidden" id="su-id" />
+          <div class="panel" style="background:#f8fafc; border-color:#cbd5e1; margin-bottom:14px; padding:12px 14px;">
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
+              <div>
+                <strong id="su-banner-name" style="color:var(--primary-dark); font-size:1rem;"></strong>
+                <div id="su-banner-meta" style="font-size:0.79rem; color:var(--muted);"></div>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-su-share">🔗 Copy Personal Update Link</button>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label for="su-status">Current Exit / Status <span class="req">*</span></label>
+              <select id="su-status" required>
+                <option value="Graduating / Pending Tracer Update">Graduating / Pending Tracer Update</option>
+                <option value="Employed - Local">Employed - Local</option>
+                <option value="Employed - Overseas/OFW">Employed - Overseas/OFW</option>
+                <option value="Higher Education / College">Higher Education / College</option>
+                <option value="Tech-Voc / TESDA">Tech-Voc / TESDA</option>
+                <option value="Entrepreneur / Self-Employed">Entrepreneur / Self-Employed</option>
+                <option value="Seeking Employment">Seeking Employment</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="su-email">Email Address</label>
+              <input type="email" id="su-email" placeholder="name@email.com" />
+            </div>
+            <div class="field">
+              <label for="su-mobile">Mobile / Contact No.</label>
+              <input type="tel" id="su-mobile" placeholder="09XX XXX XXXX" />
+            </div>
+            <div class="field">
+              <label for="su-social">Facebook / LinkedIn / Portfolio</label>
+              <input type="text" id="su-social" placeholder="fb.com/username or LinkedIn URL" />
+            </div>
+            <div class="field">
+              <label for="su-role">Current Course / Job Title</label>
+              <input type="text" id="su-role" placeholder="e.g., BS Agriculture / Technician" />
+            </div>
+            <div class="field">
+              <label for="su-inst">Company / School / Institution</label>
+              <input type="text" id="su-inst" placeholder="e.g., NVSU / DepEd / Firm" />
+            </div>
+            <div class="field">
+              <label for="su-loc">Location <span class="req">*</span></label>
+              <select id="su-loc" required>
+                <option value="Nueva Vizcaya">Nueva Vizcaya</option>
+                <option value="Region II">Region II (Other Provinces)</option>
+                <option value="NCR">NCR / Metro Manila</option>
+                <option value="Abroad">Abroad / Overseas</option>
+                <option value="Other">Other Region</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="su-align">Alignment to SHS Track <span class="req">*</span></label>
+              <select id="su-align" required>
+                <option value="Pending Evaluation">Pending Evaluation</option>
+                <option value="Aligned">Aligned</option>
+                <option value="Partially Aligned">Partially Aligned</option>
+                <option value="Not Aligned">Not Aligned</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="su-income">Monthly Income Range</label>
+              <select id="su-income">
+                <option value="">Prefer not to say / N/A (Student)</option>
+                <option value="Below ₱10,000">Below ₱10,000</option>
+                <option value="₱10,000 – ₱20,000">₱10,000 – ₱20,000</option>
+                <option value="₱20,001 – ₱35,000">₱20,001 – ₱35,000</option>
+                <option value="₱35,001 – ₱50,000">₱35,001 – ₱50,000</option>
+                <option value="Above ₱50,000">Above ₱50,000</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:12px;">
+            <label for="su-msg">Feedback / Message to SCPHS</label>
+            <textarea id="su-msg" placeholder="Update your career notes or advice for SCPHS learners..."></textarea>
+          </div>
+
+          <label class="consent-box">
+            <input type="checkbox" id="su-consent" required />
+            <span><strong>RA 10173 Update Consent:</strong> I confirm these updates are accurate and consent to logging a timestamped revision snapshot for the SCPHS Alumni Tracer Study.</span>
+          </label>
+
+          <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="submit" class="btn btn-teal">✅ Save My Profile Update</button>
+          </div>
+
+          <div style="margin-top:18px;">
+            <h3>Revision / Update History</h3>
+            <div id="su-history"></div>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <!-- TAB 2: ALUMNI DIRECTORY & MANAGEMENT -->
     <section class="tab-panel" id="tab-directory">
       <div class="panel">
         <h2>
           <span>Alumni Directory &amp; Record Management</span>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-dir-promote">🎓 Promote Grade 12</button>
             <label class="btn btn-teal btn-sm" style="cursor:pointer;">
               📥 Import Excel / CSV
               <input type="file" id="import-file" accept=".xlsx,.xls,.csv" hidden />
@@ -400,7 +542,12 @@
             <button type="button" class="btn btn-danger btn-sm" id="btn-clear-all">🗑 Clear All Data</button>
           </div>
         </h2>
-        <p class="sub">Search, filter, edit, or delete graduate records. You can also import existing Google Forms or SF5/graduate spreadsheets directly.</p>
+        <p class="sub">Search, filter, inspect revision history, edit, or delete graduate records. Auto-enrolled Grade 12 learners appear with <strong>Graduating / Pending Tracer Update</strong>.</p>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          <button type="button" class="btn btn-outline btn-sm active-pill" id="pill-all">All Alumni</button>
+          <button type="button" class="btn btn-outline btn-sm" id="pill-followup">⏳ Needs Follow-Up / Unupdated <span class="badge b-warn" id="followup-count-badge">0</span></button>
+        </div>
 
         <div class="grid-4" style="margin-bottom:10px;">
           <div class="field">
@@ -451,6 +598,7 @@
                 <th>Sex</th>
                 <th>SHS Track / Strand</th>
                 <th>Current Status</th>
+                <th>Contact &amp; Token</th>
                 <th>Course / Job &amp; Institution</th>
                 <th>Location</th>
                 <th>Alignment</th>
@@ -563,12 +711,92 @@
     </div>
   </div>
 
+  <!-- Promote Grade 12 to Alumni Modal -->
+  <div class="modal-backdrop" id="promote-modal" aria-hidden="true">
+    <div class="modal" style="max-width:680px;">
+      <h3>🎓 Promote Grade 12 Graduating Students to Alumni</h3>
+      <p class="sub" style="margin-bottom:12px;">Auto-registers Grade 12 learners with status <strong>Graduating / Pending Tracer Update</strong>, LRN, Sex, Track/Strand, Batch Year, and a unique tracer token. Supports LIS/SF1 Excel/CSV import or direct sync from <code>enrollment-lis.html</code>.</p>
+
+      <div class="grid-3" style="margin-bottom:12px;">
+        <div class="field">
+          <label for="pr-batch">Graduation Batch Year</label>
+          <input type="text" id="pr-batch" value="2026" />
+        </div>
+        <div class="field">
+          <label for="pr-source">Roster Source</label>
+          <select id="pr-source">
+            <option value="sample">Sample Grade 12 Roster (Demo)</option>
+            <option value="sync">Synced LIS / Portal Payload</option>
+            <option value="file">Uploaded Excel / CSV Roster</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pr-file">Import LIS / SF1 File</label>
+          <input type="file" id="pr-file" accept=".xlsx,.xls,.csv" />
+        </div>
+      </div>
+
+      <div class="table-wrap" style="max-height:240px; overflow-y:auto; margin-bottom:14px;">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="pr-check-all" checked /></th>
+              <th>LRN</th>
+              <th>Full Name</th>
+              <th>Sex</th>
+              <th>Track / Strand</th>
+            </tr>
+          </thead>
+          <tbody id="promote-tbody"></tbody>
+        </table>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline" id="btn-close-promote-modal">Close</button>
+        <button type="button" class="btn btn-teal" id="btn-confirm-promote">✅ Auto-Enroll Selected Grade 12</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shareable Link & QR Modal -->
+  <div class="modal-backdrop" id="share-modal" aria-hidden="true">
+    <div class="modal" style="max-width:480px; text-align:center;">
+      <h3>🔗 Self-Service Alumni Update Link</h3>
+      <p class="sub" style="margin-bottom:12px;">Share this URL or QR code with graduates so they can update their contact info and career status anytime.</p>
+      <div class="field" style="margin-bottom:12px; text-align:left;">
+        <label for="share-url-input">Update Portal URL</label>
+        <input type="text" id="share-url-input" readonly />
+      </div>
+      <div style="display:flex; justify-content:center; margin-bottom:14px;">
+        <img id="share-qr-img" alt="QR Code for Alumni Update Portal" style="width:200px; height:200px; border:1px solid var(--border); border-radius:10px; padding:6px; background:#fff;" />
+      </div>
+      <div style="display:flex; justify-content:center; gap:8px;">
+        <button type="button" class="btn btn-primary" id="btn-copy-share-url">📋 Copy Link</button>
+        <button type="button" class="btn btn-outline" id="btn-close-share-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Revision History Modal -->
+  <div class="modal-backdrop" id="history-modal" aria-hidden="true">
+    <div class="modal" style="max-width:620px;">
+      <h3 id="history-modal-title">Revision History</h3>
+      <p class="sub" id="history-modal-sub" style="margin-bottom:12px;"></p>
+      <div id="history-modal-body"></div>
+      <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+        <button type="button" class="btn btn-outline" id="btn-close-history-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div class="toast" id="toast"></div>
 
   <script>
     const STORAGE_ALUMNI = "scphs_alumni_records_v1";
     const STORAGE_EVENTS = "scphs_alumni_events_v1";
+    const SYNC_KEY_G12_TO_ALUMNI = "SCPHS_PORTAL_SYNC_G12_TO_ALUMNI";
+    const CHANNEL_NAME = "scphs_portal_sync_channel";
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({
       "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -576,18 +804,50 @@
 
     let ALUMNI = [];
     let EVENTS = [];
+    let PROMOTE_CANDIDATES = [];
+    let ONLY_FOLLOWUP = false;
+    let ACTIVE_SELF_RECORD = null;
 
-    function toast(msg) {
-      const el = $("toast");
-      el.textContent = msg;
-      el.classList.add("show");
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    function generateTracerToken(batch = "2026") {
+      const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+      return `TRC-${batch || "2026"}-${rand}`;
     }
 
-    // --- Persistence ---
+    function normalizeRecord(raw) {
+      const batch = String(raw.batch || "2026");
+      return {
+        id: raw.id || "al_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        tracerToken: raw.tracerToken || generateTracerToken(batch),
+        name: raw.name || "",
+        lrn: String(raw.lrn || "").trim(),
+        batch,
+        sex: raw.sex || "Unspecified",
+        track: raw.track || "Other",
+        status: raw.status || "Higher Education / College",
+        email: raw.email || "",
+        mobile: raw.mobile || "",
+        social: raw.social || "",
+        role: raw.role || "",
+        institution: raw.institution || "",
+        location: raw.location || "Nueva Vizcaya",
+        alignment: raw.alignment || "Pending Evaluation",
+        income: raw.income || "",
+        message: raw.message || "",
+        autoEnrolledG12: Boolean(raw.autoEnrolledG12),
+        needsFollowUp: raw.needsFollowUp !== undefined
+          ? Boolean(raw.needsFollowUp)
+          : (raw.status === "Graduating / Pending Tracer Update"),
+        history: Array.isArray(raw.history) ? raw.history : [],
+        updatedAt: raw.updatedAt || new Date().toISOString().slice(0, 10)
+      };
+    }
+
+    // --- Persistence & Backward Compatibility ---
     function loadData() {
-      try { ALUMNI = JSON.parse(localStorage.getItem(STORAGE_ALUMNI) || "[]"); } catch { ALUMNI = []; }
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_ALUMNI) || "[]");
+        ALUMNI = Array.isArray(parsed) ? parsed.map(normalizeRecord) : [];
+      } catch { ALUMNI = []; }
       try { EVENTS = JSON.parse(localStorage.getItem(STORAGE_EVENTS) || "[]"); } catch { EVENTS = []; }
       if (!EVENTS.length) {
         EVENTS = [
@@ -614,6 +874,81 @@
     const saveAlumni = () => localStorage.setItem(STORAGE_ALUMNI, JSON.stringify(ALUMNI));
     const saveEvents = () => localStorage.setItem(STORAGE_EVENTS, JSON.stringify(EVENTS));
 
+    // --- Cross-Page Sync Bridge (LIS -> Alumni) ---
+    function ingestSyncedG12Payload(payload) {
+      if (!payload) return 0;
+      const list = Array.isArray(payload) ? payload : (Array.isArray(payload.students) ? payload.students : []);
+      const batch = (payload && payload.batch) || $("pr-batch").value || "2026";
+      let count = 0;
+      list.forEach((s) => {
+        const name = String(s.name || s.fullName || s["Full Name"] || "").trim();
+        const lrn = String(s.lrn || s.LRN || "").trim();
+        if (!name && !lrn) return;
+        const existingIdx = ALUMNI.findIndex((a) => (lrn && a.lrn === lrn) || (name && a.name.toLowerCase() === name.toLowerCase()));
+        if (existingIdx >= 0) return;
+        ALUMNI.unshift(normalizeRecord({
+          name: name || `Learner ${lrn}`,
+          lrn,
+          batch,
+          sex: s.sex || s.Sex || "Unspecified",
+          track: s.track || s.strand || s["Track/Strand"] || "Other",
+          status: "Graduating / Pending Tracer Update",
+          alignment: "Pending Evaluation",
+          autoEnrolledG12: true,
+          needsFollowUp: true,
+          history: [{
+            timestamp: new Date().toISOString(),
+            action: "Auto-Enrolled from LIS Sync",
+            snapshot: { status: "Graduating / Pending Tracer Update", batch }
+          }]
+        }));
+        count++;
+      });
+      if (count > 0) {
+        saveAlumni();
+        renderAll();
+        toast(`🎓 Auto-enrolled ${count} Grade 12 learner(s) from LIS sync!`);
+      }
+      return count;
+    }
+
+    function checkUrlBridge() {
+      const params = new URLSearchParams(window.location.search);
+      const hash = window.location.hash || "";
+      const lookupParam = params.get("lrn") || params.get("token") || (hash.startsWith("#update=") ? decodeURIComponent(hash.slice(8)) : "");
+      if (lookupParam) {
+        document.querySelector('[data-tab="tab-self-update"]').click();
+        $("lookup-query").value = lookupParam;
+        performSelfLookup(lookupParam);
+      }
+      const syncParam = params.get("g12_sync");
+      if (syncParam) {
+        try {
+          const decoded = JSON.parse(atob(decodeURIComponent(syncParam)));
+          ingestSyncedG12Payload(decoded);
+        } catch { /* ignore malformed bridge param */ }
+      }
+      try {
+        const rawSync = localStorage.getItem(SYNC_KEY_G12_TO_ALUMNI);
+        if (rawSync) {
+          const parsed = JSON.parse(rawSync);
+          if (parsed && parsed.consumed !== true) {
+            ingestSyncedG12Payload(parsed);
+            localStorage.setItem(SYNC_KEY_G12_TO_ALUMNI, JSON.stringify({ ...parsed, consumed: true }));
+          }
+        }
+      } catch { /* ignore storage errors */ }
+    }
+
+    if ("BroadcastChannel" in window) {
+      const bc = new BroadcastChannel(CHANNEL_NAME);
+      bc.onmessage = (ev) => {
+        if (ev.data && ev.data.type === "G12_TO_ALUMNI") {
+          ingestSyncedG12Payload(ev.data.payload);
+        }
+      };
+    }
+
     // --- Tabs ---
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -623,6 +958,403 @@
         $(btn.dataset.tab).classList.add("active");
         if (btn.dataset.tab === "tab-analytics") renderAnalytics();
       });
+    });
+
+    // --- Form Submission (Create / Update) ---
+    $("alumni-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const editId = $("edit-id").value;
+      const status = $("f-status").value;
+      const existing = editId ? ALUMNI.find((a) => a.id === editId) : null;
+      const history = existing ? [...existing.history] : [];
+
+      if (existing) {
+        history.push({
+          timestamp: new Date().toISOString(),
+          action: "Admin/Staff Edit",
+          snapshot: {
+            status: existing.status,
+            role: existing.role,
+            institution: existing.institution,
+            location: existing.location,
+            alignment: existing.alignment
+          }
+        });
+      }
+
+      const rec = normalizeRecord({
+        id: editId || undefined,
+        tracerToken: $("f-token").value || (existing && existing.tracerToken) || generateTracerToken($("f-batch").value),
+        name: $("f-name").value.trim(),
+        lrn: $("f-lrn").value.trim(),
+        batch: $("f-batch").value,
+        sex: $("f-sex").value,
+        track: $("f-track").value,
+        status,
+        email: $("f-email").value.trim(),
+        mobile: $("f-mobile").value.trim(),
+        social: $("f-social").value.trim(),
+        role: $("f-role").value.trim(),
+        institution: $("f-inst").value.trim(),
+        location: $("f-loc").value,
+        alignment: $("f-align").value,
+        income: $("f-income").value,
+        message: $("f-msg").value.trim(),
+        autoEnrolledG12: existing ? existing.autoEnrolledG12 : (status === "Graduating / Pending Tracer Update"),
+        needsFollowUp: status === "Graduating / Pending Tracer Update",
+        history,
+        updatedAt: new Date().toISOString().slice(0, 10)
+      });
+
+      if (editId) {
+        const idx = ALUMNI.findIndex((a) => a.id === editId);
+        if (idx >= 0) ALUMNI[idx] = rec;
+        toast("✓ Alumni record updated with revision log!");
+      } else {
+        ALUMNI.unshift(rec);
+        toast("✓ Alumni record saved to localStorage!");
+      }
+
+      saveAlumni();
+      resetForm();
+      renderAll();
+    });
+
+    function resetForm() {
+      $("alumni-form").reset();
+      $("edit-id").value = "";
+      $("f-token").value = "";
+      $("form-heading").textContent = "Graduate Profile & Tracer Survey";
+      $("btn-submit-alumni").textContent = "💾 Submit Alumni Record";
+      $("btn-cancel-edit").hidden = true;
+    }
+    $("btn-cancel-edit").addEventListener("click", resetForm);
+
+    function startEdit(id) {
+      const a = ALUMNI.find((x) => x.id === id);
+      if (!a) return;
+      $("edit-id").value = a.id;
+      $("f-token").value = a.tracerToken || "";
+      $("f-name").value = a.name || "";
+      $("f-lrn").value = a.lrn || "";
+      $("f-batch").value = a.batch || "";
+      $("f-sex").value = a.sex || "";
+      $("f-track").value = a.track || "";
+      $("f-status").value = a.status || "";
+      $("f-email").value = a.email || "";
+      $("f-mobile").value = a.mobile || "";
+      $("f-social").value = a.social || "";
+      $("f-role").value = a.role || "";
+      $("f-inst").value = a.institution || "";
+      $("f-loc").value = a.location || "";
+      $("f-align").value = a.alignment || "";
+      $("f-income").value = a.income || "";
+      $("f-msg").value = a.message || "";
+      $("f-consent").checked = true;
+      $("form-heading").textContent = `Editing Profile: ${a.name} (${a.tracerToken})`;
+      $("btn-submit-alumni").textContent = "💾 Update Alumni Record";
+      $("btn-cancel-edit").hidden = false;
+      document.querySelector('[data-tab="tab-form"]').click();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function deleteRecord(id) {
+      const a = ALUMNI.find((x) => x.id === id);
+      if (!a) return;
+      if (!confirm(`Delete alumni record for "${a.name}"?`)) return;
+      ALUMNI = ALUMNI.filter((x) => x.id !== id);
+      saveAlumni();
+      renderAll();
+      toast("Record deleted.");
+    }
+
+    // --- Self-Service "Update My Profile" ---
+    function renderHistoryHtml(history) {
+      if (!history || !history.length) {
+        return `<p style="font-size:0.82rem; color:var(--muted);">No prior revisions recorded yet.</p>`;
+      }
+      return history.slice().reverse().map((h) => {
+        const snap = h.snapshot || {};
+        return `<div style="padding:9px 12px; border:1px solid var(--border); border-radius:8px; background:#fff; margin-bottom:8px; font-size:0.8rem;">
+          <div style="display:flex; justify-content:space-between; font-weight:700; color:var(--primary-dark);">
+            <span>${esc(h.action || "Update")}</span>
+            <span>${esc(String(h.timestamp || "").replace("T", " ").slice(0, 19))}</span>
+          </div>
+          <div style="color:var(--muted); margin-top:3px;">
+            Previous: Status = <strong>${esc(snap.status || "—")}</strong> • Role = ${esc(snap.role || "—")} • Institution = ${esc(snap.institution || "—")} • Location = ${esc(snap.location || "—")}
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function openHistoryModal(id) {
+      const a = ALUMNI.find((x) => x.id === id);
+      if (!a) return;
+      $("history-modal-title").textContent = `Revision History — ${a.name}`;
+      $("history-modal-sub").textContent = `LRN: ${a.lrn || "—"} • Token: ${a.tracerToken} • Batch ${a.batch}`;
+      $("history-modal-body").innerHTML = renderHistoryHtml(a.history);
+      $("history-modal").classList.add("open");
+    }
+    $("btn-close-history-modal").addEventListener("click", () => $("history-modal").classList.remove("open"));
+
+    function loadIntoSelfUpdate(record) {
+      ACTIVE_SELF_RECORD = record;
+      $("su-id").value = record.id;
+      $("su-banner-name").textContent = `${record.name} (${record.tracerToken})`;
+      $("su-banner-meta").textContent = `LRN: ${record.lrn || "—"} • Batch ${record.batch} • ${record.track} • Last Updated: ${record.updatedAt}`;
+      $("su-status").value = record.status === "Graduating / Pending Tracer Update" ? "Higher Education / College" : record.status;
+      $("su-email").value = record.email || "";
+      $("su-mobile").value = record.mobile || "";
+      $("su-social").value = record.social || "";
+      $("su-role").value = record.role || "";
+      $("su-inst").value = record.institution || "";
+      $("su-loc").value = record.location || "Nueva Vizcaya";
+      $("su-align").value = record.alignment === "Pending Evaluation" ? "Aligned" : (record.alignment || "Aligned");
+      $("su-income").value = record.income || "";
+      $("su-msg").value = record.message || "";
+      $("su-consent").checked = false;
+      $("su-history").innerHTML = renderHistoryHtml(record.history);
+      $("self-update-form").hidden = false;
+    }
+
+    function performSelfLookup(rawQuery) {
+      const q = String(rawQuery || $("lookup-query").value || "").trim().toLowerCase();
+      const box = $("lookup-results");
+      if (!q) {
+        box.innerHTML = `<p style="font-size:0.83rem; color:var(--warn);">Enter an LRN, Tracer Token, or Full Name to search.</p>`;
+        return;
+      }
+      const matches = ALUMNI.filter((a) =>
+        (a.lrn && a.lrn.toLowerCase() === q) ||
+        (a.tracerToken && a.tracerToken.toLowerCase() === q) ||
+        (a.name && a.name.toLowerCase().includes(q))
+      );
+      if (!matches.length) {
+        box.innerHTML = `<p style="font-size:0.83rem; color:var(--danger);">No alumni profile matched "<strong>${esc(q)}</strong>". Check your LRN or submit a new profile in the Tracer Survey Form.</p>`;
+        $("self-update-form").hidden = true;
+        return;
+      }
+      if (matches.length === 1) {
+        box.innerHTML = `<span class="badge b-ok">Profile Found — Ready to Update</span>`;
+        loadIntoSelfUpdate(matches[0]);
+      } else {
+        box.innerHTML = `<div style="font-size:0.82rem; font-weight:700; margin-bottom:6px;">Select your profile:</div>` +
+          matches.map((m) => `<button type="button" class="btn btn-outline btn-sm" style="margin:0 6px 6px 0;" onclick="selectSelfMatch('${esc(m.id)}')">${esc(m.name)} (Batch ${esc(m.batch)} • ${esc(m.tracerToken)})</button>`).join("");
+      }
+    }
+
+    function selectSelfMatch(id) {
+      const rec = ALUMNI.find((a) => a.id === id);
+      if (rec) loadIntoSelfUpdate(rec);
+    }
+
+    $("btn-lookup-alumni").addEventListener("click", () => performSelfLookup());
+    $("lookup-query").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); performSelfLookup(); }
+    });
+
+    $("self-update-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const id = $("su-id").value;
+      const idx = ALUMNI.findIndex((a) => a.id === id);
+      if (idx < 0) return;
+      const prev = ALUMNI[idx];
+      const nextHistory = [...(prev.history || []), {
+        timestamp: new Date().toISOString(),
+        action: "Self-Service Alumni Update",
+        snapshot: {
+          status: prev.status,
+          role: prev.role,
+          institution: prev.institution,
+          location: prev.location,
+          alignment: prev.alignment
+        }
+      }];
+      const updated = normalizeRecord({
+        ...prev,
+        status: $("su-status").value,
+        email: $("su-email").value.trim(),
+        mobile: $("su-mobile").value.trim(),
+        social: $("su-social").value.trim(),
+        role: $("su-role").value.trim(),
+        institution: $("su-inst").value.trim(),
+        location: $("su-loc").value,
+        alignment: $("su-align").value,
+        income: $("su-income").value,
+        message: $("su-msg").value.trim(),
+        needsFollowUp: $("su-status").value === "Graduating / Pending Tracer Update",
+        history: nextHistory,
+        updatedAt: new Date().toISOString().slice(0, 10)
+      });
+      ALUMNI[idx] = updated;
+      saveAlumni();
+      renderAll();
+      loadIntoSelfUpdate(updated);
+      toast("✓ Profile updated & revision snapshot saved!");
+    });
+
+    // --- Shareable Link & QR Modal ---
+    function buildShareUrl(record) {
+      const base = window.location.href.split("#")[0].split("?")[0];
+      if (record && record.tracerToken) {
+        return `${base}?token=${encodeURIComponent(record.tracerToken)}`;
+      }
+      return `${base}#update=lookup`;
+    }
+
+    function openShareModal(record) {
+      const url = buildShareUrl(record);
+      $("share-url-input").value = url;
+      $("share-qr-img").src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
+      $("share-modal").classList.add("open");
+    }
+    $("btn-open-share-modal").addEventListener("click", () => openShareModal(ACTIVE_SELF_RECORD));
+    $("btn-su-share").addEventListener("click", () => openShareModal(ACTIVE_SELF_RECORD));
+    $("btn-close-share-modal").addEventListener("click", () => $("share-modal").classList.remove("open"));
+    $("btn-copy-share-url").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText($("share-url-input").value);
+        toast("✓ Update link copied!");
+      } catch {
+        $("share-url-input").select();
+        document.execCommand("copy");
+        toast("✓ Update link copied!");
+      }
+    });
+
+    // --- Grade 12 Auto-Enrollment / Promotion Modal ---
+    const DEFAULT_G12_ROSTER = [
+      { lrn: "104142260001", name: "Andrea Nicole Castillo", sex: "Female", track: "Academic - STEM" },
+      { lrn: "104142260002", name: "Miguel Angelo Torres", sex: "Male", track: "Tech-Pro - Agri-Crop" },
+      { lrn: "104142260003", name: "Clarissa Mae Navarro", sex: "Female", track: "Academic - ABM" },
+      { lrn: "104142260004", name: "Roderick James Cruz", sex: "Male", track: "Tech-Pro - Automotive" },
+      { lrn: "104142260005", name: "Bianca Marie Morales", sex: "Female", track: "Academic - HUMSS" },
+      { lrn: "104142260006", name: "Jerome Andrei Reyes", sex: "Male", track: "Tech-Pro - ICT" }
+    ];
+
+    function renderPromoteTable() {
+      const tb = $("promote-tbody");
+      if (!PROMOTE_CANDIDATES.length) {
+        tb.innerHTML = `<tr><td colspan="5" class="empty-state">No Grade 12 candidates in this source.</td></tr>`;
+        return;
+      }
+      tb.innerHTML = PROMOTE_CANDIDATES.map((c, i) => `
+        <tr>
+          <td><input type="checkbox" class="pr-chk" data-idx="${i}" checked /></td>
+          <td>${esc(c.lrn || "—")}</td>
+          <td><strong>${esc(c.name)}</strong></td>
+          <td>${esc(c.sex || "Unspecified")}</td>
+          <td>${esc(c.track || "Other")}</td>
+        </tr>
+      `).join("");
+    }
+
+    function openPromoteModal() {
+      $("pr-source").value = "sample";
+      PROMOTE_CANDIDATES = DEFAULT_G12_ROSTER.map((x) => ({ ...x }));
+      renderPromoteTable();
+      $("promote-modal").classList.add("open");
+    }
+
+    $("btn-open-promote-modal").addEventListener("click", openPromoteModal);
+    $("btn-form-promote").addEventListener("click", openPromoteModal);
+    $("btn-dir-promote").addEventListener("click", openPromoteModal);
+    $("btn-close-promote-modal").addEventListener("click", () => $("promote-modal").classList.remove("open"));
+    $("pr-check-all").addEventListener("change", (e) => {
+      document.querySelectorAll(".pr-chk").forEach((c) => { c.checked = e.target.checked; });
+    });
+
+    $("pr-source").addEventListener("change", (e) => {
+      if (e.target.value === "sample") {
+        PROMOTE_CANDIDATES = DEFAULT_G12_ROSTER.map((x) => ({ ...x }));
+      } else if (e.target.value === "sync") {
+        try {
+          const raw = JSON.parse(localStorage.getItem(SYNC_KEY_G12_TO_ALUMNI) || "null");
+          PROMOTE_CANDIDATES = (raw && Array.isArray(raw.students)) ? raw.students : [];
+        } catch { PROMOTE_CANDIDATES = []; }
+      }
+      renderPromoteTable();
+    });
+
+    $("pr-file").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: "array" });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+          PROMOTE_CANDIDATES = rows.map((r) => {
+            const pick = (keys) => {
+              for (const k of Object.keys(r)) {
+                if (keys.some((re) => re.test(k.toLowerCase()))) return String(r[k]).trim();
+              }
+              return "";
+            };
+            return {
+              lrn: pick([/lrn/]),
+              name: pick([/full\s*name|^name$|learner|student/]),
+              sex: pick([/sex|gender/]) || "Unspecified",
+              track: pick([/track|strand|pathway/]) || "Other"
+            };
+          }).filter((x) => x.name || x.lrn);
+          $("pr-source").value = "file";
+          renderPromoteTable();
+          toast(`Loaded ${PROMOTE_CANDIDATES.length} Grade 12 candidates.`);
+        } catch (err) {
+          alert("Could not parse roster: " + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    $("btn-confirm-promote").addEventListener("click", () => {
+      const batch = $("pr-batch").value.trim() || "2026";
+      const checkedIndices = Array.from(document.querySelectorAll(".pr-chk:checked")).map((c) => Number(c.dataset.idx));
+      if (!checkedIndices.length) return toast("Select at least one Grade 12 learner.");
+      let added = 0;
+      checkedIndices.forEach((idx) => {
+        const c = PROMOTE_CANDIDATES[idx];
+        if (!c) return;
+        const dup = ALUMNI.some((a) => (c.lrn && a.lrn === c.lrn) || (c.name && a.name.toLowerCase() === c.name.toLowerCase() && a.batch === batch));
+        if (dup) return;
+        ALUMNI.unshift(normalizeRecord({
+          name: c.name || `Learner ${c.lrn}`,
+          lrn: c.lrn,
+          batch,
+          sex: c.sex || "Unspecified",
+          track: c.track || "Other",
+          status: "Graduating / Pending Tracer Update",
+          alignment: "Pending Evaluation",
+          autoEnrolledG12: true,
+          needsFollowUp: true,
+          history: [{
+            timestamp: new Date().toISOString(),
+            action: "Auto-Enrolled Grade 12 Graduation Bridge",
+            snapshot: { status: "Graduating / Pending Tracer Update", batch }
+          }]
+        }));
+        added++;
+      });
+      saveAlumni();
+      renderAll();
+      $("promote-modal").classList.remove("open");
+      toast(`🎓 Auto-enrolled ${added} Grade 12 graduate(s) into Alumni Tracer!`);
+    });
+
+    // --- Follow-Up Filter Pills ---
+    $("pill-all").addEventListener("click", () => {
+      ONLY_FOLLOWUP = false;
+      $("pill-all").classList.add("active-pill");
+      $("pill-followup").classList.remove("active-pill");
+      renderDirectory();
+    });
+    $("pill-followup").addEventListener("click", () => {
+      ONLY_FOLLOWUP = true;
+      $("pill-followup").classList.add("active-pill");
+      $("pill-all").classList.remove("active-pill");
+      renderDirectory();
     });
 
     // --- Form Submission (Create / Update) ---
@@ -746,14 +1478,18 @@
       const fx = $("flt-sex").value;
       const fa = $("flt-align").value;
 
+      const followUpCount = ALUMNI.filter((a) => a.needsFollowUp || a.status === "Graduating / Pending Tracer Update").length;
+      $("followup-count-badge").textContent = followUpCount;
+
       const filtered = ALUMNI.filter((a) => {
+        if (ONLY_FOLLOWUP && !(a.needsFollowUp || a.status === "Graduating / Pending Tracer Update")) return false;
         if (fb && a.batch !== fb) return false;
         if (ft && a.track !== ft) return false;
         if (fs && a.status !== fs) return false;
         if (fx && a.sex !== fx) return false;
         if (fa && a.alignment !== fa) return false;
         if (q) {
-          const hay = `${a.name} ${a.lrn} ${a.role} ${a.institution} ${a.location} ${a.track}`.toLowerCase();
+          const hay = `${a.name} ${a.lrn} ${a.tracerToken} ${a.email} ${a.mobile} ${a.role} ${a.institution} ${a.location} ${a.track}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -765,22 +1501,24 @@
 
       const tb = $("directory-tbody");
       if (!filtered.length) {
-        tb.innerHTML = `<tr><td colspan="9" class="empty-state">No matching alumni records found. Submit a form or click <strong>⚡ Load Sample Alumni</strong> above.</td></tr>`;
+        tb.innerHTML = `<tr><td colspan="9" class="empty-state">No matching alumni records found. Submit a form, promote Grade 12, or click <strong>⚡ Load Sample Alumni</strong> above.</td></tr>`;
         return;
       }
 
       tb.innerHTML = filtered.map((a) => `
         <tr>
-          <td><strong>${esc(a.name)}</strong>${a.lrn ? `<div style="font-size:0.72rem;color:var(--muted);">LRN: ${esc(a.lrn)}</div>` : ""}</td>
+          <td><strong>${esc(a.name)}</strong>${a.lrn ? `<div style="font-size:0.72rem;color:var(--muted);">LRN: ${esc(a.lrn)}</div>` : ""}${a.autoEnrolledG12 ? `<span class="badge b-teal" style="margin-top:2px;">G12 Auto</span>` : ""}</td>
           <td>${esc(a.batch)}</td>
           <td>${esc(a.sex)}</td>
           <td>${esc(a.track)}</td>
-          <td><span class="badge b-info">${esc(a.status)}</span></td>
+          <td><span class="badge ${a.status === "Graduating / Pending Tracer Update" ? "b-warn" : "b-info"}">${esc(a.status)}</span></td>
+          <td style="font-size:0.75rem;"><div><strong>${esc(a.tracerToken || "—")}</strong></div><div>${esc(a.mobile || a.email || "No contact yet")}</div></td>
           <td>${esc(a.role || "—")}${a.institution ? `<div style="font-size:0.73rem;color:var(--muted);">${esc(a.institution)}</div>` : ""}</td>
           <td>${esc(a.location || "—")}</td>
           <td><span class="badge ${alignBadge(a.alignment)}">${esc(a.alignment || "—")}</span></td>
           <td class="no-print" style="white-space:nowrap;">
             <button type="button" class="btn btn-outline btn-sm" onclick="startEdit('${esc(a.id)}')">Edit</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openHistoryModal('${esc(a.id)}')">Log (${(a.history || []).length})</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="deleteRecord('${esc(a.id)}')">Del</button>
           </td>
         </tr>
@@ -970,17 +1708,23 @@
     // --- Excel / CSV Export ---
     function exportRows() {
       return ALUMNI.map((a) => ({
+        "Tracer Token": a.tracerToken,
         "Full Name": a.name,
         "LRN": a.lrn,
         "Batch Year": a.batch,
         "Sex": a.sex,
         "SHS Track / Strand": a.track,
         "Current Status": a.status,
+        "Email": a.email,
+        "Mobile": a.mobile,
+        "Social / LinkedIn": a.social,
         "Course / Job Title": a.role,
         "Company / School": a.institution,
         "Location": a.location,
         "Track Alignment": a.alignment,
         "Monthly Income": a.income,
+        "Needs Follow-Up": a.needsFollowUp ? "Yes" : "No",
+        "Revisions": (a.history || []).length,
         "Feedback / Message": a.message,
         "Last Updated": a.updatedAt
       }));
@@ -1051,6 +1795,7 @@
 
     loadData();
     renderAll();
+    checkUrlBridge();
   </script>
 </body>
 </html>
