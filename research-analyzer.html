@@ -182,6 +182,8 @@
     <div class="top-actions">
       <a href="enrollment-lis.html" class="btn btn-ghost">← LIS &amp; Career Desk</a>
       <button type="button" class="btn btn-white" id="btn-load-sample">⚡ Load Sample Dataset</button>
+      <button type="button" class="btn btn-ghost" id="btn-dl-word">📄 Download Word</button>
+      <button type="button" class="btn btn-ghost" id="btn-dl-excel">📊 Download Excel</button>
       <button type="button" class="btn btn-ghost" id="btn-copy-ch4">📋 Copy Chapter 4</button>
       <button type="button" class="btn btn-ghost" onclick="window.print()">🖨 Print / PDF</button>
     </div>
@@ -308,6 +310,7 @@
     let RAW_ROWS = [];
     let HEADERS = [];
     let DETECTED_GRADES = [];
+    let LAST_EXPORT = null;
 
     // --- File Upload & SheetJS Parsing ---
     const dropzone = $("dropzone");
@@ -662,6 +665,18 @@
         $("chart-cat1").innerHTML = "";
         $("nar-cat1").textContent = "—";
       }
+
+      LAST_EXPORT = {
+        title: $("opt-title").value.trim() || "Action Research Chapter 4",
+        grades: Array.from(selectedGrades),
+        alpha,
+        rows,
+        pairs,
+        demoMap,
+        byGrade,
+        mPre, mPost, mDiff, sdDiff, allPre, allPost,
+        catCol
+      };
     }
 
     function normalizeSex(v) {
@@ -670,6 +685,93 @@
       if (s.startsWith("f")) return "Female";
       return "Unspecified";
     }
+
+
+    // --- Download Word (.doc) ---
+    $("btn-dl-word").addEventListener("click", () => {
+      if ($("output-area").hidden) return alert("Load data and run the analysis first.");
+      const content = $("chapter4-content").innerHTML;
+      const wordHtml = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="utf-8" />
+  <title>Chapter 4</title>
+  <style>
+    body { font-family: "Times New Roman", serif; font-size: 11pt; line-height: 1.5; color: #000; }
+    h2, h3 { color: #000; margin-top: 14pt; margin-bottom: 6pt; }
+    .table-caption { font-weight: bold; margin-top: 12pt; margin-bottom: 4pt; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 10pt; font-size: 10pt; }
+    th, td { border-bottom: 1px solid #999; padding: 5pt 6pt; text-align: left; }
+    thead th { border-top: 1.5pt solid #000; border-bottom: 1pt solid #000; background: #f2f2f2; font-weight: bold; }
+    tbody tr:last-child td { border-bottom: 1.5pt solid #000; }
+    .num { text-align: right; }
+    .ctr { text-align: center; }
+    .total-row td { font-weight: bold; border-top: 1pt solid #000; }
+    .narrative { margin: 6pt 0 12pt; padding: 6pt 10pt; border-left: 3pt solid #0f4c81; background: #f8fafc; }
+    .bar-row, #chart-cat1 { display: none; }
+  </style>
+</head>
+<body>${content}</body>
+</html>`;
+      const blob = new Blob(["\ufeff", wordHtml], { type: "application/msword" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "SCPHS_Chapter4_Action_Research.doc";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    // --- Download Excel (.xlsx) ---
+    $("btn-dl-excel").addEventListener("click", () => {
+      if ($("output-area").hidden || !LAST_EXPORT) return alert("Load data and run the analysis first.");
+      const wb = XLSX.utils.book_new();
+      const { title, grades, alpha, rows, pairs, demoMap, byGrade, mPre, mPost, mDiff, sdDiff, allPre, allPost, catCol } = LAST_EXPORT;
+
+      // Sheet 1: Summary & Inferential
+      const summaryData = [
+        ["SCPHS Action Research & Statistical Analyzer"],
+        ["Title", title],
+        ["Selected Grades", grades.join(", ")],
+        ["Significance Level (alpha)", alpha],
+        ["Total Selected Respondents", rows.length],
+        ["Complete Pre/Post Pairs", pairs.length],
+        [],
+        ["Descriptive Summary", "Value"],
+        ["Pre-Test Mean", pairs.length ? Number(mPre.toFixed(4)) : ""],
+        ["Pre-Test SD", pairs.length ? Number(sd(allPre).toFixed(4)) : ""],
+        ["Post-Test Mean", pairs.length ? Number(mPost.toFixed(4)) : ""],
+        ["Post-Test SD", pairs.length ? Number(sd(allPost).toFixed(4)) : ""],
+        ["Mean Gain (Delta)", pairs.length ? Number(mDiff.toFixed(4)) : ""],
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryData), "Summary");
+
+      // Helper to convert HTML table element to sheet
+      const addTableSheet = (elId, sheetName) => {
+        const tbl = $(elId)?.querySelector("table");
+        if (tbl) {
+          const ws = XLSX.utils.table_to_sheet(tbl);
+          XLSX.utils.book_append_sheet(wb, ws, sheetName);
+        }
+      };
+      addTableSheet("tbl-demo", "1_Demographics");
+      addTableSheet("tbl-desc", "2_Descriptives");
+      addTableSheet("tbl-paired", "3_Paired_tTest");
+      addTableSheet("tbl-indep", "4_Indep_tTest");
+      addTableSheet("tbl-anova", "5_OneWay_ANOVA");
+      addTableSheet("tbl-cat1", "6_Category_Dist");
+
+      // Filtered Raw Data sheet
+      if (rows.length) {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Filtered_Raw_Data");
+      }
+
+      XLSX.writeFile(wb, "SCPHS_Chapter4_Statistics.xlsx");
+    });
 
     // --- Copy Chapter 4 to Clipboard ---
     $("btn-copy-ch4").addEventListener("click", async () => {
