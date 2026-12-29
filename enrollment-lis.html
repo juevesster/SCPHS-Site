@@ -401,6 +401,10 @@
 
     const $ = (id) => document.getElementById(id);
 
+    function formatLearnerName(name = "") {
+      return String(name || "Edit Learner").replace(/,\s*([A-Za-z])/g, ", $1").trim();
+    }
+
     function hasValidGwa(val) {
       if (val === null || val === undefined || val === "") return false;
       const n = Number(val);
@@ -601,7 +605,7 @@
           <tr>
             <td><input type="checkbox" class="row-chk" data-key="${esc(key)}" ${checked} /></td>
             <td>
-              <div class="learner-name">${esc(r.fullName || "(Unnamed)")}</div>
+              <div class="learner-name">${esc(formatLearnerName(r.fullName || "(Unnamed)"))}</div>
               <div class="learner-sub">LRN: ${esc(r.lrn || "PENDING")}</div>
             </td>
             <td>
@@ -657,13 +661,22 @@
         likertPostTest: rec?.likertPostTest || cached?.likertPostTest || null
       };
       row._careerRecord = merged;
+      if (normLrn) CAREER_CACHE.set(normLrn, merged);
+
+      if (ACTIVE_ROW && merged.careerTrack && !$("ed-careerTrack").value.trim()) {
+        $("ed-careerTrack").value = merged.careerTrack;
+      }
 
       if (!merged.riasecTop && !merged.careerGoal && !merged.careerTrack && !merged.recommendedCareers?.length) {
         topBadge.textContent = "Pending";
         detail.innerHTML = `<span class="badge b-amber">No Career Assessment Record Yet</span><br>
           <span style="font-size:0.78rem; color:#64748b;">Ask the learner to complete the 30-Item Career Check / RIASEC Profiler.</span>`;
         if (researchHost) {
-          renderEnrollmentResearchPanel(researchHost, { ...merged, lrn: row.lrn, learnerName: row.fullName });
+          renderEnrollmentResearchPanel(researchHost, {
+            ...merged,
+            lrn: row.lrn,
+            learnerName: formatLearnerName(row.fullName)
+          });
         }
         return;
       }
@@ -686,20 +699,21 @@
         renderEnrollmentResearchPanel(researchHost, {
           ...merged,
           lrn: row.lrn || merged.lrn || "",
-          learnerName: row.fullName || merged.learnerName || "",
+          learnerName: formatLearnerName(row.fullName || merged.learnerName || ""),
           careerGoal: row.careerGoal || merged.careerGoal || "",
-          careerTrack: row.careerTrack || merged.careerTrack || ""
+          careerTrack: merged.careerTrack || row.careerTrack || ""
         });
       }
     }
 
     async function openDrawer(row) {
       ACTIVE_ROW = row;
-      $("drawer-title").textContent = row.fullName || "Edit Learner";
+      const displayName = formatLearnerName(row.fullName || "Edit Learner");
+      $("drawer-title").textContent = displayName;
       $("drawer-meta").innerHTML = `<strong>LRN:</strong> ${esc(row.lrn || "PENDING")} • <strong>Class:</strong> ${esc(row.classLabel)} • <strong>SY:</strong> ${esc(row.schoolYear)}`;
-      $("ed-careerGoal").value = row.careerGoal || "";
-      $("ed-careerTrack").value = row.careerTrack || "";
-      $("ed-careerInterp").value = row.careerInterpretation || "";
+      $("ed-careerGoal").value = row.careerGoal || row._careerRecord?.careerGoal || "";
+      $("ed-careerTrack").value = row.careerTrack || row._careerRecord?.careerTrack || "";
+      $("ed-careerInterp").value = row.careerInterpretation || row._careerRecord?.careerInterpretation || "";
       $("ed-gwa").value = hasValidGwa(row.gwa) ? row.gwa : "";
       $("ed-ecr").value = row.ecrStanding || "";
       $("ed-report").value = row.reportingStatus || "Reported";
@@ -927,14 +941,18 @@
       const csvLines = [headers.join(",")];
       rows.forEach((r) => {
         const rec = r._careerRecord || r;
-        const cmp = buildCareerResearchComparison({ ...rec, lrn: r.lrn, learnerName: r.fullName });
+        const cmp = buildCareerResearchComparison({
+          ...rec,
+          lrn: r.lrn,
+          learnerName: formatLearnerName(r.fullName)
+        });
         const preConf = cmp.pre?.confidenceMean != null ? cmp.pre.confidenceMean.toFixed(2) : "";
         const postConf = cmp.post?.confidenceMean != null ? cmp.post.confidenceMean.toFixed(2) : "";
         const gain = cmp.delta.confidence != null ? cmp.delta.confidence.toFixed(2) : "";
         const miStr = Array.isArray(r.miTop) ? r.miTop.join("; ") : (r.miTop || "");
         const recStr = Array.isArray(r.recommendedCareers) ? r.recommendedCareers.join("; ") : "";
         const vals = [
-          r.lrn, r.fullName, r.level, r.classLabel, r.schoolYear,
+          r.lrn, formatLearnerName(r.fullName), r.level, r.classLabel, r.schoolYear,
           r.careerGoal, r.careerTrack, r.riasecTop, miStr,
           preConf, postConf, gain, cmp.stabilityStatus,
           recStr, r.careerInterpretation,
