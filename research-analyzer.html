@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Action Research &amp; Statistical Analyzer — SCPHS Portal</title>
+  <!-- SheetJS for direct Excel (.xlsx, .xls) and CSV import -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f4c81;
+      --primary-dark: #0a365d;
+      --accent: #2563eb;
+      --teal: #0f766e;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --success: #15803d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.16);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { height: 42px; width: auto; }
+    .brand h1 { margin: 0; font-size: 1.08rem; font-weight: 800; letter-spacing: 0.01em; }
+    .brand p { margin: 2px 0 0; font-size: 0.78rem; opacity: 0.88; }
+    .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 8px; border: 1px solid transparent;
+      font-size: 0.82rem; font-weight: 700; cursor: pointer; text-decoration: none;
+      transition: 0.15s ease; font-family: inherit;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-white { background: #fff; color: var(--primary); }
+    .btn-white:hover { background: #eff6ff; }
+    .btn-ghost { background: rgba(255,255,255,0.14); color: #fff; border-color: rgba(255,255,255,0.28); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.24); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-teal { background: var(--teal); color: #fff; }
+    .btn-teal:hover { background: #115e59; }
+    .btn-outline { background: #fff; color: var(--primary); border-color: #cbd5e1; }
+    .btn-outline:hover { border-color: var(--primary); background: #f8fafc; }
+
+    .shell { max-width: 1320px; margin: 0 auto; padding: 18px 16px 60px; }
+
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(15,23,42,0.04);
+    }
+    .panel h2 {
+      margin: 0 0 6px; font-size: 1.05rem; color: var(--primary-dark);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .sub { margin: 0 0 14px; font-size: 0.84rem; color: var(--muted); }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed #93c5fd; background: #eff6ff; border-radius: 12px;
+      padding: 24px 18px; text-align: center; cursor: pointer; transition: 0.15s;
+    }
+    .dropzone:hover, .dropzone.drag { background: #dbeafe; border-color: var(--accent); }
+    .dropzone strong { color: var(--primary); font-size: 0.96rem; }
+    .dropzone p { margin: 6px 0 0; font-size: 0.8rem; color: var(--muted); }
+
+    /* Grids & Form Controls */
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .field label {
+      display: block; font-size: 0.72rem; font-weight: 800; text-transform: uppercase;
+      color: var(--primary); margin-bottom: 4px; letter-spacing: 0.03em;
+    }
+    .field select, .field input[type="text"], .field input[type="number"] {
+      width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 0.85rem; background: #fff; font-family: inherit;
+    }
+
+    .grade-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .grade-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc;
+      font-size: 0.82rem; font-weight: 700; cursor: pointer; user-select: none;
+    }
+    .grade-pill input { accent-color: var(--primary); margin: 0; }
+    .grade-pill.active { background: #dbeafe; border-color: var(--accent); color: var(--primary-dark); }
+
+    /* KPIs */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi {
+      background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--primary);
+      border-radius: 10px; padding: 12px 14px;
+    }
+    .kpi.teal { border-left-color: var(--teal); }
+    .kpi.ok { border-left-color: var(--success); }
+    .kpi.warn { border-left-color: var(--warn); }
+    .kpi-label { font-size: 0.7rem; text-transform: uppercase; font-weight: 800; color: var(--muted); }
+    .kpi-val { font-size: 1.45rem; font-weight: 800; color: var(--text); margin-top: 2px; }
+    .kpi-sub { font-size: 0.74rem; color: var(--muted); }
+
+    /* Chapter 4 Tables */
+    .table-wrap { overflow-x: auto; margin: 10px 0 18px; }
+    table.apa {
+      width: 100%; border-collapse: collapse; font-size: 0.83rem; background: #fff;
+      border-top: 2px solid #0f172a; border-bottom: 2px solid #0f172a;
+    }
+    table.apa thead th {
+      text-align: left; padding: 8px 10px; font-weight: 800; color: #0f172a;
+      border-bottom: 1px solid #0f172a; background: #f8fafc; white-space: nowrap;
+    }
+    table.apa thead th.num, table.apa tbody td.num { text-align: right; }
+    table.apa thead th.ctr, table.apa tbody td.ctr { text-align: center; }
+    table.apa tbody td { padding: 7px 10px; border-bottom: 1px solid #e2e8f0; }
+    table.apa tbody tr:last-child td { border-bottom: none; }
+    table.apa tbody tr.total-row td { font-weight: 800; background: #f8fafc; border-top: 1px solid #475569; }
+    .table-caption { font-size: 0.84rem; font-weight: 800; color: var(--primary-dark); margin: 14px 0 4px; }
+
+    .narrative {
+      background: #f8fafc; border-left: 4px solid var(--accent); padding: 12px 15px;
+      border-radius: 0 8px 8px 0; font-size: 0.88rem; color: #1e293b; margin: 8px 0 18px;
+    }
+    .badge {
+      display: inline-flex; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;
+    }
+    .b-ok { background: #dcfce7; color: #166534; }
+    .b-warn { background: #fef3c7; color: #92400e; }
+    .b-info { background: #dbeafe; color: #1e40af; }
+
+    .status-bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 10px; margin-top: 10px; font-size: 0.82rem; color: var(--muted);
+    }
+
+    /* Bar chart */
+    .bar-row { margin-bottom: 7px; }
+    .bar-lbl { display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 700; margin-bottom: 2px; }
+    .bar-track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--primary); border-radius: 999px; }
+
+    @media print {
+      .topbar, .no-print { display: none !important; }
+      body { background: #fff; }
+      .panel { border: none; box-shadow: none; padding: 0; margin-bottom: 18px; }
+      .shell { padding: 0; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/images/deped-logo.png" alt="DepEd Logo" onerror="this.style.display='none'">
+      <div>
+        <h1>SCPHS Action Research &amp; Statistical Analyzer</h1>
+        <p>Excel / CSV Importer • Descriptive &amp; Inferential Statistics • Auto-Generated Chapter 4</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a href="enrollment-lis.html" class="btn btn-ghost">← LIS &amp; Career Desk</a>
+      <button type="button" class="btn btn-white" id="btn-load-sample">⚡ Load Sample Dataset</button>
+      <button type="button" class="btn btn-ghost" id="btn-copy-ch4">📋 Copy Chapter 4</button>
+      <button type="button" class="btn btn-ghost" onclick="window.print()">🖨 Print / PDF</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Step 1: Import Excel / CSV -->
+    <section class="panel no-print">
+      <h2>1. Import Research Dataset (Excel or CSV)</h2>
+      <p class="sub">Upload any <strong>.xlsx</strong>, <strong>.xls</strong>, or <strong>.csv</strong> file—such as your <em>Export LIS CSV</em> from <code>enrollment-lis.html</code>, an SF1 roster, or a custom pre/post-test sheet. All computations run locally in your browser.</p>
+
+      <div class="dropzone" id="dropzone">
+        <strong>📂 Drag &amp; Drop Excel (.xlsx / .xls) or CSV File Here — or Click to Browse</strong>
+        <p>Supports multi-sheet Excel workbooks, SCPHS Career Check exports, and general teacher Action Research datasets.</p>
+        <input type="file" id="file-input" accept=".xlsx,.xls,.csv" hidden />
+      </div>
+
+      <div class="status-bar">
+        <span id="import-status">No file loaded yet. Upload a spreadsheet or click <strong>Load Sample Dataset</strong> above.</span>
+        <div style="display:flex; gap:8px; align-items:center;" id="sheet-picker-wrap" hidden>
+          <label for="sheet-select" style="font-weight:700; color:var(--primary);">Sheet:</label>
+          <select id="sheet-select" style="padding:5px 8px; border-radius:6px; border:1px solid #cbd5e1;"></select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 2: Cohort & Column Mapping -->
+    <section class="panel no-print" id="config-panel" hidden>
+      <h2>2. Select Grade Levels &amp; Map Columns</h2>
+      <p class="sub">Choose which grade levels belong in your study (default: <strong>Grades 10, 11, &amp; 12</strong> for the current Career Portal Action Research; toggle Grades 7–9 anytime for future studies).</p>
+
+      <div style="margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <label style="font-size:0.72rem; font-weight:800; text-transform:uppercase; color:var(--primary);">Included Grade Levels</label>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-outline" style="padding:4px 9px; font-size:0.74rem;" id="btn-preset-g10-12">Grades 10–12 (Proposal)</button>
+            <button type="button" class="btn btn-outline" style="padding:4px 9px; font-size:0.74rem;" id="btn-preset-g7-9">Grades 7–9</button>
+            <button type="button" class="btn btn-outline" style="padding:4px 9px; font-size:0.74rem;" id="btn-preset-all">All Grades</button>
+          </div>
+        </div>
+        <div class="grade-pills" id="grade-pills"></div>
+      </div>
+
+      <div class="grid-3">
+        <div class="field"><label>Grade / Section Column</label><select id="col-grade"></select></div>
+        <div class="field"><label>Sex / Gender Column (Optional)</label><select id="col-sex"></select></div>
+        <div class="field"><label>Pre-Test Score (Numeric)</label><select id="col-pre"></select></div>
+        <div class="field"><label>Post-Test Score (Numeric)</label><select id="col-post"></select></div>
+        <div class="field"><label>Category / RIASEC / Exit Column</label><select id="col-riasec"></select></div>
+        <div class="field"><label>Track / Strand / Secondary Category</label><select id="col-track"></select></div>
+      </div>
+
+      <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <div class="field" style="min-width:140px;">
+          <label>Significance Level (α)</label>
+          <select id="opt-alpha">
+            <option value="0.05" selected>0.05 (Standard)</option>
+            <option value="0.01">0.01 (Strict)</option>
+          </select>
+        </div>
+        <div class="field" style="flex:1; min-width:220px;">
+          <label>Research Title (for Chapter 4 Header)</label>
+          <input type="text" id="opt-title" value="SCPHS CAREER CHECK PORTAL: Digital Career Assessment &amp; Enrollment Workflow" />
+        </div>
+        <button type="button" class="btn btn-teal" id="btn-run-analysis" style="margin-top:18px;">✨ Compute Statistics &amp; Build Chapter 4</button>
+      </div>
+    </section>
+
+    <!-- Step 3: Output Chapter 4 -->
+    <div id="output-area" hidden>
+      <div class="kpi-grid" id="kpi-row"></div>
+
+      <section class="panel" id="chapter4-content">
+        <h2 style="font-size:1.25rem; text-align:center; display:block; margin-bottom:2px;">CHAPTER 4</h2>
+        <p style="text-align:center; font-weight:800; color:var(--primary-dark); margin:0 0 4px;">PRESENTATION, ANALYSIS, AND INTERPRETATION OF DATA</p>
+        <p id="ch4-subtitle" style="text-align:center; font-size:0.82rem; color:var(--muted); margin:0 0 18px;"></p>
+
+        <h3>4.1 Demographic Profile of Respondents</h3>
+        <div class="table-caption">Table 1. Distribution of Respondents by Grade Level and Sex</div>
+        <div class="table-wrap" id="tbl-demo"></div>
+        <div class="narrative" id="nar-demo"></div>
+
+        <h3>4.2 Descriptive Statistics (Pre-Test vs. Post-Test)</h3>
+        <div class="table-caption">Table 2. Pre-Test and Post-Test Mean Scores, Standard Deviations, and Mean Gain by Grade Level</div>
+        <div class="table-wrap" id="tbl-desc"></div>
+        <div class="narrative" id="nar-desc"></div>
+
+        <h3>4.3 Inferential Statistics &amp; Hypothesis Testing</h3>
+        <div class="table-caption">Table 3. Paired-Samples <em>t</em>-Test (Pre-Test vs. Post-Test) and Effect Size</div>
+        <div class="table-wrap" id="tbl-paired"></div>
+        <div class="narrative" id="nar-paired"></div>
+
+        <div class="table-caption">Table 4. Sex-Disaggregated Comparison of Post-Test Scores (Independent-Samples <em>t</em>-Test)</div>
+        <div class="table-wrap" id="tbl-indep"></div>
+        <div class="narrative" id="nar-indep"></div>
+
+        <div class="table-caption">Table 5. Comparison of Mean Gains Across Selected Grade Levels (One-Way ANOVA)</div>
+        <div class="table-wrap" id="tbl-anova"></div>
+        <div class="narrative" id="nar-anova"></div>
+
+        <h3>4.4 Career Interest / Pathway Distribution</h3>
+        <div class="grid-2">
+          <div>
+            <div class="table-caption" id="cap-cat1">Table 6. Distribution of Dominant RIASEC / Category</div>
+            <div class="table-wrap" id="tbl-cat1"></div>
+          </div>
+          <div>
+            <div class="table-caption">Visual Distribution</div>
+            <div id="chart-cat1" style="padding:10px 4px;"></div>
+          </div>
+        </div>
+        <div class="narrative" id="nar-cat1"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[m]));
+
+    let WORKBOOK = null;
+    let RAW_ROWS = [];
+    let HEADERS = [];
+    let DETECTED_GRADES = [];
+
+    // --- File Upload & SheetJS Parsing ---
+    const dropzone = $("dropzone");
+    const fileInput = $("file-input");
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("drag"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("drag");
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files[0]) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = new Uint8Array(ev.target.result);
+          WORKBOOK = XLSX.read(data, { type: "array" });
+          const sheetNames = WORKBOOK.SheetNames;
+          const sheetSel = $("sheet-select");
+          sheetSel.innerHTML = sheetNames.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+          $("sheet-picker-wrap").hidden = sheetNames.length <= 1;
+          loadSheet(sheetNames[0], file.name);
+        } catch (err) {
+          alert("Could not parse file: " + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    $("sheet-select").addEventListener("change", (e) => loadSheet(e.target.value, "Selected Sheet"));
+
+    function loadSheet(sheetName, sourceLabel) {
+      const ws = WORKBOOK.Sheets[sheetName];
+      const json = XLSX.utils.sheet_to_json(ws, { defval: "" });
+      if (!json.length) {
+        $("import-status").textContent = "Sheet is empty.";
+        return;
+      }
+      RAW_ROWS = json;
+      HEADERS = Object.keys(json[0]);
+      $("import-status").innerHTML = `✅ Loaded <strong>${json.length}</strong> rows and <strong>${HEADERS.length}</strong> columns from <strong>${esc(sourceLabel)}</strong> (${esc(sheetName)}).`;
+      populateColumnSelectors();
+      buildGradePills();
+      $("config-panel").hidden = false;
+      runAnalysis();
+    }
+
+    // --- Smart Column Auto-Detection ---
+    function findCol(patterns) {
+      for (const p of patterns) {
+        const match = HEADERS.find((h) => p.test(h.toLowerCase()));
+        if (match) return match;
+      }
+      return "";
+    }
+
+    function populateColumnSelectors() {
+      const opts = ['<option value="">(None / Skip)</option>']
+        .concat(HEADERS.map((h) => `<option value="${esc(h)}">${esc(h)}</option>`)).join("");
+
+      const map = [
+        ["col-grade", [/grade|section|level|class/i]],
+        ["col-sex", [/sex|gender/i]],
+        ["col-pre", [/pre[-_\s]?test|pre[-_\s]?conf|^pre$/i]],
+        ["col-post", [/post[-_\s]?test|post[-_\s]?conf|^post$/i]],
+        ["col-riasec", [/riasec|exit|career.*goal|dominant|category/i]],
+        ["col-track", [/track|strand|pathway/i]]
+      ];
+      map.forEach(([id, pats]) => {
+        const el = $(id);
+        el.innerHTML = opts;
+        el.value = findCol(pats);
+      });
+    }
+
+    function normalizeGrade(val) {
+      const s = String(val ?? "").trim();
+      const m = s.match(/grade\s*(\d{1,2})|g\s*(\d{1,2})|(7|8|9|10|11|12)/i);
+      if (m) return `Grade ${m[1] || m[2] || m[3]}`;
+      return s || "Unspecified";
+    }
+
+    function buildGradePills() {
+      const gCol = $("col-grade").value;
+      const set = new Set();
+      RAW_ROWS.forEach((r) => set.add(gCol ? normalizeGrade(r[gCol]) : "All Learners"));
+      DETECTED_GRADES = Array.from(set).sort((a, b) => {
+        const na = parseInt(a.replace(/\D/g, ""), 10) || 99;
+        const nb = parseInt(b.replace(/\D/g, ""), 10) || 99;
+        return na - nb || a.localeCompare(b);
+      });
+
+      const has10to12 = DETECTED_GRADES.some((g) => /Grade (10|11|12)/.test(g));
+      $("grade-pills").innerHTML = DETECTED_GRADES.map((g) => {
+        const def = has10to12 ? /Grade (10|11|12)/.test(g) : true;
+        return `<label class="grade-pill ${def ? "active" : ""}">
+          <input type="checkbox" class="g-chk" value="${esc(g)}" ${def ? "checked" : ""} /> ${esc(g)}
+        </label>`;
+      }).join("");
+
+      document.querySelectorAll(".g-chk").forEach((chk) => {
+        chk.addEventListener("change", (e) => {
+          e.target.closest(".grade-pill").classList.toggle("active", e.target.checked);
+        });
+      });
+    }
+
+    $("col-grade").addEventListener("change", buildGradePills);
+    $("btn-preset-g10-12").addEventListener("click", () => setPreset((g) => /Grade (10|11|12)/.test(g)));
+    $("btn-preset-g7-9").addEventListener("click", () => setPreset((g) => /Grade (7|8|9)/.test(g)));
+    $("btn-preset-all").addEventListener("click", () => setPreset(() => true));
+
+    function setPreset(fn) {
+      document.querySelectorAll(".g-chk").forEach((chk) => {
+        chk.checked = fn(chk.value);
+        chk.closest(".grade-pill").classList.toggle("active", chk.checked);
+      });
+      runAnalysis();
+    }
+
+    // --- Pure JS Statistical Functions ---
+    const mean = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+    const sd = (arr) => {
+      if (arr.length < 2) return 0;
+      const m = mean(arr);
+      return Math.sqrt(arr.reduce((s, x) => s + (x - m) ** 2, 0) / (arr.length - 1));
+    };
+
+    function interpretLikert(m) {
+      if (m >= 4.21) return "Very High";
+      if (m >= 3.41) return "High";
+      if (m >= 2.61) return "Moderate";
+      if (m >= 1.81) return "Low";
+      return "Very Low";
+    }
+
+    function interpretCohen(d) {
+      const ad = Math.abs(d);
+      if (ad >= 0.80) return "Large Effect";
+      if (ad >= 0.50) return "Medium Effect";
+      if (ad >= 0.20) return "Small Effect";
+      return "Negligible";
+    }
+
+    // Regularized incomplete beta approximation for exact t and F p-values
+    function logGamma(z) {
+      const c = [76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];
+      let x = z, y = z, tmp = x + 5.5;
+      tmp -= (x + 0.5) * Math.log(tmp);
+      let ser = 1.000000000190015;
+      for (let j = 0; j < 6; j++) ser += c[j] / ++y;
+      return -tmp + Math.log(2.5066282746310005 * ser / x);
+    }
+
+    function betacf(a, b, x) {
+      const MAXIT = 100, EPS = 3e-7, FPMIN = 1e-30;
+      let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+      if (Math.abs(d) < FPMIN) d = FPMIN;
+      d = 1 / d;
+      let h = d;
+      for (let m = 1; m <= MAXIT; m++) {
+        let m2 = 2 * m;
+        let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+        d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+        c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+        d = 1 / d; h *= d * c;
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+        d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+        c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+        d = 1 / d;
+        let del = d * c; h *= del;
+        if (Math.abs(del - 1) < EPS) break;
+      }
+      return h;
+    }
+
+    function betai(a, b, x) {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      const bt = Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+      return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+    }
+
+    const tPValue = (t, df) => df > 0 ? betai(df / 2, 0.5, df / (df + t * t)) : 1;
+    const fPValue = (f, d1, d2) => (d1 > 0 && d2 > 0 && f >= 0) ? betai(d2 / 2, d1 / 2, d2 / (d2 + d1 * f)) : 1;
+    const fmtP = (p) => p < 0.001 ? "< .001" : p.toFixed(4);
+
+    // --- Core Analysis Runner ---
+    $("btn-run-analysis").addEventListener("click", runAnalysis);
+
+    function runAnalysis() {
+      const selectedGrades = new Set(Array.from(document.querySelectorAll(".g-chk:checked")).map((c) => c.value));
+      const gCol = $("col-grade").value;
+      const sCol = $("col-sex").value;
+      const preCol = $("col-pre").value;
+      const postCol = $("col-post").value;
+      const catCol = $("col-riasec").value;
+      const alpha = parseFloat($("opt-alpha").value) || 0.05;
+
+      const rows = RAW_ROWS.filter((r) => selectedGrades.has(gCol ? normalizeGrade(r[gCol]) : "All Learners"));
+      if (!rows.length) {
+        alert("No rows match the selected grade levels.");
+        return;
+      }
+
+      $("output-area").hidden = false;
+      $("ch4-subtitle").textContent = `${$("opt-title").value} • Selected Cohort: ${Array.from(selectedGrades).join(", ")} (n = ${rows.length}, α = ${alpha})`;
+
+      // Extract paired numeric values
+      const pairs = [];
+      rows.forEach((r) => {
+        const pre = preCol !== "" ? parseFloat(r[preCol]) : NaN;
+        const post = postCol !== "" ? parseFloat(r[postCol]) : NaN;
+        const sex = sCol ? normalizeSex(r[sCol]) : "Unspecified";
+        const grade = gCol ? normalizeGrade(r[gCol]) : "All Learners";
+        if (Number.isFinite(pre) && Number.isFinite(post)) {
+          pairs.push({ pre, post, diff: post - pre, sex, grade });
+        }
+      });
+
+      const allPre = pairs.map((p) => p.pre);
+      const allPost = pairs.map((p) => p.post);
+      const allDiff = pairs.map((p) => p.diff);
+      const mPre = mean(allPre), mPost = mean(allPost), mDiff = mean(allDiff);
+      const sdDiff = sd(allDiff);
+
+      // KPIs
+      $("kpi-row").innerHTML = `
+        <div class="kpi"><div class="kpi-label">Selected Respondents</div><div class="kpi-val">${rows.length}</div><div class="kpi-sub">${pairs.length} complete Pre/Post pairs</div></div>
+        <div class="kpi teal"><div class="kpi-label">Pre-Test Mean</div><div class="kpi-val">${pairs.length ? mPre.toFixed(2) : "—"}</div><div class="kpi-sub">${pairs.length ? interpretLikert(mPre) : "Map Pre column"}</div></div>
+        <div class="kpi ok"><div class="kpi-label">Post-Test Mean</div><div class="kpi-val">${pairs.length ? mPost.toFixed(2) : "—"}</div><div class="kpi-sub">${pairs.length ? interpretLikert(mPost) : "Map Post column"}</div></div>
+        <div class="kpi warn"><div class="kpi-label">Mean Gain (Δ)</div><div class="kpi-val">${pairs.length ? (mDiff >= 0 ? "+" : "") + mDiff.toFixed(2) : "—"}</div><div class="kpi-sub">${pairs.length && mPre > 0 ? ((mDiff / mPre) * 100).toFixed(1) + "% change" : "—"}</div></div>
+      `;
+
+      // 4.1 Demographic Table
+      const demoMap = new Map();
+      rows.forEach((r) => {
+        const g = gCol ? normalizeGrade(r[gCol]) : "All Learners";
+        const sx = sCol ? normalizeSex(r[sCol]) : "Unspecified";
+        if (!demoMap.has(g)) demoMap.set(g, { M: 0, F: 0, U: 0 });
+        const d = demoMap.get(g);
+        if (sx === "Male") d.M++; else if (sx === "Female") d.F++; else d.U++;
+      });
+      let tM = 0, tF = 0, tU = 0;
+      const demoRows = Array.from(demoMap.entries()).sort().map(([g, d]) => {
+        const tot = d.M + d.F + d.U;
+        tM += d.M; tF += d.F; tU += d.U;
+        return `<tr><td>${esc(g)}</td><td class="num">${d.M}</td><td class="num">${((d.M / tot) * 100).toFixed(1)}%</td><td class="num">${d.F}</td><td class="num">${((d.F / tot) * 100).toFixed(1)}%</td><td class="num"><strong>${tot}</strong></td><td class="num">${((tot / rows.length) * 100).toFixed(1)}%</td></tr>`;
+      }).join("");
+      $("tbl-demo").innerHTML = `<table class="apa"><thead><tr><th>Grade Level</th><th class="num">Male (f)</th><th class="num">Male (%)</th><th class="num">Female (f)</th><th class="num">Female (%)</th><th class="num">Total (f)</th><th class="num">Total (%)</th></tr></thead><tbody>${demoRows}<tr class="total-row"><td>Total</td><td class="num">${tM}</td><td class="num">${((tM / rows.length) * 100).toFixed(1)}%</td><td class="num">${tF}</td><td class="num">${((tF / rows.length) * 100).toFixed(1)}%</td><td class="num">${rows.length}</td><td class="num">100.0%</td></tr></tbody></table>`;
+      $("nar-demo").innerHTML = `<strong>Interpretation:</strong> A total of <strong>${rows.length}</strong> learners from <strong>${Array.from(demoMap.keys()).join(", ")}</strong> were included in the study, comprising <strong>${tM}</strong> males (${((tM / rows.length) * 100).toFixed(1)}%) and <strong>${tF}</strong> females (${((tF / rows.length) * 100).toFixed(1)}%).`;
+
+      // 4.2 Descriptive Table
+      const byGrade = new Map();
+      pairs.forEach((p) => {
+        if (!byGrade.has(p.grade)) byGrade.set(p.grade, []);
+        byGrade.get(p.grade).push(p);
+      });
+      const descRows = Array.from(byGrade.entries()).sort().map(([g, list]) => {
+        const gp = mean(list.map((x) => x.pre)), gsp = sd(list.map((x) => x.pre));
+        const gpo = mean(list.map((x) => x.post)), gspo = sd(list.map((x) => x.post));
+        const gd = gpo - gp;
+        return `<tr><td>${esc(g)}</td><td class="num">${list.length}</td><td class="num">${gp.toFixed(2)} ± ${gsp.toFixed(2)}</td><td class="num">${gpo.toFixed(2)} ± ${gspo.toFixed(2)}</td><td class="num">${gd >= 0 ? "+" : ""}${gd.toFixed(2)}</td><td class="ctr"><span class="badge b-info">${interpretLikert(gpo)}</span></td></tr>`;
+      }).join("");
+      $("tbl-desc").innerHTML = pairs.length
+        ? `<table class="apa"><thead><tr><th>Grade Level</th><th class="num">n</th><th class="num">Pre-Test (x̄ ± SD)</th><th class="num">Post-Test (x̄ ± SD)</th><th class="num">Mean Gain (Δ)</th><th class="ctr">Post Interpretation</th></tr></thead><tbody>${descRows}<tr class="total-row"><td>Overall</td><td class="num">${pairs.length}</td><td class="num">${mPre.toFixed(2)} ± ${sd(allPre).toFixed(2)}</td><td class="num">${mPost.toFixed(2)} ± ${sd(allPost).toFixed(2)}</td><td class="num">${mDiff >= 0 ? "+" : ""}${mDiff.toFixed(2)}</td><td class="ctr">${interpretLikert(mPost)}</td></tr></tbody></table>`
+        : `<p style="color:var(--muted); font-size:0.84rem;">Select valid numeric Pre-Test and Post-Test columns above to compute descriptive statistics.</p>`;
+      $("nar-desc").innerHTML = pairs.length
+        ? `<strong>Interpretation:</strong> Prior to the intervention, learners recorded an overall mean of <strong>${mPre.toFixed(2)}</strong> (<em>SD</em> = ${sd(allPre).toFixed(2)}, <em>${interpretLikert(mPre)}</em>). After using the portal, the post-test mean rose to <strong>${mPost.toFixed(2)}</strong> (<em>SD</em> = ${sd(allPost).toFixed(2)}, <em>${interpretLikert(mPost)}</em>), yielding a mean gain of <strong>${mDiff >= 0 ? "+" : ""}${mDiff.toFixed(2)}</strong>.`
+        : `Map Pre-Test and Post-Test numeric columns to generate the descriptive narrative.`;
+
+      // 4.3 Paired-Samples t-Test
+      if (pairs.length >= 2) {
+        const df = pairs.length - 1;
+        const se = sdDiff / Math.sqrt(pairs.length);
+        const tVal = se > 0 ? mDiff / se : 0;
+        const pVal = tPValue(tVal, df);
+        const cohenD = sdDiff > 0 ? mDiff / sdDiff : 0;
+        const sig = pVal < alpha;
+        $("tbl-paired").innerHTML = `<table class="apa"><thead><tr><th>Comparison</th><th class="num">Pre Mean</th><th class="num">Post Mean</th><th class="num">Mean Diff.</th><th class="num">t-value</th><th class="num">df</th><th class="num">p-value</th><th class="num">Cohen's d</th><th class="ctr">Decision (H₀)</th></tr></thead><tbody><tr><td>Pre-Test vs. Post-Test</td><td class="num">${mPre.toFixed(2)}</td><td class="num">${mPost.toFixed(2)}</td><td class="num">${mDiff >= 0 ? "+" : ""}${mDiff.toFixed(2)}</td><td class="num">${tVal.toFixed(3)}</td><td class="num">${df}</td><td class="num">${fmtP(pVal)}</td><td class="num">${cohenD.toFixed(2)} (${interpretCohen(cohenD)})</td><td class="ctr"><span class="badge ${sig ? "b-ok" : "b-warn"}">${sig ? "Reject H₀ (Significant)" : "Fail to Reject H₀"}</span></td></tr></tbody></table>`;
+        $("nar-paired").innerHTML = `<strong>Interpretation:</strong> A paired-samples <em>t</em>-test revealed a <strong>${sig ? "statistically significant" : "non-significant"}</strong> difference between pre-test (<em>M</em> = ${mPre.toFixed(2)}) and post-test (<em>M</em> = ${mPost.toFixed(2)}) scores, <em>t</em>(${df}) = ${tVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}, with a <strong>${interpretCohen(cohenD).toLowerCase()}</strong> (<em>d</em> = ${cohenD.toFixed(2)}). ${sig ? "Thus, the portal-integrated intervention significantly improved learner outcomes." : "No statistically significant change was detected at α = " + alpha + "."}`;
+      } else {
+        $("tbl-paired").innerHTML = `<p style="color:var(--muted); font-size:0.84rem;">At least 2 paired numeric rows are required for the paired-samples <em>t</em>-test.</p>`;
+        $("nar-paired").textContent = "—";
+      }
+
+      // 4.3b Independent-Samples t-Test (Male vs Female Post-Test)
+      const males = pairs.filter((p) => p.sex === "Male").map((p) => p.post);
+      const females = pairs.filter((p) => p.sex === "Female").map((p) => p.post);
+      if (males.length >= 2 && females.length >= 2) {
+        const m1 = mean(males), m2 = mean(females), v1 = sd(males) ** 2, v2 = sd(females) ** 2;
+        const df = males.length + females.length - 2;
+        const sp2 = ((males.length - 1) * v1 + (females.length - 1) * v2) / df;
+        const se = Math.sqrt(sp2 * (1 / males.length + 1 / females.length));
+        const tVal = se > 0 ? (m1 - m2) / se : 0;
+        const pVal = tPValue(tVal, df);
+        const sig = pVal < alpha;
+        $("tbl-indep").innerHTML = `<table class="apa"><thead><tr><th>Group</th><th class="num">n</th><th class="num">Post Mean</th><th class="num">SD</th><th class="num">t-value</th><th class="num">df</th><th class="num">p-value</th><th class="ctr">Decision (H₀)</th></tr></thead><tbody><tr><td>Male</td><td class="num">${males.length}</td><td class="num">${m1.toFixed(2)}</td><td class="num">${Math.sqrt(v1).toFixed(2)}</td><td class="num" rowspan="2" style="vertical-align:middle;">${tVal.toFixed(3)}</td><td class="num" rowspan="2" style="vertical-align:middle;">${df}</td><td class="num" rowspan="2" style="vertical-align:middle;">${fmtP(pVal)}</td><td class="ctr" rowspan="2" style="vertical-align:middle;"><span class="badge ${sig ? "b-ok" : "b-info"}">${sig ? "Significant" : "No Sig. Diff."}</span></td></tr><tr><td>Female</td><td class="num">${females.length}</td><td class="num">${m2.toFixed(2)}</td><td class="num">${Math.sqrt(v2).toFixed(2)}</td></tr></tbody></table>`;
+        $("nar-indep").innerHTML = `<strong>Interpretation:</strong> Comparing post-test scores between Male (<em>M</em> = ${m1.toFixed(2)}, <em>n</em> = ${males.length}) and Female (<em>M</em> = ${m2.toFixed(2)}, <em>n</em> = ${females.length}) learners showed <strong>${sig ? "a statistically significant difference" : "no statistically significant difference"}</strong>, <em>t</em>(${df}) = ${tVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}.`;
+      } else {
+        $("tbl-indep").innerHTML = `<p style="color:var(--muted); font-size:0.84rem;">Map a Sex column with at least 2 Male and 2 Female records to run the independent-samples <em>t</em>-test.</p>`;
+        $("nar-indep").textContent = "—";
+      }
+
+      // 4.3c One-Way ANOVA (Mean Gain across Grade Levels)
+      const groups = Array.from(byGrade.entries()).filter(([, list]) => list.length >= 2);
+      if (groups.length >= 2) {
+        const N = groups.reduce((s, [, l]) => s + l.length, 0);
+        const k = groups.length;
+        const grandM = mean(groups.flatMap(([, l]) => l.map((x) => x.diff)));
+        const ssBetween = groups.reduce((s, [, l]) => s + l.length * (mean(l.map((x) => x.diff)) - grandM) ** 2, 0);
+        const ssWithin = groups.reduce((s, [, l]) => {
+          const gm = mean(l.map((x) => x.diff));
+          return s + l.reduce((ss, x) => ss + (x.diff - gm) ** 2, 0);
+        }, 0);
+        const df1 = k - 1, df2 = N - k;
+        const msBetween = ssBetween / df1, msWithin = df2 > 0 ? ssWithin / df2 : 0;
+        const fVal = msWithin > 0 ? msBetween / msWithin : 0;
+        const pVal = fPValue(fVal, df1, df2);
+        const sig = pVal < alpha;
+        $("tbl-anova").innerHTML = `<table class="apa"><thead><tr><th>Source of Variation</th><th class="num">SS</th><th class="num">df</th><th class="num">MS</th><th class="num">F-value</th><th class="num">p-value</th><th class="ctr">Decision (H₀)</th></tr></thead><tbody><tr><td>Between Grade Levels</td><td class="num">${ssBetween.toFixed(3)}</td><td class="num">${df1}</td><td class="num">${msBetween.toFixed(3)}</td><td class="num">${fVal.toFixed(3)}</td><td class="num">${fmtP(pVal)}</td><td class="ctr"><span class="badge ${sig ? "b-ok" : "b-info"}">${sig ? "Significant" : "No Sig. Diff."}</span></td></tr><tr><td>Within Groups (Error)</td><td class="num">${ssWithin.toFixed(3)}</td><td class="num">${df2}</td><td class="num">${msWithin.toFixed(3)}</td><td></td><td></td><td></td></tr></tbody></table>`;
+        $("nar-anova").innerHTML = `<strong>Interpretation:</strong> One-Way ANOVA across <strong>${k}</strong> grade levels revealed <strong>${sig ? "a statistically significant difference" : "no statistically significant difference"}</strong> in mean gains, <em>F</em>(${df1}, ${df2}) = ${fVal.toFixed(3)}, <em>p</em> ${fmtP(pVal).startsWith("<") ? fmtP(pVal) : "= " + fmtP(pVal)}.`;
+      } else {
+        $("tbl-anova").innerHTML = `<p style="color:var(--muted); font-size:0.84rem;">Select at least 2 grade levels with 2+ paired records each to run One-Way ANOVA.</p>`;
+        $("nar-anova").textContent = "—";
+      }
+
+      // 4.4 Category / RIASEC Distribution
+      if (catCol) {
+        $("cap-cat1").textContent = `Table 6. Distribution of ${catCol}`;
+        const counts = new Map();
+        rows.forEach((r) => {
+          const val = String(r[catCol] ?? "").trim() || "(Unspecified)";
+          counts.set(val, (counts.get(val) || 0) + 1);
+        });
+        const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+        const topItem = sorted[0];
+        $("tbl-cat1").innerHTML = `<table class="apa"><thead><tr><th>${esc(catCol)}</th><th class="num">Frequency (f)</th><th class="num">Percentage (%)</th></tr></thead><tbody>${sorted.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v}</td><td class="num">${((v / rows.length) * 100).toFixed(1)}%</td></tr>`).join("")}<tr class="total-row"><td>Total</td><td class="num">${rows.length}</td><td class="num">100.0%</td></tr></tbody></table>`;
+        $("chart-cat1").innerHTML = sorted.slice(0, 8).map(([k, v]) => {
+          const pct = (v / rows.length) * 100;
+          return `<div class="bar-row"><div class="bar-lbl"><span>${esc(k)}</span><span>${v} (${pct.toFixed(1)}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
+        }).join("");
+        $("nar-cat1").innerHTML = `<strong>Interpretation:</strong> The most dominant category under <em>${esc(catCol)}</em> is <strong>${esc(topItem[0])}</strong> with <strong>${topItem[1]}</strong> learners (<strong>${((topItem[1] / rows.length) * 100).toFixed(1)}%</strong> of the selected cohort).`;
+      } else {
+        $("tbl-cat1").innerHTML = `<p style="color:var(--muted); font-size:0.84rem;">Map a Category / RIASEC / Exit column to display the distribution table.</p>`;
+        $("chart-cat1").innerHTML = "";
+        $("nar-cat1").textContent = "—";
+      }
+    }
+
+    function normalizeSex(v) {
+      const s = String(v ?? "").trim().toLowerCase();
+      if (s.startsWith("m")) return "Male";
+      if (s.startsWith("f")) return "Female";
+      return "Unspecified";
+    }
+
+    // --- Copy Chapter 4 to Clipboard ---
+    $("btn-copy-ch4").addEventListener("click", async () => {
+      if ($("output-area").hidden) return alert("Load data and run the analysis first.");
+      try {
+        await navigator.clipboard.writeText($("chapter4-content").innerText);
+        alert("✓ Chapter 4 copied! You can paste it directly into Microsoft Word or Google Docs.");
+      } catch {
+        alert("Select the Chapter 4 text and press Ctrl+C to copy.");
+      }
+    });
+
+    // --- Built-in Sample Dataset (Grades 10-12 Demo) ---
+    $("btn-load-sample").addEventListener("click", () => {
+      const sample = [];
+      const grades = [["Grade 10", 30], ["Grade 11", 28], ["Grade 12", 26]];
+      const riasecs = ["RS", "RI", "SI", "EC", "IA", "RC"];
+      const tracks = ["Tech-Pro (Automotive)", "Tech-Pro (ICT)", "Academic (STEM)", "Academic (HUMSS)", "Academic (ABM)"];
+      let seed = 42;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      grades.forEach(([g, n]) => {
+        for (let i = 0; i < n; i++) {
+          const sex = rnd() > 0.52 ? "Female" : "Male";
+          const pre = Number((2.6 + rnd() * 1.4).toFixed(2));
+          const post = Number(Math.min(5, pre + 0.45 + rnd() * 0.95).toFixed(2));
+          sample.push({
+            LRN: `104142${100000 + sample.length}`,
+            "Grade/Section": g,
+            Sex: sex,
+            "Pre-Test Conf": pre,
+            "Post-Test Conf": post,
+            "RIASEC Top": riasecs[Math.floor(rnd() * riasecs.length)],
+            "Track/Strand": tracks[Math.floor(rnd() * tracks.length)]
+          });
+        }
+      });
+      RAW_ROWS = sample;
+      HEADERS = Object.keys(sample[0]);
+      $("import-status").innerHTML = `✅ Loaded <strong>${sample.length}</strong> sample learners (Grades 10–12 demo). Upload your own Excel/CSV anytime.`;
+      populateColumnSelectors();
+      buildGradePills();
+      $("config-panel").hidden = false;
+      runAnalysis();
+    });
+  </script>
+</body>
+</html>
