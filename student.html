@@ -353,8 +353,8 @@
                 <circle class="fg" id="progressCircle" cx="70" cy="70" r="60"></circle>
               </svg>
               <div class="progress-text">
-                <span id="progressPercent">0%</span>
-                <span>Completed</span>
+              <span id="progressPercent">0%</span>
+              <span id="progressLabel">Graded</span>
               </div>
             </div>
           </div>
@@ -848,11 +848,22 @@
         avgSub.textContent = `No Term ${SELECTED_TERM} grades encoded yet`;
       }
 
-      const pct = overallAvg > 0 ? overallAvg : 0;
-      document.getElementById("progressPercent").textContent = pct + "%";
+      const totalSubjects = grades.length || termSubjects.length;
+      const pct = totalSubjects > 0 ? Math.round((validCount / totalSubjects) * 100) : 0;
+      const progressEl = document.getElementById("progressPercent");
+      if (progressEl) progressEl.textContent = `${pct}%`;
+
+      const labelEl = document.getElementById("progressLabel");
+      if (labelEl) {
+      labelEl.textContent = totalSubjects > 0 ? `${validCount}/${totalSubjects} Graded` : "No Subjects";
+      }
+
       const circle = document.getElementById("progressCircle");
-      circle.style.strokeDashoffset = 408 - (408 * pct / 100);
-    }
+      const circumference = 2 * Math.PI * 60; // ~376.99 for r="60"
+      if (circle) {
+      circle.style.strokeDasharray = circumference;
+      circle.style.strokeDashoffset = circumference - (circumference * pct) / 100;
+      }
 
     function attachProgramRealtime(classId) {
       if (unsubscribeProgramRealtime) {
