@@ -2,825 +2,969 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>QR &amp; GPS Attendance – SCPHS Portal</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>QR &amp; GPS Attendance Kiosk – SCPHS Portal</title>
   <meta name="theme-color" content="#0f4c81" />
   <link rel="manifest" href="./manifest.json" />
-  <script src="[https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js](https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js)"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
     :root {
-      --bg: #f1f5f9;
+      --bg: #eef4fa;
       --card: #ffffff;
       --primary: #0f4c81;
+      --primary-2: #1d4ed8;
+      --accent: #0f766e;
       --text: #0f172a;
       --muted: #64748b;
       --border: #cbd5e1;
       --ok: #15803d;
+      --ok-bg: #dcfce7;
       --warn: #b45309;
+      --warn-bg: #fef3c7;
       --err: #b91c1c;
+      --err-bg: #fee2e2;
+      --radius: 16px;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #dbeafe 0%, var(--bg) 48%, #e2e8f0 100%);
       color: var(--text);
+      min-height: 100dvh;
+      padding-bottom: calc(24px + env(safe-area-inset-bottom));
     }
+
+    /* Topbar */
     .topbar {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: linear-gradient(135deg, var(--primary), #1e3a8a);
+      z-index: 30;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
       color: #fff;
-      padding: 14px 16px;
+      padding: 12px 16px;
+      padding-top: calc(12px + env(safe-area-inset-top));
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+      gap: 10px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
     }
-    .topbar h1 { margin: 0; font-size: 1.05rem; font-weight: 800; }
-    .topbar a {
+    .brand h1 { margin: 0; font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; }
+    .brand .sub { font-size: 0.74rem; opacity: 0.88; font-weight: 600; }
+    .nav-btn {
       color: #fff;
       text-decoration: none;
-      font-size: 0.85rem;
-      font-weight: 700;
-      background: rgba(255,255,255,0.16);
+      font-size: 0.8rem;
+      font-weight: 800;
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.25);
       padding: 8px 12px;
-      border-radius: 8px;
+      border-radius: 10px;
       white-space: nowrap;
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
     }
-    .wrap { max-width: 680px; margin: 0 auto; padding: 14px; display: grid; gap: 12px; }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Mode & Identity Strip */
     .card {
       background: var(--card);
       border: 1px solid #e2e8f0;
-      border-radius: 14px;
+      border-radius: var(--radius);
       padding: 14px;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
     }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-    .pill {
+    .mode-switch {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 0.8rem;
+      padding: 10px 8px;
+      border-radius: 9px;
+      cursor: pointer;
+      min-height: 42px;
+    }
+    .mode-btn.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 2px 8px rgba(15,23,42,0.08);
+    }
+    .learner-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #f1f5f9;
+      font-size: 0.82rem;
+    }
+    .badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      font-size: 0.78rem;
-      font-weight: 800;
-      padding: 5px 10px;
+      gap: 5px;
+      padding: 4px 10px;
       border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
       background: #eff6ff;
       color: var(--primary);
     }
-    .pill.ok { background: #dcfce7; color: var(--ok); }
-    .pill.warn { background: #fef3c7; color: var(--warn); }
-    .pill.err { background: #fee2e2; color: var(--err); }
-    .mode-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
-    .mode-btn {
-      border: 1.5px solid var(--border);
-      background: #f8fafc;
-      color: var(--text);
+    .badge.ok { background: var(--ok-bg); color: var(--ok); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn); }
+    .badge.err { background: var(--err-bg); color: var(--err); }
+
+    /* Kiosk Stage Stepper */
+    .stage-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .stage-chip {
+      padding: 7px 6px;
       border-radius: 10px;
-      padding: 10px 8px;
-      font-size: 0.82rem;
+      background: #f1f5f9;
+      color: var(--muted);
+      font-size: 0.72rem;
       font-weight: 800;
-      cursor: pointer;
+      text-align: center;
+      border: 1px solid transparent;
     }
-    .mode-btn.active {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
+    .stage-chip.active {
+      background: #eff6ff;
+      color: var(--primary);
+      border-color: #93c5fd;
     }
-    .scanner-box {
+    .stage-chip.done {
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+
+    /* Camera Viewport */
+    .camera-shell {
       position: relative;
-      background: #0f172a;
-      border-radius: 12px;
+      background: #060b14;
+      border-radius: 14px;
       overflow: hidden;
-      min-height: 240px;
+      min-height: 270px;
+      aspect-ratio: 4 / 3;
+      max-height: 390px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
-    video { width: 100%; max-height: 320px; object-fit: cover; display: block; }
+    #reader { width: 100%; height: 100%; }
+    #reader video { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 14px; }
     .reticle {
       position: absolute;
-      width: 190px;
-      height: 190px;
-      border: 3px solid rgba(56, 189, 248, 0.9);
-      border-radius: 18px;
-      box-shadow: 0 0 0 999px rgba(15, 23, 42, 0.35);
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      width: 62%;
+      max-width: 230px;
+      aspect-ratio: 1 / 1;
+      border: 3px solid rgba(255,255,255,0.9);
+      border-radius: 22px;
+      box-shadow: 0 0 0 999px rgba(2, 6, 23, 0.35);
       pointer-events: none;
+      z-index: 4;
     }
-    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-    .controls-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
-    button.action {
+    .reticle.locked { border-color: #34d399; }
+    .stage-hud {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(6px);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    /* Controls */
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    button.btn, label.btn-file {
       border: none;
-      border-radius: 10px;
-      padding: 12px 10px;
+      border-radius: 12px;
+      padding: 12px 12px;
       font-size: 0.86rem;
       font-weight: 800;
       cursor: pointer;
+      min-height: 46px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
     }
     .btn-primary { background: var(--primary); color: #fff; }
-    .btn-secondary { background: #e2e8f0; color: var(--text); }
-    .btn-sync { background: #0f766e; color: #fff; }
-    .btn-danger-outline { background: #fee2e2; color: var(--err); border: 1px solid #fecaca; }
-    label { display: block; font-size: 0.78rem; font-weight: 800; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; }
-    input, select {
-      width: 100%;
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-soft { background: #e2e8f0; color: var(--text); }
+    .btn-warn { background: #d97706; color: #fff; }
+    .btn-err { background: #dc2626; color: #fff; }
+    label.btn-file input { display: none; }
+
+    /* Alerts & Telemetry */
+    .alert {
+      border-radius: 12px;
       padding: 10px 12px;
+      font-size: 0.83rem;
+      font-weight: 700;
+      line-height: 1.38;
+      margin-top: 8px;
+    }
+    .alert.info { background: #eff6ff; color: var(--primary); border: 1px solid #bfdbfe; }
+    .alert.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+    .alert.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+    .alert.err { background: var(--err-bg); color: var(--err); border: 1px solid #fecaca; }
+
+    details.manual-box {
+      margin-top: 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #f8fafc;
+    }
+    details summary {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--primary);
+      cursor: pointer;
+    }
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      padding: 11px 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
+      margin-top: 6px;
       background: #fff;
     }
-    .meta { font-size: 0.84rem; color: var(--muted); line-height: 1.45; }
-    .auto-summary {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
+    .meta { font-size: 0.8rem; color: var(--muted); }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .stat-box {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
-      font-size: 0.84rem;
-      display: none;
+      border-radius: 12px;
+      padding: 9px 8px;
+      text-align: center;
     }
-    .flag-banner {
-      margin-top: 8px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: #fef2f2;
-      border: 1px solid #fecaca;
-      color: var(--err);
-      font-size: 0.84rem;
-      font-weight: 700;
-      display: none;
-    }
-    .log-item {
+    .stat-val { font-size: 1.15rem; font-weight: 900; color: var(--primary); }
+    .stat-lbl { font-size: 0.68rem; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+
+    .queue-item {
       border: 1px solid #e2e8f0;
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 10px 12px;
       margin-top: 8px;
-      background: #f8fafc;
-      font-size: 0.84rem;
+      background: #fff;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
     }
-    .log-item.flagged {
-      border-color: #fecaca;
-      background: #fff5f5;
-    }
-    .status-msg {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 0.88rem;
-      font-weight: 700;
+    .queue-item.flagged { border-color: #fca5a5; background: #fff5f5; }
+
+    /* DTR-style Confirmation Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(4px);
       display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
       width: 100%;
-      text-align: left;
-      word-break: break-word;
+      max-width: 440px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(2, 6, 23, 0.35);
+      border-top: 6px solid var(--ok);
     }
-    .status-msg.ok { display: block; background: #dcfce7; color: var(--ok); }
-    .status-msg.warn { display: block; background: #fef3c7; color: var(--warn); }
-    .status-msg.err { display: block; background: #fee2e2; color: var(--err); }
-    .diag-box {
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: #0f172a;
-      color: #e2e8f0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.76rem;
-      display: none;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
+    .modal-card.flagged { border-top-color: var(--err); }
+    .modal-time { font-size: 1.8rem; font-weight: 900; color: var(--primary); text-align: center; margin: 6px 0; }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <h1>📷 QR &amp; GPS Attendance</h1>
-    <a href="./student.html">← Student Hub</a>
+    <div class="brand">
+      <h1>📸 QR &amp; GPS Attendance Kiosk</h1>
+      <div class="sub" id="kiosk-subtitle">Flag Ceremony &amp; Classroom Check-IN/OUT</div>
+    </div>
+    <a class="nav-btn" href="./student.html">← Student Hub</a>
   </header>
 
-  <main class="wrap">
-    <!-- Learner & Network Status -->
+  <main class="container">
+    <!-- Mode & Identity -->
     <section class="card">
-      <div class="row">
-        <div>
-          <div id="student-label" style="font-weight:800; font-size:1rem;">Signing in…</div>
-          <div id="student-sub" class="meta">Checking session &amp; LRN</div>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <span id="net-pill" class="pill warn">Checking net</span>
-          <span id="queue-pill" class="pill">Queue: 0</span>
-          <span id="flag-pill" class="pill" style="display:none;">🚩 Flagged</span>
-        </div>
-      </div>
-
-      <div class="mode-tabs" role="tablist" aria-label="Attendance mode">
+      <div class="mode-switch" role="tablist">
         <button type="button" class="mode-btn active" data-mode="flag" data-dir="in">🚩 Flag Ceremony</button>
         <button type="button" class="mode-btn" data-mode="class" data-dir="in">🏫 Class IN</button>
         <button type="button" class="mode-btn" data-mode="class" data-dir="out">🚪 Class OUT</button>
       </div>
-    </section>
 
-    <!-- Scanner -->
-    <section class="card">
-      <div class="scanner-box">
-        <video id="qr-video" playsinline muted></video>
-        <div class="reticle" aria-hidden="true"></div>
-      </div>
-
-      <div class="controls-3">
-        <button type="button" id="btn-start-cam" class="action btn-primary">Start Cam</button>
-        <button type="button" id="btn-flip-cam" class="action btn-secondary">🔄 Flip</button>
-        <button type="button" id="btn-stop-cam" class="action btn-secondary">Stop</button>
-      </div>
-
-      <div id="status-box" class="status-msg"></div>
-      <div id="diag-box" class="diag-box"></div>
-      <div id="auto-summary" class="auto-summary"></div>
-      <div id="flag-banner" class="flag-banner"></div>
-
-      <div id="class-fields" style="display:none;">
-        <div class="controls">
-          <div>
-            <label for="class-id-input">Section (Auto-loaded)</label>
-            <input id="class-id-input" type="text" placeholder="Auto-filled from profile or QR" />
-          </div>
-          <div>
-            <label for="subject-select">Subject (Auto-loaded)</label>
-            <select id="subject-select">
-              <option value="">Scan QR or select subject…</option>
-            </select>
-          </div>
+      <div class="learner-strip">
+        <div>
+          <strong id="learner-name">Loading learner…</strong>
+          <span class="meta" id="learner-lrn">LRN: —</span>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <span class="badge" id="net-badge">Checking net…</span>
+          <span class="badge" id="gps-badge">GPS: waiting</span>
         </div>
       </div>
 
-      <details style="margin-top:10px;" open>
-        <summary class="meta" style="cursor:pointer; font-weight:700;">Manual QR Token (Fallback / Paste ID)</summary>
-        <label for="qr-token-input">Scanned / Manual QR Code Token</label>
-        <input id="qr-token-input" type="text" placeholder="Paste QR token or session ID (e.g. etuMSqIBu37HvXTyXD3z)" />
+      <div id="class-context-row" style="display:none; margin-top:10px; gap:8px;" class="btn-row-2">
+        <input id="class-id-input" type="text" placeholder="Class ID (auto-filled from QR)" />
+        <input id="subject-input" type="text" placeholder="Subject (auto-filled from QR)" />
+      </div>
+    </section>
+
+    <!-- Mirrored Kiosk Scanner -->
+    <section class="card">
+      <div class="stage-strip">
+        <div class="stage-chip active" id="chip-qr">1. QR Scan (10s)</div>
+        <div class="stage-chip" id="chip-manual">2. Manual / LRN</div>
+        <div class="stage-chip" id="chip-review">3. Photo / Flag</div>
+        <div class="stage-chip" id="chip-queued">4. Queued &amp; Sync</div>
+      </div>
+
+      <div class="camera-shell">
+        <div id="reader"></div>
+        <div class="reticle" id="reticle"></div>
+        <div class="stage-hud">
+          <span id="hud-stage">Stage 1: Aim at QR Poster</span>
+          <span id="hud-countdown">Auto-fallback ready</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btn-start-cam">▶ Start Cam</button>
+        <button type="button" class="btn btn-soft" id="btn-flip-cam">🔄 Flip</button>
+        <button type="button" class="btn btn-soft" id="btn-stop-cam">⏹ Stop</button>
+      </div>
+
+      <div class="btn-row-2">
+        <label class="btn btn-accent btn-file">
+          🖼️ Scan QR Photo
+          <input type="file" id="qr-file-input" accept="image/*" capture="environment" />
+        </label>
+        <button type="button" class="btn btn-soft" id="btn-refresh-gps">📍 Refresh GPS</button>
+      </div>
+
+      <div id="session-banner" class="alert info" style="display:none;"></div>
+      <div id="gps-banner" class="alert warn" style="display:none;"></div>
+
+      <details class="manual-box" id="manual-details">
+        <summary>▼ Manual QR Token / Fallback (Stage 2)</summary>
+        <label class="meta" for="qr-token-input" style="display:block; margin-top:8px; font-weight:800;">SCANNED / MANUAL QR CODE TOKEN</label>
+        <input id="qr-token-input" type="text" placeholder="e.g. SCPHS|FLAG|2026-12-30|4DFV8 or session ID" />
+        <label class="meta" for="selfie-note-input" style="display:block; margin-top:8px; font-weight:800;">Optional Review Note (e.g. gate queue, glare)</label>
+        <input id="selfie-note-input" type="text" placeholder="Optional note for adviser/teacher" />
       </details>
 
-      <div class="controls">
-        <button type="button" id="btn-capture-gps" class="action btn-secondary">📍 Refresh GPS</button>
-        <button type="button" id="btn-submit-scan" class="action btn-primary">Record Attendance</button>
+      <div class="btn-row-2" style="margin-top:10px;">
+        <button type="button" class="btn btn-soft" id="btn-next-stage">⏭ Next Fallback</button>
+        <button type="button" class="btn btn-primary" id="btn-record">✅ Record Attendance</button>
       </div>
-      <div id="gps-summary" class="meta" style="margin-top:8px;">GPS: Waiting for lock…</div>
+
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-val" id="stat-total">0</div><div class="stat-lbl">Today</div></div>
+        <div class="stat-box"><div class="stat-val" id="stat-synced">0</div><div class="stat-lbl">Synced</div></div>
+        <div class="stat-box"><div class="stat-val" id="stat-pending">0</div><div class="stat-lbl">Pending</div></div>
+        <div class="stat-box"><div class="stat-val" id="stat-flagged">0</div><div class="stat-lbl">Flagged</div></div>
+      </div>
     </section>
 
-    <!-- Offline Queue & Sync -->
+    <!-- Offline Queue & Recent Scans -->
     <section class="card">
-      <div class="row">
-        <strong>Offline Queue &amp; Recent Scans</strong>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" id="btn-flush" class="action btn-sync" style="padding:8px 12px; font-size:0.82rem;">Sync Now</button>
-          <button type="button" id="btn-clear-queue" class="action btn-danger-outline" style="padding:8px 12px; font-size:0.82rem;">Clear Failed Queue</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div>
+          <h2 style="margin:0; font-size:0.96rem; color:var(--primary);">Offline Queue &amp; Recent Scans</h2>
+          <div class="meta">Local-storage-first: saved on phone immediately, then synced to Firestore.</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-accent" id="btn-sync-now" style="min-height:38px; padding:8px 12px;">Sync Now</button>
+          <button type="button" class="btn btn-err" id="btn-clear-failed" style="min-height:38px; padding:8px 12px;">Clear Failed Queue</button>
         </div>
       </div>
-      <div id="recent-logs" class="meta">No scans recorded on this device yet.</div>
+      <div id="queue-list" class="meta" style="margin-top:8px;">No scans recorded on this device yet.</div>
     </section>
   </main>
+
+  <!-- DTR-Style Confirmation Modal -->
+  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true">
+    <div class="modal-card" id="confirm-card">
+      <div style="text-align:center;">
+        <div id="modal-icon" style="font-size:2.2rem;">✅</div>
+        <h2 id="modal-title" style="margin:4px 0 0; font-size:1.15rem; color:var(--primary);">Attendance Recorded</h2>
+        <div class="modal-time" id="modal-time">--:--:--</div>
+        <div class="meta" id="modal-meta">FLAG • IN • Pending Adviser Confirmation</div>
+      </div>
+      <div id="modal-flag-note" class="alert warn" style="display:none;"></div>
+      <div class="btn-row-2" style="margin-top:14px;">
+        <button type="button" class="btn btn-soft" id="modal-voice-btn">🔊 Read Aloud</button>
+        <button type="button" class="btn btn-primary" id="modal-ok-btn">OK, Next Learner</button>
+      </div>
+    </div>
+  </div>
 
   <script type="module">
     import { auth, db } from "./assets/js/firebase-config.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import {
-      doc, getDoc, getDocs, setDoc, addDoc, collection, serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
+    const CAMPUS_ANCHOR = { lat: 14.2985, lng: 120.9585, radiusMeters: 150 };
     const QUEUE_KEY = "scphs_attendance_queue_v1";
-    const RECENT_KEY = "scphs_attendance_recent_v1";
-    // Update to exact SCPHS coordinates
-    const CAMPUS_ANCHOR = { lat: 16.415, lng: 120.985, radiusMeters: 150 };
+    const KIOSK_TIMING = { qrMs: 10000, manualMs: 15000, cooldownMs: 4000, debounceMs: 1800 };
 
-    const params = new URLSearchParams(location.search);
-    let mode = params.get("mode") === "class" ? "class" : "flag";
-    let direction = params.get("dir") === "out" ? "out" : "in";
-    let facingMode = "environment";
+    const todayManila = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
 
     let currentUser = null;
-    let studentProfile = { lrn: "", fullName: "", classId: params.get("classId") || "" };
-    let programSubjects = [];
-    let linkedStaff = { teacherUid: "", teacherName: "", adviserUid: "" };
-    let sessionMeta = { token: "", dateKey: "", existsInFirestore: false, mode: null, classId: "" };
-    let lastGps = { status: "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: null };
-    let stream = null;
-    let scanTimer = null;
-    let isSubmitting = false;
+    let learnerProfile = { fullname: "Learner", lrn: "", classId: "" };
+    let currentMode = "flag";
+    let currentDirection = "in";
+    let currentStage = "qr";
+    let facingMode = "environment";
+    let html5Qr = null;
+    let camActive = false;
+    let frameTimer = null;
+    let stageTimer = null;
+    let txLock = false;
+    let cooldownUntil = 0;
+    let lastScanAt = 0;
+    let lastGps = null;
+    let linkedSession = null;
+    let queue = loadQueue();
 
-    const video = document.getElementById("qr-video");
-    const statusBox = document.getElementById("status-box");
-    const diagBox = document.getElementById("diag-box");
-    const autoSummary = document.getElementById("auto-summary");
-    const flagBanner = document.getElementById("flag-banner");
-    const flagPill = document.getElementById("flag-pill");
-    const gpsSummary = document.getElementById("gps-summary");
-    const classFields = document.getElementById("class-fields");
-    const classIdInput = document.getElementById("class-id-input");
-    const subjectSelect = document.getElementById("subject-select");
-    const tokenInput = document.getElementById("qr-token-input");
+    const els = {
+      learnerName: document.getElementById("learner-name"),
+      learnerLrn: document.getElementById("learner-lrn"),
+      netBadge: document.getElementById("net-badge"),
+      gpsBadge: document.getElementById("gps-badge"),
+      classRow: document.getElementById("class-context-row"),
+      classIdInput: document.getElementById("class-id-input"),
+      subjectInput: document.getElementById("subject-input"),
+      tokenInput: document.getElementById("qr-token-input"),
+      noteInput: document.getElementById("selfie-note-input"),
+      manualDetails: document.getElementById("manual-details"),
+      sessionBanner: document.getElementById("session-banner"),
+      gpsBanner: document.getElementById("gps-banner"),
+      reticle: document.getElementById("reticle"),
+      hudStage: document.getElementById("hud-stage"),
+      hudCountdown: document.getElementById("hud-countdown"),
+      queueList: document.getElementById("queue-list"),
+      modal: document.getElementById("confirm-modal"),
+      modalCard: document.getElementById("confirm-card"),
+      modalIcon: document.getElementById("modal-icon"),
+      modalTitle: document.getElementById("modal-title"),
+      modalTime: document.getElementById("modal-time"),
+      modalMeta: document.getElementById("modal-meta"),
+      modalFlagNote: document.getElementById("modal-flag-note")
+    };
 
-    function setStatus(msg, type = "ok") {
-      statusBox.textContent = msg;
-      statusBox.className = `status-msg ${type}`;
+    function loadQueue() {
+      try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); }
+      catch (_) { return []; }
+    }
+    function saveQueue() {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+      renderQueueAndStats();
     }
 
-    function setDiag(msg) {
-      if (!msg) {
-        diagBox.style.display = "none";
-        diagBox.textContent = "";
-        return;
-      }
-      diagBox.style.display = "block";
-      diagBox.textContent = msg;
+    function updateNetBadge() {
+      const online = navigator.onLine;
+      els.netBadge.textContent = online ? "Online" : "Offline Queue";
+      els.netBadge.className = `badge ${online ? "ok" : "warn"}`;
     }
-
-    function showAutoSummary(html) {
-      autoSummary.innerHTML = html;
-      autoSummary.style.display = "block";
-    }
-
-    function updateFlagUi(gps) {
-      const outside = gps?.status === "outside_radius";
-      const denied = gps?.status === "denied";
-      if (outside || denied) {
-        flagPill.style.display = "inline-flex";
-        flagPill.className = "pill err";
-        flagPill.textContent = outside ? `🚩 Outside (${gps.distanceMeters}m)` : "🚩 GPS Denied";
-        flagBanner.style.display = "block";
-        flagBanner.textContent = outside
-          ? `RED FLAG: You are ~${gps.distanceMeters}m outside the ${CAMPUS_ANCHOR.radiusMeters}m campus anchor. Your scan will STILL be recorded as pending_confirmation with a red flag for adviser/teacher review.`
-          : "RED FLAG: GPS permission was denied. Your scan will STILL be recorded as flagged/pending_confirmation for adviser/teacher review.";
-      } else if (gps?.status === "verified") {
-        flagPill.style.display = "inline-flex";
-        flagPill.className = "pill ok";
-        flagPill.textContent = `✓ In Radius (${gps.distanceMeters}m)`;
-        flagBanner.style.display = "none";
-      } else {
-        flagPill.style.display = "none";
-        flagBanner.style.display = "none";
-      }
-    }
+    window.addEventListener("online", () => { updateNetBadge(); flushQueue(); });
+    window.addEventListener("offline", updateNetBadge);
 
     function haversineMeters(lat1, lon1, lat2, lon2) {
-      const R = 6371000;
       const toRad = d => (d * Math.PI) / 180;
+      const R = 6371000;
       const dLat = toRad(lat2 - lat1);
       const dLon = toRad(lon2 - lon1);
-      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-      return Math.round(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    function getQueue() {
-      try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); } catch { return []; }
-    }
-    function setQueue(items) {
-      localStorage.setItem(QUEUE_KEY, JSON.stringify(items));
-      updateBadges();
-    }
-    function getRecent() {
-      try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch { return []; }
-    }
-    function pushRecent(entry) {
-      const list = [entry, ...getRecent()].slice(0, 15);
-      localStorage.setItem(RECENT_KEY, JSON.stringify(list));
-      renderRecent();
-    }
-
-    function updateBadges() {
-      const online = navigator.onLine;
-      const netPill = document.getElementById("net-pill");
-      netPill.textContent = online ? "Online" : "Offline";
-      netPill.className = `pill ${online ? "ok" : "warn"}`;
-
-      const q = getQueue();
-      const qPill = document.getElementById("queue-pill");
-      qPill.textContent = `Queue: ${q.length}`;
-      qPill.className = `pill ${q.length ? "warn" : "ok"}`;
-    }
-
-    function renderRecent() {
-      const host = document.getElementById("recent-logs");
-      const list = getRecent();
-      if (!list.length) {
-        host.textContent = "No scans recorded on this device yet.";
+    function refreshGps() {
+      if (!navigator.geolocation) {
+        lastGps = { status: "unavailable", distanceMeters: null };
+        els.gpsBadge.textContent = "GPS: n/a";
+        els.gpsBadge.className = "badge warn";
         return;
       }
-      host.innerHTML = list.map(item => `
-        <div class="log-item ${item.flagged ? "flagged" : ""}">
-          <strong>${(item.mode || "flag").toUpperCase()} (${(item.direction || "in").toUpperCase()})</strong>
-          ${item.subject ? `• ${item.subject}` : ""}
-          — <span class="pill ${item.synced ? "ok" : "warn"}">${item.synced ? "Synced" : "Queued"}</span>
-          ${item.flagged ? `<span class="pill err">🚩 Flagged</span>` : ""}
-          <div class="meta">${new Date(item.capturedAt).toLocaleString("en-PH")} • Token: <code>${item.qrToken || "—"}</code> • GPS: ${item.gps?.status || "n/a"}${item.gps?.distanceMeters != null ? ` (${item.gps.distanceMeters}m)` : ""}</div>
-          ${item.lastError ? `<div class="meta" style="color:var(--err); font-weight:700;">Sync error: ${item.lastError}</div>` : ""}
-        </div>
-      `).join("");
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const dist = Math.round(haversineMeters(
+            pos.coords.latitude, pos.coords.longitude,
+            CAMPUS_ANCHOR.lat, CAMPUS_ANCHOR.lng
+          ));
+          const inside = dist <= CAMPUS_ANCHOR.radiusMeters;
+          lastGps = {
+            status: inside ? "verified" : "outside_radius",
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: Math.round(pos.coords.accuracy || 0),
+            distanceMeters: dist
+          };
+          els.gpsBadge.textContent = inside ? `GPS: inside (~${dist}m)` : `GPS: outside (~${dist}m)`;
+          els.gpsBadge.className = `badge ${inside ? "ok" : "err"}`;
+          if (!inside) {
+            els.gpsBanner.style.display = "block";
+            els.gpsBanner.className = "alert err";
+            els.gpsBanner.textContent = `RED FLAG: You are ~${dist}m outside the ${CAMPUS_ANCHOR.radiusMeters}m campus anchor. Your scan will STILL be recorded as pending_confirmation with a red flag for adviser/teacher review.`;
+          } else {
+            els.gpsBanner.style.display = "none";
+          }
+        },
+        () => {
+          lastGps = { status: "denied", distanceMeters: null };
+          els.gpsBadge.textContent = "GPS: denied";
+          els.gpsBadge.className = "badge err";
+          els.gpsBanner.style.display = "block";
+          els.gpsBanner.className = "alert warn";
+          els.gpsBanner.textContent = "GPS permission denied/unavailable — scan will be flagged for adviser/teacher review.";
+        },
+        { enableHighAccuracy: true, timeout: 9000, maximumAge: 15000 }
+      );
     }
 
-    function syncModeButtons() {
+    function setStage(stage) {
+      currentStage = stage;
+      clearTimeout(stageTimer);
+      const map = { qr: 0, manual: 1, review: 2, queued: 3 };
+      const idx = map[stage] ?? 0;
+      ["chip-qr", "chip-manual", "chip-review", "chip-queued"].forEach((id, i) => {
+        const el = document.getElementById(id);
+        el.className = `stage-chip ${i < idx ? "done" : i === idx ? "active" : ""}`;
+      });
+
+      if (stage === "qr") {
+        els.hudStage.textContent = "Stage 1: Aim at QR Poster";
+        els.hudCountdown.textContent = "10s auto-fallback";
+        stageTimer = setTimeout(() => {
+          if (!txLock && Date.now() >= cooldownUntil) setStage("manual");
+        }, KIOSK_TIMING.qrMs);
+      } else if (stage === "manual") {
+        els.hudStage.textContent = "Stage 2: Manual Token / LRN";
+        els.hudCountdown.textContent = "15s to review";
+        els.manualDetails.open = true;
+        stageTimer = setTimeout(() => {
+          if (!txLock && Date.now() >= cooldownUntil) setStage("review");
+        }, KIOSK_TIMING.manualMs);
+      } else if (stage === "review") {
+        els.hudStage.textContent = "Stage 3: Ready to Record (Flagged if needed)";
+        els.hudCountdown.textContent = "Tap Record";
+      } else {
+        els.hudStage.textContent = "Stage 4: Queued & Syncing";
+        els.hudCountdown.textContent = "Complete";
+      }
+    }
+
+    function setMode(mode, dir = "in") {
+      currentMode = mode;
+      currentDirection = dir;
       document.querySelectorAll(".mode-btn").forEach(btn => {
-        const active = btn.dataset.mode === mode && btn.dataset.dir === direction;
+        const active = btn.dataset.mode === mode && (mode === "flag" || btn.dataset.dir === dir);
         btn.classList.toggle("active", active);
       });
-      classFields.style.display = mode === "class" ? "block" : "none";
+      els.classRow.style.display = mode === "class" ? "grid" : "none";
+      if (mode === "class" && !els.classIdInput.value && learnerProfile.classId) {
+        els.classIdInput.value = learnerProfile.classId;
+      }
     }
 
-    document.querySelectorAll(".mode-btn").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        mode = btn.dataset.mode;
-        direction = btn.dataset.dir;
-        syncModeButtons();
-        if (mode === "class" && !programSubjects.length && (classIdInput.value.trim() || studentProfile.classId)) {
-          await loadClassSubjects(classIdInput.value.trim() || studentProfile.classId);
-        }
-      });
-    });
-
-    async function loadClassSubjects(classId) {
-      if (!classId || !navigator.onLine) return;
+    async function lookupSession(token) {
+      linkedSession = null;
+      if (!token) { els.sessionBanner.style.display = "none"; return; }
       try {
-        const classDoc = await getDoc(doc(db, "classes", classId));
-        if (classDoc.exists()) {
-          linkedStaff.adviserUid = classDoc.data().adviserUid || "";
-        }
-        const progSnap = await getDocs(collection(db, "classes", classId, "program"));
-        programSubjects = [];
-        subjectSelect.innerHTML = `<option value="">Select subject…</option>`;
-        progSnap.forEach(d => {
-          const data = d.data();
-          const subjName = data.subject || data.subjectName || d.id;
-          programSubjects.push({
-            subject: subjName,
-            teacherUid: data.teacherUid || "",
-            teacherName: data.teacherName || ""
-          });
-          const opt = document.createElement("option");
-          opt.value = subjName;
-          opt.textContent = subjName;
-          subjectSelect.appendChild(opt);
-        });
-      } catch (_) {}
-    }
-
-    subjectSelect.addEventListener("change", () => {
-      const hit = programSubjects.find(p => p.subject === subjectSelect.value);
-      if (hit) {
-        linkedStaff.teacherUid = hit.teacherUid || "";
-        linkedStaff.teacherName = hit.teacherName || "";
-      }
-    });
-
-    // Auto-parse QR tokens:
-    //   Flag:  SCPHS|FLAG|YYYY-MM-DD|TOKEN
-    //   Class: CLASS|classId|subject|IN|YYYY-MM-DD|TOKEN
-    //   Raw:   e.g. etuMSqIBu37HvXTyXD3z (looked up in qr_sessions)
-    async function parseQrToken(raw) {
-      const token = String(raw || "").trim();
-      if (!token) return;
-      tokenInput.value = token;
-      sessionMeta = { token, dateKey: "", existsInFirestore: false, mode: null, classId: "" };
-
-      const parts = token.split("|");
-      if (parts[0] === "SCPHS" && parts[1] === "FLAG") {
-        mode = "flag";
-        direction = "in";
-        sessionMeta.dateKey = parts[2] || "";
-        syncModeButtons();
-        showAutoSummary(`<strong>Auto-detected:</strong> 🚩 Flag Ceremony (${parts[2] || "today"})`);
-      } else if (parts[0] === "CLASS") {
-        mode = "class";
-        const cid = parts[1] || studentProfile.classId || "";
-        const subj = (parts[2] || "").replace(/-/g, " ");
-        direction = (parts[3] || "IN").toLowerCase() === "out" ? "out" : "in";
-        sessionMeta.dateKey = parts[4] || "";
-        sessionMeta.classId = cid;
-        syncModeButtons();
-
-        if (cid) classIdInput.value = cid;
-        if (subj) {
-          let found = Array.from(subjectSelect.options).find(o => o.value.toLowerCase() === subj.toLowerCase());
-          if (!found) {
-            const opt = document.createElement("option");
-            opt.value = subj;
-            opt.textContent = subj;
-            subjectSelect.appendChild(opt);
-          }
-          subjectSelect.value = subj;
-        }
-        showAutoSummary(`<strong>Auto-detected:</strong> 🏫 ${cid || "Class"} • ${subj || "Subject"} (${direction.toUpperCase()})`);
-      } else {
-        showAutoSummary(`<strong>Manual / Raw Token:</strong> <code>${token}</code> (checking qr_sessions…)`);
-      }
-
-      if (navigator.onLine) {
-        try {
-          const sessSnap = await getDoc(doc(db, "qr_sessions", token));
-          if (sessSnap.exists()) {
-            const s = sessSnap.data();
-            sessionMeta.existsInFirestore = true;
-            sessionMeta.mode = s.mode || mode;
-            sessionMeta.dateKey = s.dateKey || sessionMeta.dateKey;
-            sessionMeta.classId = s.classId || "";
-
-            if (s.mode === "flag") {
-              mode = "flag";
-              direction = "in";
-            } else if (s.mode === "class") {
-              mode = "class";
-              direction = s.direction === "out" ? "out" : "in";
-            }
-            syncModeButtons();
-
-            linkedStaff.teacherUid = s.teacherUid || linkedStaff.teacherUid;
-            linkedStaff.teacherName = s.teacherName || linkedStaff.teacherName;
-            linkedStaff.adviserUid = s.adviserUid || linkedStaff.adviserUid;
-            if (s.classId) classIdInput.value = s.classId;
-            if (s.subject) {
-              let found = Array.from(subjectSelect.options).find(o => o.value === s.subject);
-              if (!found) {
-                const opt = document.createElement("option");
-                opt.value = s.subject;
-                opt.textContent = s.subject;
-                subjectSelect.appendChild(opt);
-              }
-              subjectSelect.value = s.subject;
-            }
-            showAutoSummary(
-              `<strong>Linked Session Found:</strong> ${(s.mode || mode).toUpperCase()} • ${s.dateKey || "today"}` +
-              `${s.classId ? ` • Class: <code>${s.classId}</code>` : ""}` +
-              `${s.teacherName ? ` • Staff: <strong>${s.teacherName}</strong>` : ""}`
-            );
+        const snap = await getDoc(doc(db, "qr_sessions", token));
+        if (snap.exists()) {
+          linkedSession = snap.data();
+          if (linkedSession.mode === "class") {
+            setMode("class", linkedSession.direction || "in");
+            if (linkedSession.classId) els.classIdInput.value = linkedSession.classId;
+            if (linkedSession.subject) els.subjectInput.value = linkedSession.subject;
           } else {
-            showAutoSummary(
-              `<strong>Token not in qr_sessions:</strong> <code>${token}</code> — still allowed to record as <strong>${mode.toUpperCase()}</strong> (flagged for adviser/teacher review).`
-            );
+            setMode("flag", "in");
           }
-        } catch (err) {
-          setDiag(`qr_sessions lookup note: ${err.code || err.message}`);
+          els.sessionBanner.style.display = "block";
+          els.sessionBanner.className = "alert ok";
+          els.sessionBanner.textContent = `Linked Session Found: ${(linkedSession.mode || "flag").toUpperCase()} • ${linkedSession.date || todayManila()} • Staff: ${linkedSession.teacherName || "SCPHS Staff"}`;
+          return;
         }
-      }
+      } catch (_) {}
+      els.sessionBanner.style.display = "block";
+      els.sessionBanner.className = "alert info";
+      els.sessionBanner.textContent = `Token not in qr_sessions: ${token} — still allowed to record as ${currentMode.toUpperCase()} (flagged for adviser/teacher review).`;
     }
 
-    async function captureGps() {
-      if (!navigator.geolocation) {
-        lastGps = { status: "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: Date.now() };
-        gpsSummary.textContent = "GPS: Unsupported on this device (flagged for confirmation).";
-        updateFlagUi(lastGps);
-        return lastGps;
-      }
-      gpsSummary.textContent = "GPS: Acquiring lock…";
-      return new Promise(resolve => {
-        navigator.geolocation.getCurrentPosition(
-          pos => {
-            const { latitude: lat, longitude: lng, accuracy } = pos.coords;
-            const dist = haversineMeters(lat, lng, CAMPUS_ANCHOR.lat, CAMPUS_ANCHOR.lng);
-            const inside = dist <= CAMPUS_ANCHOR.radiusMeters;
-            lastGps = {
-              status: inside ? "verified" : "outside_radius",
-              lat: Number(lat.toFixed(6)),
-              lng: Number(lng.toFixed(6)),
-              accuracyMeters: Math.round(accuracy || 0),
-              distanceMeters: dist,
-              insideGeofence: inside,
-              capturedAt: Date.now()
-            };
-            gpsSummary.textContent = `GPS: ${lastGps.status} (±${lastGps.accuracyMeters}m, ~${dist}m from anchor)`;
-            updateFlagUi(lastGps);
-            resolve(lastGps);
-          },
-          err => {
-            const denied = err.code === err.PERMISSION_DENIED;
-            lastGps = { status: denied ? "denied" : "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: Date.now() };
-            gpsSummary.textContent = `GPS: ${lastGps.status} — scan will be flagged for confirmation.`;
-            updateFlagUi(lastGps);
-            resolve(lastGps);
-          },
-          { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
-        );
-      });
+    function decodeCanvasWithJsQr() {
+      if (!window.jsQR) return null;
+      const video = document.querySelector("#reader video");
+      if (!video || video.readyState < 2 || !video.videoWidth) return null;
+      const canvas = decodeCanvasWithJsQr._c || (decodeCanvasWithJsQr._c = document.createElement("canvas"));
+      canvas.width = Math.min(video.videoWidth, 640);
+      canvas.height = Math.round((video.videoHeight / video.videoWidth) * canvas.width);
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const res = window.jsQR(img.data, canvas.width, canvas.height, { inversionAttempts: "attemptBoth" });
+      return res?.data || null;
+    }
+
+    async function onDetectedToken(rawToken) {
+      const token = String(rawToken || "").trim();
+      if (!token || txLock || Date.now() < cooldownUntil) return;
+      if (Date.now() - lastScanAt < KIOSK_TIMING.debounceMs) return;
+      lastScanAt = Date.now();
+      els.reticle.classList.add("locked");
+      els.tokenInput.value = token;
+      await lookupSession(token);
+      await recordAttendance("qr");
+      setTimeout(() => els.reticle.classList.remove("locked"), 900);
     }
 
     async function startCamera() {
+      if (camActive) return;
+      stopCamera();
       try {
-        stopCamera();
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
-        video.srcObject = stream;
-        await video.play();
-        if ("BarcodeDetector" in window) {
-          const detector = new BarcodeDetector({ formats: ["qr_code"] });
-          scanTimer = setInterval(async () => {
-            if (video.readyState < 2 || isSubmitting) return;
-            try {
-              const codes = await detector.detect(video);
-              if (codes.length && codes[0].rawValue) {
-                stopCamera();
-                await parseQrToken(codes[0].rawValue);
-                await submitAttendance();
-              }
-            } catch (_) {}
-          }, 500);
+        if (window.Html5Qrcode) {
+          html5Qr = new Html5Qrcode("reader");
+          await html5Qr.start(
+            { facingMode },
+            { fps: 10, qrbox: { width: 220, height: 220 } },
+            txt => onDetectedToken(txt),
+            () => {}
+          );
+          camActive = true;
         } else {
-          setStatus("Camera active. Use Manual QR Token fallback if auto-scan isn't supported in this browser.", "warn");
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+          const video = document.createElement("video");
+          video.srcObject = stream;
+          video.playsInline = true;
+          await video.play();
+          document.getElementById("reader").replaceChildren(video);
+          camActive = true;
         }
+        clearInterval(frameTimer);
+        frameTimer = setInterval(() => {
+          if (!camActive || txLock) return;
+          const code = decodeCanvasWithJsQr();
+          if (code) onDetectedToken(code);
+        }, 350);
+        setStage("qr");
       } catch (err) {
-        setStatus("Camera unavailable. Enter or paste the QR token in Manual QR Token below.", "warn");
+        setStage("manual");
+        els.sessionBanner.style.display = "block";
+        els.sessionBanner.className = "alert warn";
+        els.sessionBanner.textContent = `Camera unavailable (${err.message || err}) — use Scan QR Photo or Manual Token.`;
       }
     }
 
     function stopCamera() {
-      if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
-      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-    }
-
-    async function writeRecordToFirestore(record) {
-      const dateKey =
-        record.sessionDateKey ||
-        new Date(record.capturedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-
-      if (record.mode === "flag") {
-        const docId = `${record.uid}_${record.capturedAt}`;
-        await setDoc(doc(db, "flag_attendance", dateKey, "logs", docId), {
-          ...record,
-          dateKey,
-          confirmationStatus: "pending_confirmation",
-          serverReceivedAt: serverTimestamp()
-        }, { merge: true });
-      } else {
-        const cid = record.classId || "unassigned";
-        await addDoc(collection(db, "classes", cid, "attendance_logs"), {
-          ...record,
-          dateKey,
-          confirmationStatus: "pending_confirmation",
-          serverReceivedAt: serverTimestamp()
+      clearInterval(frameTimer);
+      frameTimer = null;
+      const vid = document.querySelector("#reader video");
+      if (vid?.srcObject) vid.srcObject.getTracks().forEach(t => t.stop());
+      if (html5Qr) {
+        html5Qr.stop().catch(() => {}).finally(() => {
+          try { html5Qr.clear(); } catch (_) {}
+          html5Qr = null;
         });
       }
+      camActive = false;
+    }
+
+    function scanUploadedPhoto(file) {
+      if (!file || !window.jsQR) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement("canvas");
+          c.width = Math.min(img.width, 1000);
+          c.height = Math.round((img.height / img.width) * c.width);
+          const ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          const data = ctx.getImageData(0, 0, c.width, c.height);
+          const hit = window.jsQR(data.data, c.width, c.height, { inversionAttempts: "attemptBoth" });
+          if (hit?.data) {
+            onDetectedToken(hit.data);
+          } else {
+            els.sessionBanner.style.display = "block";
+            els.sessionBanner.className = "alert warn";
+            els.sessionBanner.textContent = "Could not read a QR code in that photo — paste the token manually below.";
+            els.manualDetails.open = true;
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function recordAttendance(source = "manual") {
+      if (!currentUser || txLock) return;
+      txLock = true;
+      clearTimeout(stageTimer);
+      setStage("queued");
+
+      const token = els.tokenInput.value.trim() || `MANUAL-${todayManila()}`;
+      const dateKey = linkedSession?.date || todayManila();
+      const classId = (els.classIdInput.value.trim() || linkedSession?.classId || learnerProfile.classId || "").trim();
+      const subject = (els.subjectInput.value.trim() || linkedSession?.subject || "").trim();
+      const sessionLinked = Boolean(linkedSession);
+      const gpsStatus = lastGps?.status || "unavailable";
+      const flagged = !sessionLinked || gpsStatus === "outside_radius" || gpsStatus === "denied";
+      const flagReasons = [];
+      if (!sessionLinked) flagReasons.push("unlinked_qr_token");
+      if (gpsStatus === "outside_radius") flagReasons.push(`outside_${CAMPUS_ANCHOR.radiusMeters}m_radius`);
+      if (gpsStatus === "denied") flagReasons.push("gps_denied");
+
+      const id = `${dateKey}_${currentUser.uid}_${currentMode}_${currentDirection}_${Date.now()}`;
+      const record = {
+        id,
+        dateKey,
+        uid: currentUser.uid,
+        email: currentUser.email || "",
+        studentName: learnerProfile.fullname || currentUser.displayName || currentUser.email || "Learner",
+        lrn: learnerProfile.lrn || "",
+        classId,
+        subject,
+        mode: currentMode,
+        direction: currentMode === "flag" ? "in" : currentDirection,
+        source,
+        qrToken: token,
+        sessionLinked,
+        note: els.noteInput.value.trim(),
+        gps: lastGps || { status: "unavailable", distanceMeters: null },
+        flagged,
+        flagReason: flagReasons.join(", "),
+        confirmationStatus: "pending_confirmation",
+        finalStatus: null,
+        capturedAt: Date.now(),
+        syncStatus: "pending",
+        syncError: ""
+      };
+
+      queue.unshift(record);
+      queue = queue.slice(0, 120);
+      saveQueue();
+      await flushQueue();
+
+      const saved = queue.find(r => r.id === id) || record;
+      openModal(saved);
+
+      cooldownUntil = Date.now() + KIOSK_TIMING.cooldownMs;
+      txLock = false;
     }
 
     async function flushQueue() {
-      if (!currentUser || !navigator.onLine) {
-        updateBadges();
-        return;
-      }
-      const queue = getQueue();
-      if (!queue.length) {
-        updateBadges();
-        return;
-      }
-
-      const remaining = [];
-      let syncedCount = 0;
-      let lastErrMsg = "";
-
-      for (const item of queue) {
+      if (!navigator.onLine || !currentUser) return;
+      let changed = false;
+      for (const rec of queue) {
+        if (rec.syncStatus === "synced") continue;
         try {
-          await writeRecordToFirestore(item);
-          syncedCount++;
-          const recent = getRecent().map(r => r.localId === item.localId ? { ...r, synced: true, lastError: "" } : r);
-          localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+          const targetRef = rec.mode === "flag"
+            ? doc(db, "flag_attendance", rec.dateKey, "logs", rec.id)
+            : doc(db, "classes", rec.classId || "unassigned", "attendance_logs", rec.id);
+
+          await setDoc(targetRef, {
+            uid: rec.uid,
+            email: rec.email,
+            studentName: rec.studentName,
+            lrn: rec.lrn,
+            classId: rec.classId,
+            subject: rec.subject,
+            mode: rec.mode,
+            direction: rec.direction,
+            source: rec.source,
+            qrToken: rec.qrToken,
+            sessionLinked: rec.sessionLinked,
+            note: rec.note,
+            gps: rec.gps,
+            flagged: rec.flagged,
+            flagReason: rec.flagReason,
+            confirmationStatus: rec.confirmationStatus,
+            finalStatus: rec.finalStatus,
+            capturedAt: rec.capturedAt,
+            syncedAt: serverTimestamp()
+          }, { merge: true });
+
+          rec.syncStatus = "synced";
+          rec.syncError = "";
+          changed = true;
         } catch (err) {
-          lastErrMsg = `${err.code || "error"}: ${err.message || "Firestore write failed"}`;
-          remaining.push({ ...item, lastError: lastErrMsg });
-          const recent = getRecent().map(r => r.localId === item.localId ? { ...r, synced: false, lastError: lastErrMsg } : r);
-          localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+          rec.syncStatus = "failed";
+          rec.syncError = err.code || err.message || "sync_error";
+          changed = true;
         }
       }
-
-      setQueue(remaining);
-      renderRecent();
-
-      if (!remaining.length && syncedCount > 0) {
-        setDiag("");
-        setStatus(`Synced ${syncedCount} attendance scan(s) to Firestore (pending adviser/teacher confirmation).`, "ok");
-      } else if (remaining.length) {
-        setStatus(`Queued ${remaining.length} scan(s) — Firestore rejected sync. Check diagnostics below.`, "err");
-        setDiag(lastErrMsg);
-      }
+      if (changed) saveQueue();
     }
 
-    async function submitAttendance() {
-      if (isSubmitting) return;
-      isSubmitting = true;
-      try {
-        if (!currentUser) {
-          setStatus("Please sign in first before recording attendance.", "err");
-          return;
-        }
-        const token = tokenInput.value.trim();
-        if (!token) {
-          setStatus("Scan a posted QR code (or paste it in Manual QR Token) first.", "warn");
-          return;
-        }
+    function renderQueueAndStats() {
+      const today = todayManila();
+      const todayItems = queue.filter(r => r.dateKey === today);
+      document.getElementById("stat-total").textContent = todayItems.length;
+      document.getElementById("stat-synced").textContent = todayItems.filter(r => r.syncStatus === "synced").length;
+      document.getElementById("stat-pending").textContent = todayItems.filter(r => r.syncStatus !== "synced").length;
+      document.getElementById("stat-flagged").textContent = todayItems.filter(r => r.flagged).length;
 
-        if (!sessionMeta.existsInFirestore && navigator.onLine) {
-          await parseQrToken(token);
-        }
-
-        const gps = lastGps.capturedAt ? lastGps : await captureGps();
-        const outsideRadius = gps?.status === "outside_radius";
-        const gpsDenied = gps?.status === "denied";
-        const flagged = outsideRadius || gpsDenied || !sessionMeta.existsInFirestore;
-        const flagReasons = [];
-        if (outsideRadius) flagReasons.push(`outside_radius (${gps.distanceMeters}m)`);
-        if (gpsDenied) flagReasons.push("gps_denied");
-        if (!sessionMeta.existsInFirestore) flagReasons.push("unlinked_token");
-
-        const classId = classIdInput.value.trim() || studentProfile.classId || "";
-        const subject = subjectSelect.value || "";
-
-        const record = {
-          localId: `${currentUser.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          uid: currentUser.uid,
-          email: currentUser.email || "",
-          lrn: studentProfile.lrn || "",
-          studentName: studentProfile.fullName || currentUser.displayName || currentUser.email || "",
-          mode,
-          direction,
-          classId,
-          subject,
-          adviserUid: linkedStaff.adviserUid || "",
-          teacherUid: linkedStaff.teacherUid || "",
-          teacherName: linkedStaff.teacherName || "",
-          qrToken: token,
-          sessionDateKey: sessionMeta.dateKey || "",
-          sessionLinked: sessionMeta.existsInFirestore,
-          flagged,
-          flagReason: flagReasons.join(", "),
-          gps,
-          capturedAt: Date.now(),
-          synced: false,
-          lastError: ""
-        };
-
-        const queue = getQueue();
-        queue.push(record);
-        setQueue(queue);
-        pushRecent(record);
-        setStatus(
-          flagged
-            ? `Saved locally with 🚩 RED FLAG (${flagReasons.join(", ")}). Syncing for adviser/teacher review…`
-            : "Saved locally (pending adviser/teacher confirmation). Syncing…",
-          "warn"
-        );
-
-        await flushQueue();
-      } finally {
-        isSubmitting = false;
+      if (!queue.length) {
+        els.queueList.textContent = "No scans recorded on this device yet.";
+        return;
       }
+      els.queueList.innerHTML = queue.slice(0, 12).map(r => `
+        <div class="queue-item ${r.flagged ? "flagged" : ""}">
+          <div>
+            <strong>${r.mode.toUpperCase()} (${r.direction.toUpperCase()})</strong>
+            <span class="badge ${r.syncStatus === "synced" ? "ok" : r.syncStatus === "failed" ? "err" : "warn"}">${r.syncStatus}</span>
+            ${r.flagged ? `<span class="badge err">🚩 FLAGGED</span>` : ""}
+            <div class="meta">${r.dateKey} • ${new Date(r.capturedAt).toLocaleTimeString("en-PH")} • Token: <code>${r.qrToken}</code></div>
+          </div>
+          <div class="meta" style="text-align:right;">${r.gps?.distanceMeters != null ? `~${r.gps.distanceMeters}m` : (r.gps?.status || "")}</div>
+        </div>
+      `).join("");
     }
 
+    function openModal(rec) {
+      els.modalCard.classList.toggle("flagged", Boolean(rec.flagged));
+      els.modalIcon.textContent = rec.flagged ? "🚩" : "✅";
+      els.modalTitle.textContent = rec.flagged ? "Recorded with Red Flag" : "Attendance Recorded";
+      els.modalTime.textContent = new Date(rec.capturedAt).toLocaleTimeString("en-PH");
+      els.modalMeta.textContent = `${rec.mode.toUpperCase()} • ${rec.direction.toUpperCase()} • ${rec.syncStatus.toUpperCase()} • Pending Confirmation`;
+      if (rec.flagged) {
+        els.modalFlagNote.style.display = "block";
+        els.modalFlagNote.textContent = `Flagged for adviser/teacher review: ${rec.flagReason || "verification needed"}.`;
+      } else {
+        els.modalFlagNote.style.display = "none";
+      }
+      els.modal.classList.add("open");
+    }
+
+    function speakSummary() {
+      if (!("speechSynthesis" in window)) return;
+      const msg = `${els.modalTitle.textContent} for ${learnerProfile.fullname}. ${els.modalMeta.textContent}.`;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(msg));
+    }
+
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => setMode(btn.dataset.mode, btn.dataset.dir));
+    });
     document.getElementById("btn-start-cam").addEventListener("click", startCamera);
     document.getElementById("btn-flip-cam").addEventListener("click", () => {
       facingMode = facingMode === "environment" ? "user" : "environment";
+      stopCamera();
       startCamera();
     });
     document.getElementById("btn-stop-cam").addEventListener("click", stopCamera);
-    document.getElementById("btn-capture-gps").addEventListener("click", captureGps);
-    document.getElementById("btn-submit-scan").addEventListener("click", submitAttendance);
-    document.getElementById("btn-flush").addEventListener("click", flushQueue);
-    document.getElementById("btn-clear-queue").addEventListener("click", () => {
-      if (!confirm("Clear unsynced items from the local queue?")) return;
-      setQueue([]);
-      setDiag("");
-      setStatus("Local queue cleared.", "warn");
+    document.getElementById("btn-refresh-gps").addEventListener("click", refreshGps);
+    document.getElementById("btn-next-stage").addEventListener("click", () => {
+      setStage(currentStage === "qr" ? "manual" : currentStage === "manual" ? "review" : "qr");
     });
-    tokenInput.addEventListener("change", () => parseQrToken(tokenInput.value));
-    window.addEventListener("online", () => { updateBadges(); flushQueue(); });
-    window.addEventListener("offline", updateBadges);
-    window.addEventListener("beforeunload", stopCamera);
+    document.getElementById("btn-record").addEventListener("click", () => recordAttendance("manual"));
+    document.getElementById("btn-sync-now").addEventListener("click", flushQueue);
+    document.getElementById("btn-clear-failed").addEventListener("click", () => {
+      queue = queue.filter(r => r.syncStatus !== "failed");
+      saveQueue();
+    });
+    document.getElementById("qr-file-input").addEventListener("change", e => {
+      if (e.target.files?.[0]) scanUploadedPhoto(e.target.files[0]);
+    });
+    document.getElementById("modal-voice-btn").addEventListener("click", speakSummary);
+    document.getElementById("modal-ok-btn").addEventListener("click", () => {
+      els.modal.classList.remove("open");
+      setStage("qr");
+    });
+    els.tokenInput.addEventListener("change", () => lookupSession(els.tokenInput.value.trim()));
 
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        location.href = "./login.html";
-        return;
-      }
+    const params = new URLSearchParams(location.search);
+    if (params.get("mode") === "class") setMode("class", params.get("dir") === "out" ? "out" : "in");
+
+    updateNetBadge();
+    refreshGps();
+    renderQueueAndStats();
+    setStage("qr");
+
+    onAuthStateChanged(auth, async user => {
+      if (!user) { location.href = "./login.html"; return; }
       currentUser = user;
-      document.getElementById("student-label").textContent = user.displayName || user.email || "Learner";
+      els.learnerName.textContent = user.displayName || user.email || "Learner";
       try {
         const snap = await getDoc(doc(db, "users", user.uid));
         if (snap.exists()) {
-          const d = snap.data();
-          studentProfile = {
-            lrn: d.lrn || "",
-            fullName: d.fullName || user.displayName || "",
-            classId: d.classId || studentProfile.classId || ""
+          const u = snap.data();
+          learnerProfile = {
+            fullname: u.fullname || u.displayName || user.displayName || user.email || "Learner",
+            lrn: u.lrn || "",
+            classId: u.classId || ""
           };
-          document.getElementById("student-label").textContent = studentProfile.fullName || user.email;
-          document.getElementById("student-sub").textContent = `LRN: ${studentProfile.lrn || "—"} • Pending Adviser/Teacher Confirmation`;
-          if (studentProfile.classId && !classIdInput.value) {
-            classIdInput.value = studentProfile.classId;
-            await loadClassSubjects(studentProfile.classId);
+          els.learnerName.textContent = learnerProfile.fullname;
+          els.learnerLrn.textContent = `LRN: ${learnerProfile.lrn || "—"}`;
+          if (currentMode === "class" && !els.classIdInput.value && learnerProfile.classId) {
+            els.classIdInput.value = learnerProfile.classId;
           }
         }
       } catch (_) {}
-
-      syncModeButtons();
-      updateBadges();
-      renderRecent();
-      if (tokenInput.value.trim()) {
-        await parseQrToken(tokenInput.value.trim());
-      }
-      await captureGps();
-      await flushQueue();
+      flushQueue();
+      startCamera();
     });
   </script>
 </body>
