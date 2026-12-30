@@ -183,7 +183,7 @@
 
 
     /* Personalized ID Photo Avatar & Modal */
-    .avatar-wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+    .avatar-wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; max-width: 100%; overflow: visible; }
     .bento-avatar { cursor: pointer; position: relative; overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; }
     .bento-avatar:hover { transform: scale(1.04); box-shadow: 0 8px 20px rgba(79,70,229,0.25); }
     .bento-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
@@ -664,7 +664,7 @@
           hubCard.insertBefore(recHost, hubCard.querySelector(".career-actions"));
         }
         recHost.innerHTML = recs.length
-          ? recs.map(r => `<span style="background:#ccfbf1; color:#0f766e; border:1px solid #99f6e4; padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700;">${r}</span>`).join("")
+          ? recs.map(r => `<span style="background:#ccfbf1; color:#0f766e; border:1px solid #99f6e4; padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700;">${escapeHtml(r)}</span>`).join("")
           : "";
       }
     }
@@ -1251,15 +1251,28 @@
     let STUDENT_PHOTO_DOC = null;
     let PENDING_COMPRESSED_DATAURL = null;
 
+    function getGuidancePhotoUrl() {
+      return (
+        STUDENT_INFO?.profilePicture ||
+        STUDENT_INFO?.photoUrl ||
+        STUDENT_INFO?.idPhotoUrl ||
+        STUDENT_INFO?.avatarUrl ||
+        ""
+      );
+    }
+
     function applyAvatarVisual(photoDoc, fallbackLetter) {
       const avatarEl = document.getElementById("bentoAvatar");
       const pillEl = document.getElementById("photoStatusPill");
       if (!avatarEl || !pillEl) return;
 
-      const status = String(photoDoc?.status || "none").toLowerCase();
-      const displaySrc = (status === "approved" && photoDoc?.approvedPhotoUrl)
-        ? photoDoc.approvedPhotoUrl
-        : (photoDoc?.pendingPhotoUrl || STUDENT_INFO?.profilePicture || STUDENT_INFO?.photoUrl || "");
+      const guidanceUrl = getGuidancePhotoUrl();
+      const status = String(photoDoc?.status || (guidanceUrl ? "approved" : "none")).toLowerCase();
+      const displaySrc =
+        (status === "approved" && (photoDoc?.approvedPhotoUrl || guidanceUrl)) ||
+        photoDoc?.pendingPhotoUrl ||
+        guidanceUrl ||
+        "";
 
       if (displaySrc) {
         const img = document.createElement("img");
@@ -1270,13 +1283,19 @@
           avatarEl.innerHTML = "";
           avatarEl.appendChild(img);
         };
-        img.onerror = () => { avatarEl.textContent = fallbackLetter; };
+        img.onerror = () => {
+          if (!avatarEl.querySelector("img")) avatarEl.textContent = fallbackLetter;
+        };
+        if (img.complete && img.naturalWidth > 0) {
+          avatarEl.innerHTML = "";
+          avatarEl.appendChild(img);
+        }
       } else {
         avatarEl.textContent = fallbackLetter;
       }
 
       pillEl.className = "photo-status-pill";
-      if (status === "approved") {
+      if (status === "approved" && displaySrc) {
         pillEl.classList.add("photo-status-approved");
         pillEl.textContent = "ID Verified";
       } else if (status === "pending") {
@@ -1294,36 +1313,51 @@
     async function loadStudentIdPhoto(user, fallbackLetter) {
       if (!user) return;
       const cacheKey = `scphs_photo_${user.uid}`;
-      try {
-        const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
-        if (cached) {
-          STUDENT_PHOTO_DOC = cached;
-          applyAvatarVisual(cached, fallbackLetter);
-        }
-      } catch (_) {}
+      const guidanceUrl = getGuidancePhotoUrl();
+
+      if (guidanceUrl) {
+        applyAvatarVisual({ status: "approved", approvedPhotoUrl: guidanceUrl }, fallbackLetter);
+      } else {
+        try {
+          const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+          if (cached) {
+            STUDENT_PHOTO_DOC = cached;
+            applyAvatarVisual(cached, fallbackLetter);
+          }
+        } catch (_) {}
+      }
 
       const lrnKey = String(STUDENT_INFO?.lrn || PROFILE?.lrn || "").replace(/\D/g, "").trim();
       try {
-        const refs = [];
-        if (lrnKey) refs.push(getDoc(doc(db, "student_id_photos", lrnKey)));
-        refs.push(getDoc(doc(db, "student_id_photos", user.uid)));
+        const refs = [getDoc(doc(db, "student_id_photos", user.uid))];
+        if (lrnKey && lrnKey !== user.uid) {
+          refs.push(getDoc(doc(db, "student_id_photos", lrnKey)));
+        }
         const snaps = await Promise.all(refs.map(p => p.catch(() => null)));
-        const sharedSnap = snaps.find(s => s && s.exists());
+        const uidSnap = snaps[0]?.exists() ? snaps[0].data() : null;
+        const lrnSnap = snaps[1]?.exists() ? snaps[1].data() : null;
+        const sharedDoc = lrnSnap || uidSnap;
 
-        if (sharedSnap) {
-          STUDENT_PHOTO_DOC = sharedSnap.data();
-        } else if (STUDENT_INFO?.profilePicture || STUDENT_INFO?.photoUrl) {
+        if (sharedDoc) {
+          STUDENT_PHOTO_DOC = {
+            ...sharedDoc,
+            approvedPhotoUrl: sharedDoc.approvedPhotoUrl || guidanceUrl || ""
+          };
+        } else if (guidanceUrl) {
           STUDENT_PHOTO_DOC = {
             status: "approved",
-            approvedPhotoUrl: STUDENT_INFO.profilePicture || STUDENT_INFO.photoUrl,
+            approvedPhotoUrl: guidanceUrl,
             source: "guidance"
           };
+        } else {
+          STUDENT_PHOTO_DOC = null;
+          localStorage.removeItem(cacheKey);
         }
 
         if (STUDENT_PHOTO_DOC) {
           try { localStorage.setItem(cacheKey, JSON.stringify(STUDENT_PHOTO_DOC)); } catch (_) {}
-          applyAvatarVisual(STUDENT_PHOTO_DOC, fallbackLetter);
         }
+        applyAvatarVisual(STUDENT_PHOTO_DOC, fallbackLetter);
       } catch (err) {
         console.warn("[student] ID photo load skipped:", err.code || err.message);
       }
