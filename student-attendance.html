@@ -11,7 +11,6 @@
       --bg: #f1f5f9;
       --card: #ffffff;
       --primary: #0f4c81;
-      --primary-2: #1d4ed8;
       --text: #0f172a;
       --muted: #64748b;
       --border: #cbd5e1;
@@ -110,11 +109,12 @@
       pointer-events: none;
     }
     .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .controls-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
     button.action {
       border: none;
       border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 0.9rem;
+      padding: 12px 10px;
+      font-size: 0.86rem;
       font-weight: 800;
       cursor: pointer;
     }
@@ -128,8 +128,18 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       font-size: 0.95rem;
+      background: #fff;
     }
     .meta { font-size: 0.84rem; color: var(--muted); line-height: 1.45; }
+    .auto-summary {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      font-size: 0.84rem;
+      display: none;
+    }
     .log-item {
       border: 1px solid #e2e8f0;
       border-radius: 10px;
@@ -145,7 +155,12 @@
       font-size: 0.88rem;
       font-weight: 700;
       display: none;
+      width: 100%;
+      text-align: left;
     }
+    .status-msg.ok { display: block; background: #dcfce7; color: var(--ok); }
+    .status-msg.warn { display: block; background: #fef3c7; color: var(--warn); }
+    .status-msg.err { display: block; background: #fee2e2; color: var(--err); }
   </style>
 </head>
 <body>
@@ -182,28 +197,35 @@
         <div class="reticle" aria-hidden="true"></div>
       </div>
 
-      <div class="controls">
-        <button type="button" id="btn-start-cam" class="action btn-primary">Start Camera</button>
-        <button type="button" id="btn-stop-cam" class="action btn-secondary">Stop Camera</button>
+      <div class="controls-3">
+        <button type="button" id="btn-start-cam" class="action btn-primary">Start Cam</button>
+        <button type="button" id="btn-flip-cam" class="action btn-secondary">🔄 Flip</button>
+        <button type="button" id="btn-stop-cam" class="action btn-secondary">Stop</button>
       </div>
 
       <div id="status-box" class="status-msg"></div>
-
-      <label for="qr-token-input">Scanned / Manual QR Code Token</label>
-      <input id="qr-token-input" type="text" placeholder="e.g. SCPHS|FLAG|2026-12-30|TOKEN or CLASS|G12-AUTO|SCI|IN" />
+      <div id="auto-summary" class="auto-summary"></div>
 
       <div id="class-fields" style="display:none;">
         <div class="controls">
           <div>
-            <label for="class-id-input">Class ID / Section</label>
-            <input id="class-id-input" type="text" placeholder="e.g. g12-automotive-pink" />
+            <label for="class-id-input">Section (Auto-loaded)</label>
+            <input id="class-id-input" type="text" placeholder="Auto-filled from profile or QR" />
           </div>
           <div>
-            <label for="subject-input">Subject</label>
-            <input id="subject-input" type="text" placeholder="e.g. General Physics" />
+            <label for="subject-select">Subject (Auto-loaded)</label>
+            <select id="subject-select">
+              <option value="">Scan QR or select subject…</option>
+            </select>
           </div>
         </div>
       </div>
+
+      <details style="margin-top:10px;">
+        <summary class="meta" style="cursor:pointer; font-weight:700;">Manual QR Token (Fallback only)</summary>
+        <label for="qr-token-input">Scanned / Manual QR Code Token</label>
+        <input id="qr-token-input" type="text" placeholder="Auto-filled when you scan a QR code" />
+      </details>
 
       <div class="controls">
         <button type="button" id="btn-capture-gps" class="action btn-secondary">📍 Refresh GPS</button>
@@ -226,33 +248,44 @@
     import { auth, db } from "./assets/js/firebase-config.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import {
-      doc, getDoc, setDoc, addDoc, collection, serverTimestamp
+      doc, getDoc, getDocs, setDoc, addDoc, collection, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
     const QUEUE_KEY = "scphs_attendance_queue_v1";
     const RECENT_KEY = "scphs_attendance_recent_v1";
-    // Optional campus/gym anchor (update to exact SCPHS coordinates)
-    const CAMPUS_ANCHOR = { lat: 16.415, lng: 120.985, radiusMeters: 120 };
+    // Update to exact SCPHS coordinates
+    const CAMPUS_ANCHOR = { lat: 16.415, lng: 120.985, radiusMeters: 150 };
 
     const params = new URLSearchParams(location.search);
     let mode = params.get("mode") === "class" ? "class" : "flag";
     let direction = params.get("dir") === "out" ? "out" : "in";
+    let facingMode = "environment";
 
     let currentUser = null;
     let studentProfile = { lrn: "", fullName: "", classId: params.get("classId") || "" };
+    let programSubjects = [];
+    let linkedStaff = { teacherUid: "", teacherName: "", adviserUid: "" };
     let lastGps = { status: "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: null };
     let stream = null;
     let scanTimer = null;
 
     const video = document.getElementById("qr-video");
     const statusBox = document.getElementById("status-box");
+    const autoSummary = document.getElementById("auto-summary");
     const gpsSummary = document.getElementById("gps-summary");
     const classFields = document.getElementById("class-fields");
+    const classIdInput = document.getElementById("class-id-input");
+    const subjectSelect = document.getElementById("subject-select");
+    const tokenInput = document.getElementById("qr-token-input");
 
     function setStatus(msg, type = "ok") {
-      statusBox.style.display = "block";
-      statusBox.className = `status-msg pill ${type}`;
       statusBox.textContent = msg;
+      statusBox.className = `status-msg ${type}`;
+    }
+
+    function showAutoSummary(html) {
+      autoSummary.innerHTML = html;
+      autoSummary.style.display = "block";
     }
 
     function haversineMeters(lat1, lon1, lat2, lon2) {
@@ -301,8 +334,9 @@
       }
       host.innerHTML = list.map(item => `
         <div class="log-item">
-          <strong>${item.mode.toUpperCase()} (${item.direction.toUpperCase()})</strong> —
-          <span class="pill ${item.synced ? "ok" : "warn"}">${item.synced ? "Synced" : "Queued"}</span>
+          <strong>${item.mode.toUpperCase()} (${item.direction.toUpperCase()})</strong>
+          ${item.subject ? `• ${item.subject}` : ""}
+          — <span class="pill ${item.synced ? "ok" : "warn"}">${item.synced ? "Synced" : "Queued"}</span>
           <div class="meta">${new Date(item.capturedAt).toLocaleString("en-PH")} • GPS: ${item.gps?.status || "n/a"}${item.gps?.distanceMeters != null ? ` (${item.gps.distanceMeters}m)` : ""}</div>
         </div>
       `).join("");
@@ -317,18 +351,118 @@
     }
 
     document.querySelectorAll(".mode-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         mode = btn.dataset.mode;
         direction = btn.dataset.dir;
         syncModeButtons();
+        if (mode === "class" && !programSubjects.length && (classIdInput.value.trim() || studentProfile.classId)) {
+          await loadClassSubjects(classIdInput.value.trim() || studentProfile.classId);
+        }
       });
     });
+
+    async function loadClassSubjects(classId) {
+      if (!classId || !navigator.onLine) return;
+      try {
+        const classDoc = await getDoc(doc(db, "classes", classId));
+        if (classDoc.exists()) {
+          linkedStaff.adviserUid = classDoc.data().adviserUid || "";
+        }
+        const progSnap = await getDocs(collection(db, "classes", classId, "program"));
+        programSubjects = [];
+        subjectSelect.innerHTML = `<option value="">Select subject…</option>`;
+        progSnap.forEach(d => {
+          const data = d.data();
+          const subjName = data.subject || data.subjectName || d.id;
+          programSubjects.push({
+            subject: subjName,
+            teacherUid: data.teacherUid || "",
+            teacherName: data.teacherName || ""
+          });
+          const opt = document.createElement("option");
+          opt.value = subjName;
+          opt.textContent = subjName;
+          subjectSelect.appendChild(opt);
+        });
+      } catch (_) {}
+    }
+
+    subjectSelect.addEventListener("change", () => {
+      const hit = programSubjects.find(p => p.subject === subjectSelect.value);
+      if (hit) {
+        linkedStaff.teacherUid = hit.teacherUid || "";
+        linkedStaff.teacherName = hit.teacherName || "";
+      }
+    });
+
+    // Auto-parse QR tokens:
+    //   Flag:  SCPHS|FLAG|YYYY-MM-DD|TOKEN
+    //   Class: CLASS|classId|subject|IN|YYYY-MM-DD|TOKEN
+    async function parseQrToken(raw) {
+      const token = String(raw || "").trim();
+      if (!token) return;
+      tokenInput.value = token;
+
+      const parts = token.split("|");
+      if (parts[0] === "SCPHS" && parts[1] === "FLAG") {
+        mode = "flag";
+        direction = "in";
+        syncModeButtons();
+        showAutoSummary(`<strong>Auto-detected:</strong> 🚩 Flag Ceremony (${parts[2] || "today"})`);
+      } else if (parts[0] === "CLASS") {
+        mode = "class";
+        const cid = parts[1] || studentProfile.classId || "";
+        const subj = (parts[2] || "").replace(/-/g, " ");
+        direction = (parts[3] || "IN").toLowerCase() === "out" ? "out" : "in";
+        syncModeButtons();
+
+        if (cid) classIdInput.value = cid;
+        if (subj) {
+          let found = Array.from(subjectSelect.options).find(o => o.value.toLowerCase() === subj.toLowerCase());
+          if (!found) {
+            const opt = document.createElement("option");
+            opt.value = subj;
+            opt.textContent = subj;
+            subjectSelect.appendChild(opt);
+          }
+          subjectSelect.value = subj;
+        }
+        showAutoSummary(`<strong>Auto-detected:</strong> 🏫 ${cid || "Class"} • ${subj || "Subject"} (${direction.toUpperCase()})`);
+      }
+
+      // Look up linked adviser/teacher from qr_sessions if online
+      if (navigator.onLine) {
+        try {
+          const sessSnap = await getDoc(doc(db, "qr_sessions", token));
+          if (sessSnap.exists()) {
+            const s = sessSnap.data();
+            linkedStaff.teacherUid = s.teacherUid || linkedStaff.teacherUid;
+            linkedStaff.teacherName = s.teacherName || linkedStaff.teacherName;
+            linkedStaff.adviserUid = s.adviserUid || linkedStaff.adviserUid;
+            if (s.classId) classIdInput.value = s.classId;
+            if (s.subject) {
+              let found = Array.from(subjectSelect.options).find(o => o.value === s.subject);
+              if (!found) {
+                const opt = document.createElement("option");
+                opt.value = s.subject;
+                opt.textContent = s.subject;
+                subjectSelect.appendChild(opt);
+              }
+              subjectSelect.value = s.subject;
+            }
+            if (s.teacherName) {
+              showAutoSummary(`${autoSummary.innerHTML} • Staff: <strong>${s.teacherName}</strong>`);
+            }
+          }
+        } catch (_) {}
+      }
+    }
 
     async function captureGps() {
       if (!navigator.geolocation) {
         lastGps = { status: "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: Date.now() };
-        gpsSummary.textContent = "GPS: Geolocation unsupported on this device (still allowed to queue).";
-        return;
+        gpsSummary.textContent = "GPS: Unsupported on this device (still allowed to queue).";
+        return lastGps;
       }
       gpsSummary.textContent = "GPS: Acquiring lock…";
       return new Promise(resolve => {
@@ -352,7 +486,7 @@
           err => {
             const denied = err.code === err.PERMISSION_DENIED;
             lastGps = { status: denied ? "denied" : "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: Date.now() };
-            gpsSummary.textContent = `GPS: ${lastGps.status} — scan can still queue for adviser confirmation.`;
+            gpsSummary.textContent = `GPS: ${lastGps.status} — scan can still queue for confirmation.`;
             resolve(lastGps);
           },
           { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
@@ -363,7 +497,7 @@
     async function startCamera() {
       try {
         stopCamera();
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
         video.srcObject = stream;
         await video.play();
         if ("BarcodeDetector" in window) {
@@ -373,17 +507,17 @@
             try {
               const codes = await detector.detect(video);
               if (codes.length && codes[0].rawValue) {
-                document.getElementById("qr-token-input").value = codes[0].rawValue;
                 stopCamera();
+                await parseQrToken(codes[0].rawValue);
                 await submitAttendance();
               }
             } catch (_) {}
           }, 500);
         } else {
-          setStatus("Camera preview active. Enter or paste QR token if BarcodeDetector is unavailable.", "warn");
+          setStatus("Camera active. Use Manual QR Token fallback if auto-scan isn't supported in this browser.", "warn");
         }
       } catch (err) {
-        setStatus("Camera unavailable. Enter or paste the posted QR code token below.", "warn");
+        setStatus("Camera unavailable. Open Manual QR Token below to enter or paste the code.", "warn");
       }
     }
 
@@ -439,15 +573,15 @@
         setStatus("Please sign in first before recording attendance.", "err");
         return;
       }
-      const token = document.getElementById("qr-token-input").value.trim();
+      const token = tokenInput.value.trim();
       if (!token) {
-        setStatus("Scan or enter a QR code token first.", "warn");
+        setStatus("Scan a posted QR code (or enter it in Manual QR Token) first.", "warn");
         return;
       }
 
       const gps = lastGps.capturedAt ? lastGps : await captureGps();
-      const classId = document.getElementById("class-id-input").value.trim() || studentProfile.classId || "";
-      const subject = document.getElementById("subject-input").value.trim() || "";
+      const classId = classIdInput.value.trim() || studentProfile.classId || "";
+      const subject = subjectSelect.value || "";
 
       const record = {
         localId: `${currentUser.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -459,13 +593,15 @@
         direction,
         classId,
         subject,
+        adviserUid: linkedStaff.adviserUid || "",
+        teacherUid: linkedStaff.teacherUid || "",
+        teacherName: linkedStaff.teacherName || "",
         qrToken: token,
         gps,
         capturedAt: Date.now(),
         synced: false
       };
 
-      // Local-storage-first save
       const queue = getQueue();
       queue.push(record);
       setQueue(queue);
@@ -476,10 +612,15 @@
     }
 
     document.getElementById("btn-start-cam").addEventListener("click", startCamera);
+    document.getElementById("btn-flip-cam").addEventListener("click", () => {
+      facingMode = facingMode === "environment" ? "user" : "environment";
+      startCamera();
+    });
     document.getElementById("btn-stop-cam").addEventListener("click", stopCamera);
     document.getElementById("btn-capture-gps").addEventListener("click", captureGps);
     document.getElementById("btn-submit-scan").addEventListener("click", submitAttendance);
     document.getElementById("btn-flush").addEventListener("click", flushQueue);
+    tokenInput.addEventListener("change", () => parseQrToken(tokenInput.value));
     window.addEventListener("online", () => { updateBadges(); flushQueue(); });
     window.addEventListener("offline", updateBadges);
     window.addEventListener("beforeunload", stopCamera);
@@ -502,8 +643,9 @@
           };
           document.getElementById("student-label").textContent = studentProfile.fullName || user.email;
           document.getElementById("student-sub").textContent = `LRN: ${studentProfile.lrn || "—"} • Pending Adviser/Teacher Confirmation`;
-          if (studentProfile.classId && !document.getElementById("class-id-input").value) {
-            document.getElementById("class-id-input").value = studentProfile.classId;
+          if (studentProfile.classId && !classIdInput.value) {
+            classIdInput.value = studentProfile.classId;
+            await loadClassSubjects(studentProfile.classId);
           }
         }
       } catch (_) {}

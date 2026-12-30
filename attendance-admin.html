@@ -183,6 +183,8 @@
     <!-- LEFT: QR GENERATOR -->
     <section class="card">
       <h2>1. Generate Posted QR Code</h2>
+      <div id="staff-badge" class="meta" style="margin-bottom:6px;">Signed in: —</div>
+
       <label for="gen-mode">Attendance Type</label>
       <select id="gen-mode">
         <option value="flag">🚩 Flag Ceremony (Gate / Gym Door)</option>
@@ -201,7 +203,7 @@
       </div>
 
       <div class="grid-2" style="margin-top:12px;">
-        <button type="button" id="btn-generate" class="action btn-primary">Generate QR</button>
+        <button type="button" id="btn-generate" class="action btn-primary">Generate &amp; Link QR</button>
         <button type="button" id="btn-print" class="action btn-secondary">🖨️ Print Poster</button>
       </div>
 
@@ -209,7 +211,7 @@
         <div id="qr-title" style="font-weight:800; margin-bottom:6px;">Ready to generate</div>
         <img id="qr-img" alt="Attendance QR Code" style="display:none;" />
         <div id="qr-token" class="token-box" style="display:none;"></div>
-        <div id="qr-hint" class="meta" style="margin-top:6px;">Post at the gate/gym or classroom door for students to scan.</div>
+        <div id="qr-hint" class="meta" style="margin-top:6px;">Saves a linked session to <code>qr_sessions</code> so scans auto-fill on students' phones.</div>
       </div>
     </section>
 
@@ -264,7 +266,7 @@
     import { auth, db } from "./assets/js/firebase-config.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import {
-      collection, doc, getDocs, updateDoc, addDoc, serverTimestamp, query, orderBy
+      collection, doc, setDoc, getDocs, updateDoc, addDoc, serverTimestamp, query, orderBy
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
     const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
@@ -277,6 +279,21 @@
     const viewClassWrap = document.getElementById("view-class-wrap");
     const statusBanner = document.getElementById("status-banner");
     const tbody = document.getElementById("logs-tbody");
+
+    const params = new URLSearchParams(location.search);
+    if (params.get("mode") === "class") {
+      genMode.value = params.get("dir") === "out" ? "class-out" : "class-in";
+      viewMode.value = "class";
+      genClassFields.style.display = "block";
+      viewClassWrap.style.display = "block";
+    }
+    if (params.get("classId")) {
+      document.getElementById("gen-class-id").value = params.get("classId");
+      document.getElementById("view-class-id").value = params.get("classId");
+    }
+    if (params.get("subject")) {
+      document.getElementById("gen-subject").value = params.get("subject");
+    }
 
     let currentUser = null;
 
@@ -292,22 +309,25 @@
       viewClassWrap.style.display = viewMode.value === "class" ? "block" : "none";
     });
 
-    function generateQr() {
+    async function generateQr() {
       const m = genMode.value;
       const d = document.getElementById("gen-date").value || todayStr;
       const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
       let token = "";
       let title = "";
+      let classId = "";
+      let subject = "";
+      let direction = "in";
 
       if (m === "flag") {
         token = `SCPHS|FLAG|${d}|${rand}`;
         title = `Flag Ceremony QR — ${d}`;
       } else {
-        const cid = (document.getElementById("gen-class-id").value.trim() || "SECTION").replace(/\s+/g, "-");
-        const subj = (document.getElementById("gen-subject").value.trim() || "SUBJECT").replace(/\s+/g, "-");
-        const dir = m === "class-out" ? "OUT" : "IN";
-        token = `CLASS|${cid}|${subj}|${dir}|${d}|${rand}`;
-        title = `${cid} • ${subj} (${dir})`;
+        classId = (document.getElementById("gen-class-id").value.trim() || "SECTION").replace(/\s+/g, "-");
+        subject = document.getElementById("gen-subject").value.trim() || "SUBJECT";
+        direction = m === "class-out" ? "out" : "in";
+        token = `CLASS|${classId}|${subject.replace(/\s+/g, "-")}|${direction.toUpperCase()}|${d}|${rand}`;
+        title = `${classId} • ${subject} (${direction.toUpperCase()})`;
       }
 
       const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&data=${encodeURIComponent(token)}`;
@@ -318,6 +338,26 @@
       const tbox = document.getElementById("qr-token");
       tbox.textContent = token;
       tbox.style.display = "block";
+
+      // Save linked session to Firestore so student phones auto-fill staff + subject
+      if (currentUser) {
+        try {
+          await setDoc(doc(db, "qr_sessions", token), {
+            token,
+            mode: m === "flag" ? "flag" : "class",
+            direction,
+            date: d,
+            classId,
+            subject,
+            teacherUid: currentUser.uid,
+            teacherName: currentUser.displayName || currentUser.email || "",
+            createdAt: serverTimestamp()
+          }, { merge: true });
+          showBanner("QR generated & linked to your account in qr_sessions.", "ok");
+        } catch (err) {
+          showBanner("QR generated (session link skipped — check qr_sessions rules).", "warn");
+        }
+      }
     }
 
     document.getElementById("btn-generate").addEventListener("click", generateQr);
@@ -364,7 +404,7 @@
           const st = d.finalStatus || d.confirmationStatus || "pending_confirmation";
           tr.innerHTML = `
             <td><strong>${d.studentName || d.email || "Learner"}</strong><div class="meta">LRN: ${d.lrn || "—"}</div></td>
-            <td><strong>${(d.mode || "").toUpperCase()} (${(d.direction || "in").toUpperCase()})</strong><div class="meta">${d.capturedAt ? new Date(d.capturedAt).toLocaleTimeString("en-PH") : ""}</div></td>
+            <td><strong>${(d.mode || "").toUpperCase()} (${(d.direction || "in").toUpperCase()})</strong><div class="meta">${d.subject ? d.subject + " • " : ""}${d.capturedAt ? new Date(d.capturedAt).toLocaleTimeString("en-PH") : ""}</div></td>
             <td class="meta">${gpsText}</td>
             <td><span class="pill ${pillClass(st)}">${st}</span></td>
             <td>
@@ -399,7 +439,6 @@
           confirmedAt: serverTimestamp()
         });
 
-        // Automatically alert Guidance & Adviser on abnormalities
         if (["tardy", "late", "absent", "escape"].includes(finalStatus)) {
           await addDoc(collection(db, "guidance_alerts"), {
             type: finalStatus,
@@ -431,6 +470,7 @@
         return;
       }
       currentUser = user;
+      document.getElementById("staff-badge").textContent = `Signed in: ${user.displayName || user.email}`;
       generateQr();
     });
   </script>
