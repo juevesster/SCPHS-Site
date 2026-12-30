@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Staff QR Generator &amp; Attendance Confirmation – SCPHS Portal</title>
+  <meta name="theme-color" content="#0f4c81" />
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #0f4c81;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --ok: #15803d;
+      --warn: #b45309;
+      --err: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: linear-gradient(135deg, var(--primary), #1e3a8a);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+    }
+    .topbar h1 { margin: 0; font-size: 1.08rem; font-weight: 800; }
+    .topbar .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .topbar a {
+      color: #fff;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: rgba(255,255,255,0.16);
+      padding: 7px 12px;
+      border-radius: 8px;
+    }
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .wrap { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--muted);
+      margin: 10px 0 4px;
+      text-transform: uppercase;
+    }
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.92rem;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button.action {
+      border: none;
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-ok { background: #15803d; color: #fff; }
+    .btn-warn { background: #d97706; color: #fff; }
+    .btn-err { background: #dc2626; color: #fff; }
+    .qr-preview {
+      margin-top: 14px;
+      padding: 16px;
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      text-align: center;
+      background: #f8fafc;
+    }
+    .qr-preview img {
+      max-width: 240px;
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      background: #fff;
+      padding: 8px;
+      border: 1px solid #e2e8f0;
+    }
+    .token-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: #eff6ff;
+      color: var(--primary);
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      word-break: break-all;
+      font-weight: 700;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--primary);
+    }
+    .pill.ok { background: #dcfce7; color: var(--ok); }
+    .pill.warn { background: #fef3c7; color: var(--warn); }
+    .pill.err { background: #fee2e2; color: var(--err); }
+    .meta { font-size: 0.82rem; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.85rem; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+    th { font-size: 0.74rem; text-transform: uppercase; color: var(--muted); background: #f8fafc; }
+    .table-wrap { overflow-x: auto; }
+    .status-banner {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: none;
+    }
+    .status-banner.ok { display: block; background: #dcfce7; color: var(--ok); }
+    .status-banner.warn { display: block; background: #fef3c7; color: var(--warn); }
+    .status-banner.err { display: block; background: #fee2e2; color: var(--err); }
+    @media print {
+      .topbar, .no-print, .confirm-col { display: none !important; }
+      .wrap { display: block; padding: 0; }
+      .card { border: none; box-shadow: none; }
+      .qr-preview { border: none; }
+      .qr-preview img { max-width: 420px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>🧾 QR Generator &amp; Attendance Confirmation</h1>
+    <div class="nav-links">
+      <a href="./adviser.html">Adviser Hub</a>
+      <a href="./teacher.html">Teacher Hub</a>
+      <a href="./index.html">Portal Home</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- LEFT: QR GENERATOR -->
+    <section class="card">
+      <h2>1. Generate Posted QR Code</h2>
+      <label for="gen-mode">Attendance Type</label>
+      <select id="gen-mode">
+        <option value="flag">🚩 Flag Ceremony (Gate / Gym Door)</option>
+        <option value="class-in">🏫 Classroom Check-IN</option>
+        <option value="class-out">🚪 Classroom Check-OUT</option>
+      </select>
+
+      <label for="gen-date">Date</label>
+      <input id="gen-date" type="date" />
+
+      <div id="gen-class-fields" style="display:none;">
+        <label for="gen-class-id">Class ID / Section</label>
+        <input id="gen-class-id" type="text" placeholder="e.g. g12-automotive-pink" />
+        <label for="gen-subject">Subject Code / Name</label>
+        <input id="gen-subject" type="text" placeholder="e.g. General Physics" />
+      </div>
+
+      <div class="grid-2" style="margin-top:12px;">
+        <button type="button" id="btn-generate" class="action btn-primary">Generate QR</button>
+        <button type="button" id="btn-print" class="action btn-secondary">🖨️ Print Poster</button>
+      </div>
+
+      <div class="qr-preview">
+        <div id="qr-title" style="font-weight:800; margin-bottom:6px;">Ready to generate</div>
+        <img id="qr-img" alt="Attendance QR Code" style="display:none;" />
+        <div id="qr-token" class="token-box" style="display:none;"></div>
+        <div id="qr-hint" class="meta" style="margin-top:6px;">Post at the gate/gym or classroom door for students to scan.</div>
+      </div>
+    </section>
+
+    <!-- RIGHT: CONFIRMATION QUEUE -->
+    <section class="card confirm-col">
+      <div class="row">
+        <h2 style="margin:0;">2. Pending Scans &amp; Confirmation</h2>
+        <button type="button" id="btn-load-logs" class="action btn-primary">Refresh Logs</button>
+      </div>
+
+      <div class="grid-2" style="margin-top:8px;">
+        <div>
+          <label for="view-mode">Log Source</label>
+          <select id="view-mode">
+            <option value="flag">🚩 Flag Ceremony Logs</option>
+            <option value="class">🏫 Class IN/OUT Logs</option>
+          </select>
+        </div>
+        <div>
+          <label for="view-date">Date (Flag Ceremony)</label>
+          <input id="view-date" type="date" />
+        </div>
+      </div>
+
+      <div id="view-class-wrap" style="display:none;">
+        <label for="view-class-id">Class ID / Section</label>
+        <input id="view-class-id" type="text" placeholder="e.g. g12-automotive-pink" />
+      </div>
+
+      <div id="status-banner" class="status-banner"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Learner</th>
+              <th>Scan / Mode</th>
+              <th>GPS Evidence</th>
+              <th>Status</th>
+              <th>Confirm &amp; Alert</th>
+            </tr>
+          </thead>
+          <tbody id="logs-tbody">
+            <tr><td colspan="5" class="meta">Click "Refresh Logs" to load student QR scans.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { auth, db } from "./assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import {
+      collection, doc, getDocs, updateDoc, addDoc, serverTimestamp, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+    document.getElementById("gen-date").value = todayStr;
+    document.getElementById("view-date").value = todayStr;
+
+    const genMode = document.getElementById("gen-mode");
+    const genClassFields = document.getElementById("gen-class-fields");
+    const viewMode = document.getElementById("view-mode");
+    const viewClassWrap = document.getElementById("view-class-wrap");
+    const statusBanner = document.getElementById("status-banner");
+    const tbody = document.getElementById("logs-tbody");
+
+    let currentUser = null;
+
+    function showBanner(msg, type = "ok") {
+      statusBanner.textContent = msg;
+      statusBanner.className = `status-banner ${type}`;
+    }
+
+    genMode.addEventListener("change", () => {
+      genClassFields.style.display = genMode.value === "flag" ? "none" : "block";
+    });
+    viewMode.addEventListener("change", () => {
+      viewClassWrap.style.display = viewMode.value === "class" ? "block" : "none";
+    });
+
+    function generateQr() {
+      const m = genMode.value;
+      const d = document.getElementById("gen-date").value || todayStr;
+      const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+      let token = "";
+      let title = "";
+
+      if (m === "flag") {
+        token = `SCPHS|FLAG|${d}|${rand}`;
+        title = `Flag Ceremony QR — ${d}`;
+      } else {
+        const cid = (document.getElementById("gen-class-id").value.trim() || "SECTION").replace(/\s+/g, "-");
+        const subj = (document.getElementById("gen-subject").value.trim() || "SUBJECT").replace(/\s+/g, "-");
+        const dir = m === "class-out" ? "OUT" : "IN";
+        token = `CLASS|${cid}|${subj}|${dir}|${d}|${rand}`;
+        title = `${cid} • ${subj} (${dir})`;
+      }
+
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&data=${encodeURIComponent(token)}`;
+      document.getElementById("qr-title").textContent = title;
+      const img = document.getElementById("qr-img");
+      img.src = qrUrl;
+      img.style.display = "inline-block";
+      const tbox = document.getElementById("qr-token");
+      tbox.textContent = token;
+      tbox.style.display = "block";
+    }
+
+    document.getElementById("btn-generate").addEventListener("click", generateQr);
+    document.getElementById("btn-print").addEventListener("click", () => window.print());
+
+    function pillClass(status) {
+      if (status === "present") return "ok";
+      if (status === "tardy" || status === "late" || status === "pending_confirmation") return "warn";
+      if (status === "absent" || status === "escape") return "err";
+      return "";
+    }
+
+    async function loadLogs() {
+      if (!currentUser) return;
+      tbody.innerHTML = `<tr><td colspan="5" class="meta">Loading scans…</td></tr>`;
+      try {
+        let ref;
+        if (viewMode.value === "flag") {
+          const d = document.getElementById("view-date").value || todayStr;
+          ref = query(collection(db, "flag_attendance", d, "logs"), orderBy("capturedAt", "desc"));
+        } else {
+          const cid = document.getElementById("view-class-id").value.trim();
+          if (!cid) {
+            showBanner("Enter a Class ID / Section first to load class logs.", "warn");
+            tbody.innerHTML = `<tr><td colspan="5" class="meta">Waiting for Class ID…</td></tr>`;
+            return;
+          }
+          ref = query(collection(db, "classes", cid, "attendance_logs"), orderBy("capturedAt", "desc"));
+        }
+
+        const snap = await getDocs(ref);
+        if (snap.empty) {
+          tbody.innerHTML = `<tr><td colspan="5" class="meta">No scans found for this selection.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = "";
+        snap.forEach(docSnap => {
+          const d = docSnap.data();
+          const tr = document.createElement("tr");
+          const gpsText = d.gps
+            ? `${d.gps.status || "n/a"}${d.gps.distanceMeters != null ? ` (~${d.gps.distanceMeters}m)` : ""}`
+            : "n/a";
+          const st = d.finalStatus || d.confirmationStatus || "pending_confirmation";
+          tr.innerHTML = `
+            <td><strong>${d.studentName || d.email || "Learner"}</strong><div class="meta">LRN: ${d.lrn || "—"}</div></td>
+            <td><strong>${(d.mode || "").toUpperCase()} (${(d.direction || "in").toUpperCase()})</strong><div class="meta">${d.capturedAt ? new Date(d.capturedAt).toLocaleTimeString("en-PH") : ""}</div></td>
+            <td class="meta">${gpsText}</td>
+            <td><span class="pill ${pillClass(st)}">${st}</span></td>
+            <td>
+              <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                <button class="action btn-ok" style="padding:5px 7px;font-size:0.74rem;" data-st="present">Present</button>
+                <button class="action btn-warn" style="padding:5px 7px;font-size:0.74rem;" data-st="tardy">Tardy</button>
+                <button class="action btn-warn" style="padding:5px 7px;font-size:0.74rem;" data-st="late">Late</button>
+                <button class="action btn-err" style="padding:5px 7px;font-size:0.74rem;" data-st="absent">Absent</button>
+                <button class="action btn-err" style="padding:5px 7px;font-size:0.74rem;" data-st="escape">Escape</button>
+              </div>
+            </td>
+          `;
+          tr.querySelectorAll("button[data-st]").forEach(btn => {
+            btn.addEventListener("click", () => confirmScan(docSnap.ref, d, btn.dataset.st));
+          });
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error(err);
+        showBanner("Failed to load logs (check Firestore rules or permissions): " + (err.message || err), "err");
+        tbody.innerHTML = `<tr><td colspan="5" class="meta">Could not load scans.</td></tr>`;
+      }
+    }
+
+    async function confirmScan(docRef, data, finalStatus) {
+      try {
+        await updateDoc(docRef, {
+          confirmationStatus: "confirmed",
+          finalStatus,
+          confirmedByUid: currentUser.uid,
+          confirmedByEmail: currentUser.email || "",
+          confirmedAt: serverTimestamp()
+        });
+
+        // Automatically alert Guidance & Adviser on abnormalities
+        if (["tardy", "late", "absent", "escape"].includes(finalStatus)) {
+          await addDoc(collection(db, "guidance_alerts"), {
+            type: finalStatus,
+            source: data.mode === "flag" ? "flag_ceremony" : "class_attendance",
+            studentUid: data.uid || "",
+            studentName: data.studentName || "",
+            lrn: data.lrn || "",
+            classId: data.classId || "",
+            subject: data.subject || "",
+            gps: data.gps || null,
+            reportedByUid: currentUser.uid,
+            status: "open",
+            createdAt: serverTimestamp()
+          });
+        }
+
+        showBanner(`Marked ${data.studentName || "learner"} as ${finalStatus.toUpperCase()}${["tardy","late","absent","escape"].includes(finalStatus) ? " & sent to Guidance Alerts" : ""}.`, "ok");
+        await loadLogs();
+      } catch (err) {
+        showBanner("Update failed: " + (err.message || err), "err");
+      }
+    }
+
+    document.getElementById("btn-load-logs").addEventListener("click", loadLogs);
+
+    onAuthStateChanged(auth, user => {
+      if (!user) {
+        location.href = "./login.html";
+        return;
+      }
+      currentUser = user;
+      generateQr();
+    });
+  </script>
+</body>
+</html>
