@@ -19,7 +19,7 @@
       --muted: #64748b; 
     }
     
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Outfit', sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Outfit', sans-serif; }
     body { background: var(--bg-gradient); color: var(--text); min-height: 100vh; padding-bottom: 60px; overflow-x: hidden; }
     
     .orb { position: fixed; border-radius: 50%; filter: blur(80px); z-index: -1; opacity: 0.6; animation: float 10s infinite alternate; }
@@ -41,6 +41,23 @@
     .welcome-card h2 { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; letter-spacing: -0.02em; }
     .welcome-card p { opacity: 0.92; font-size: 1.1rem; font-weight: 300; }
     .pill-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.2); backdrop-filter: blur(10px); padding: 6px 16px; border-radius: 99px; font-size: 0.85rem; font-weight: 600; margin-top: 16px; border: 1px solid rgba(255,255,255,0.3); }
+
+    /* Term Selector Bar */
+    .term-bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      background: var(--glass-bg); backdrop-filter: blur(16px); border: 1px solid var(--glass-border);
+      border-radius: 20px; padding: 14px 20px; margin-bottom: 22px; box-shadow: 0 10px 26px rgba(0,0,0,0.03);
+    }
+    .term-bar-label { font-weight: 800; font-size: 0.92rem; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+    .term-pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .term-btn {
+      border: 1px solid #c7d2fe; background: #fff; color: var(--primary);
+      padding: 8px 16px; border-radius: 999px; font-weight: 800; font-size: 0.86rem;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .term-btn:hover { background: #eef2ff; transform: translateY(-1px); }
+    .term-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: 0 4px 12px rgba(79,70,229,0.25); }
+    .term-meta { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
 
     .bento-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 24px; }
     .bento-item { background: var(--glass-bg); backdrop-filter: blur(16px); border: 1px solid var(--glass-border); border-radius: 24px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.03); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); animation: slideUp 0.6s ease-out backwards; }
@@ -70,7 +87,7 @@
     .main-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
     
     .card { background: var(--glass-bg); backdrop-filter: blur(16px); border: 1px solid var(--glass-border); border-radius: 24px; padding: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.03); margin-bottom: 24px; animation: slideUp 0.6s ease-out backwards; }
-    .card-title { font-size: 1.2rem; font-weight: 800; color: var(--text); margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+    .card-title { font-size: 1.2rem; font-weight: 800; color: var(--text); margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
     .career-card {
       background: linear-gradient(135deg, rgba(255,255,255,0.92), rgba(240,253,250,0.95));
@@ -115,9 +132,10 @@
     .btn-career-primary { background: linear-gradient(135deg, var(--teal), #0d9488); color: #fff; }
     .btn-career-secondary { background: #fff; color: var(--primary); border: 1px solid #c7d2fe; }
     
-    .grade-row { display: flex; justify-content: space-between; align-items: center; padding: 16px; border-radius: 16px; margin-bottom: 12px; background: rgba(255,255,255,0.55); border: 1px solid rgba(255,255,255,0.85); transition: all 0.2s; }
+    .grade-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; margin-bottom: 12px; background: rgba(255,255,255,0.65); border: 1px solid rgba(255,255,255,0.85); transition: all 0.2s; flex-wrap: wrap; }
     .grade-row:hover { background: #fff; transform: scale(1.01); }
-    .grade-subject { font-weight: 700; font-size: 1rem; color: var(--text); }
+    .grade-subject { font-weight: 800; font-size: 1rem; color: var(--text); }
+    .grade-teacher { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
     .grade-pill { padding: 6px 16px; border-radius: 99px; font-weight: 800; font-size: 1.05rem; }
     .pill-excellent { background: #dcfce7; color: #166534; }
     .pill-good { background: #dbeafe; color: #1e40af; }
@@ -195,16 +213,30 @@
       </div>
     </div>
 
+    <!-- Term Selector Bar -->
+    <div class="term-bar" aria-label="Term selector">
+      <div class="term-bar-label">
+        <i class="fas fa-calendar-alt"></i> Active Term View:
+      </div>
+      <div class="term-pills" id="termSelector">
+        <button type="button" class="term-btn active" data-term="1">Term 1</button>
+        <button type="button" class="term-btn" data-term="2">Term 2</button>
+        <button type="button" class="term-btn" data-term="3">Term 3</button>
+        <button type="button" class="term-btn" data-term="4" id="btnTerm4" style="display:none;">Term 4</button>
+      </div>
+      <div class="term-meta" id="termSyncStatus">Showing Term 1 class program &amp; grades</div>
+    </div>
+
     <div class="warning-banner" id="partialWarning"></div>
 
     <div class="bento-grid">
       <div class="bento-item bento-grade">
         <div class="bento-header">
-          <div class="bento-title">Overall Average</div>
+          <div class="bento-title">Term Average</div>
           <div class="bento-icon">📊</div>
         </div>
         <div class="bento-value" id="statAvg">--</div>
-        <div class="bento-sub">Based on current grades</div>
+        <div class="bento-sub" id="statAvgSub">Based on selected term grades</div>
       </div>
       
       <div class="bento-item bento-attendance">
@@ -270,7 +302,10 @@
         </div>
 
         <div class="card">
-          <div class="card-title"><i class="fas fa-star" style="color: #f59e0b;"></i> My Subject Grades</div>
+          <div class="card-title">
+            <span><i class="fas fa-star" style="color: #f59e0b;"></i> My Subject Grades</span>
+            <span class="term-meta" id="gradesTermLabel">Term 1</span>
+          </div>
           <div id="gradesContainer"></div>
         </div>
       </div>
@@ -293,7 +328,10 @@
         </div>
 
         <div class="card">
-          <div class="card-title"><i class="fas fa-clock" style="color: #10b981;"></i> Today's Schedule</div>
+          <div class="card-title">
+            <span><i class="fas fa-clock" style="color: #10b981;"></i> Class Program &amp; Schedule</span>
+            <span class="term-meta" id="scheduleTermLabel">Term 1</span>
+          </div>
           <div class="table-wrap">
             <table>
               <tbody id="scheduleBody"></tbody>
@@ -307,17 +345,23 @@
   <script type="module">
     import { auth, db } from "./assets/js/firebase-config.js";
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import { doc, getDoc, collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { doc, getDoc, collection, getDocs, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getCareerByLRN } from "./assets/js/career-bridge.js";
 
     let CURRENT_USER = null;
     let PROFILE = null;
     let CLASS_INFO = null;
     let STUDENT_INFO = null;
-    let GRADES = [];
-    let MY_EXAMS = [];
+    let PROGRAM_ENTRIES = [];
+    let ECR_DOCS = [];
+    let SUBJECT_DISPLAY_MAP = new Map();
+    let ACTIVE_TERMS = ["1", "2", "3"];
+    let SELECTED_TERM = "1";
+    let TERM_GRADES_CACHE = {};
     let SKIPPED_SUBJECTS = [];
+    let MY_EXAMS = [];
     let STUDENT_ATTENDANCE = { present: 0, late: 0, absent: 0, totalDays: 0, percent: null };
+    let unsubscribeProgramRealtime = null;
 
     const LIKERT_CACHE_KEY = "scphs_career_likert_30_v1";
     const PLAN_CACHE_KEY = "scphs_career_action_plan_v1";
@@ -336,9 +380,15 @@
         || Boolean(userProfile.permissions?.canManageGuidance);
     }
 
+    function parseTermKey(rawTerm) {
+      const s = String(rawTerm ?? "").trim().toLowerCase();
+      if (!s) return "";
+      const m = s.match(/(?:term|q|quarter)?\s*([1-4])/);
+      return m ? m[1] : s;
+    }
+
     async function backfillCareerSafely(db, user, userProfile = {}) {
       if (!db || !user) return {};
-
       const profileRef = doc(db, "career_student_profiles", user.uid);
       let profileData = {};
       try {
@@ -347,14 +397,9 @@
       } catch (err) {
         console.warn("[student] profile read skipped:", err.code || err.message);
       }
-
-      if (!isStaffRole(userProfile)) {
-        return profileData;
-      }
-
+      if (!isStaffRole(userProfile)) return profileData;
       const lrn = String(profileData.lrn || userProfile.lrn || "").replace(/\D/g, "").trim();
       if (!lrn) return profileData;
-
       try {
         const careerSnap = await getDoc(doc(db, "students_career", lrn));
         return careerSnap.exists() ? { ...careerSnap.data(), ...profileData } : profileData;
@@ -371,7 +416,6 @@
       try { localPlan = JSON.parse(localStorage.getItem(PLAN_CACHE_KEY) || "{}"); } catch {}
 
       const cloudProfile = await backfillCareerSafely(db, user, PROFILE || {});
-
       let sharedCareer = null;
       const lrnCandidate = STUDENT_INFO?.lrn || PROFILE?.lrn || cloudProfile?.lrn || "";
 
@@ -383,26 +427,11 @@
         }
       }
 
-      const pre = cloudProfile.likertPreTest
-        || cloudProfile.careerCheck?.likertPreTest
-        || localLikert.pre
-        || null;
-      const post = cloudProfile.likertPostTest
-        || cloudProfile.careerCheck?.likertPostTest
-        || localLikert.post
-        || null;
+      const pre = cloudProfile.likertPreTest || cloudProfile.careerCheck?.likertPreTest || localLikert.pre || null;
+      const post = cloudProfile.likertPostTest || cloudProfile.careerCheck?.likertPostTest || localLikert.post || null;
 
-      const riasec = sharedCareer?.riasecTop
-        || cloudProfile.riasecTop
-        || post?.scores?.topTwoRiasec
-        || pre?.scores?.topTwoRiasec
-        || localPlan.assessment
-        || "";
-      const goal = sharedCareer?.careerGoal
-        || cloudProfile.careerGoal
-        || cloudProfile.goal
-        || localPlan.goal
-        || "";
+      const riasec = sharedCareer?.riasecTop || cloudProfile.riasecTop || post?.scores?.topTwoRiasec || pre?.scores?.topTwoRiasec || localPlan.assessment || "";
+      const goal = sharedCareer?.careerGoal || cloudProfile.careerGoal || cloudProfile.goal || localPlan.goal || "";
       const track = sharedCareer?.careerTrack || cloudProfile.careerTrack || "";
 
       if (lrnCandidate && isStaffRole(PROFILE || {}) && (riasec || goal)) {
@@ -462,9 +491,7 @@
       }
 
       const summaryParts = [riasec, goal, track].filter(Boolean);
-      document.getElementById("careerGoalSummary").textContent = summaryParts.length
-        ? summaryParts.join(" • ")
-        : "—";
+      document.getElementById("careerGoalSummary").textContent = summaryParts.length ? summaryParts.join(" • ") : "—";
 
       const badge = document.getElementById("careerBadge");
       if (post && sharedCareer?.riasecTop) badge.textContent = "Profile Synced";
@@ -499,11 +526,264 @@
         );
         if (snap.exists()) {
           const data = snap.data();
-          const tg = data?.computed?.termGrade;
+          const tg = data?.computed?.termGrade ?? data?.termGrade ?? data?.grade;
           if (tg != null && !isNaN(tg)) return Number(tg);
         }
       } catch (_) {}
       return null;
+    }
+
+    function getSubjectsForTerm(termKey) {
+      const termEntries = PROGRAM_ENTRIES.filter(p => parseTermKey(p.term) === String(termKey));
+      const map = new Map();
+
+      termEntries.forEach(entry => {
+        const rawSubj = String(entry.subject || entry.subjectName || entry.subjectCode || "").trim();
+        if (!rawSubj) return;
+        const key = normName(rawSubj);
+        const displayName = SUBJECT_DISPLAY_MAP.get(rawSubj) || rawSubj;
+        if (!map.has(key)) {
+          map.set(key, {
+            subjectCode: entry.subjectCode || rawSubj,
+            subject: displayName,
+            teachers: new Set(entry.teacherName ? [entry.teacherName] : []),
+            rooms: new Set(entry.room ? [entry.room] : []),
+            slots: []
+          });
+        } else {
+          if (entry.teacherName) map.get(key).teachers.add(entry.teacherName);
+          if (entry.room) map.get(key).rooms.add(entry.room);
+        }
+        map.get(key).slots.push(entry);
+      });
+
+      if (!map.size && ECR_DOCS.length) {
+        ECR_DOCS.forEach(ed => {
+          const rawSubj = String(ed.subjectName || ed.subject || ed.id || "").trim();
+          if (!rawSubj) return;
+          const key = normName(rawSubj);
+          if (!map.has(key)) {
+            map.set(key, {
+              subjectCode: ed.id,
+              subject: SUBJECT_DISPLAY_MAP.get(ed.id) || rawSubj,
+              teachers: new Set(ed.teacherName ? [ed.teacherName] : []),
+              rooms: new Set(),
+              slots: []
+            });
+          }
+        });
+      }
+
+      return Array.from(map.values()).map(item => ({
+        subjectCode: item.subjectCode,
+        subject: item.subject,
+        teacherName: Array.from(item.teachers).join(", ") || "TBA",
+        room: Array.from(item.rooms).join(", ") || "TBA",
+        slots: item.slots
+      }));
+    }
+
+    async function loadGradesForTerm(termKey) {
+      const key = String(termKey);
+      if (TERM_GRADES_CACHE[key]) return TERM_GRADES_CACHE[key];
+
+      const subjects = getSubjectsForTerm(key);
+      if (!CLASS_INFO || !STUDENT_INFO || !subjects.length) {
+        TERM_GRADES_CACHE[key] = [];
+        return [];
+      }
+
+      const results = [];
+      for (const item of subjects) {
+        let matchedEcrId = null;
+        if (isValidDocId(item.subjectCode)) {
+          const exact = ECR_DOCS.find(e => e.id === item.subjectCode);
+          if (exact) matchedEcrId = exact.id;
+        }
+        if (!matchedEcrId) {
+          const n = normName(item.subject);
+          const matched = ECR_DOCS.find(e =>
+            normName(e.id) === n ||
+            normName(e.subjectName) === n ||
+            normName(e.subject) === n ||
+            normName(e.subjectName || "").includes(n) ||
+            n.includes(normName(e.subjectName || e.id))
+          );
+          if (matched) matchedEcrId = matched.id;
+        }
+
+        let termGrade = null;
+        if (matchedEcrId || isValidDocId(item.subjectCode)) {
+          termGrade = await fetchTermGradeForSubject(
+            CLASS_INFO.id,
+            matchedEcrId || item.subjectCode,
+            STUDENT_INFO.id,
+            key
+          );
+        }
+
+        results.push({
+          subject: item.subject,
+          teacherName: item.teacherName,
+          termGrade
+        });
+      }
+
+      TERM_GRADES_CACHE[key] = results;
+      return results;
+    }
+
+    function updateTermButtonsUI() {
+      document.querySelectorAll(".term-btn[data-term]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.term === SELECTED_TERM);
+      });
+      document.getElementById("gradesTermLabel").textContent = `Term ${SELECTED_TERM}`;
+      document.getElementById("scheduleTermLabel").textContent = `Term ${SELECTED_TERM}`;
+      document.getElementById("termSyncStatus").textContent =
+        `Showing Term ${SELECTED_TERM} class program & grades (${CLASS_INFO?.classLabel || "Class"})`;
+    }
+
+    function renderScheduleForTerm(termKey) {
+      const targetTerm = String(termKey);
+      const tbody = document.getElementById("scheduleBody");
+      if (!CLASS_INFO) {
+        tbody.innerHTML = `<tr><td style="text-align:center; color:#64748b; padding: 20px;">No class program assigned yet.</td></tr>`;
+        return;
+      }
+
+      const termProgram = PROGRAM_ENTRIES.filter(p => parseTermKey(p.term) === targetTerm);
+      if (!termProgram.length) {
+        tbody.innerHTML = `<tr><td style="text-align:center; color:#64748b; padding: 20px;">No subjects assigned in Class Program for Term ${targetTerm} yet.</td></tr>`;
+        return;
+      }
+
+      const dayOrder = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
+      const sorted = termProgram.slice().sort((a, b) => {
+        const dA = dayOrder[a.day] || 9;
+        const dB = dayOrder[b.day] || 9;
+        if (dA !== dB) return dA - dB;
+        return String(a.timeSlotId || "").localeCompare(String(b.timeSlotId || ""));
+      });
+
+      tbody.innerHTML = sorted.map(c => {
+        const label = SUBJECT_DISPLAY_MAP.get(c.subject) || c.subject || "Subject";
+        const meta = [c.day, c.teacherName || "TBA", c.room || "TBA"].filter(Boolean).join(" • ");
+        return `
+          <tr>
+            <td style="white-space: nowrap; font-size: 0.8rem; color: #4f46e5;">${c.timeSlotId || "Slot"}</td>
+            <td>
+              <span class="subject-tag">${label}</span>
+              <div style="font-size: 0.75rem; color: #64748b; margin-top: 4px;">${meta}</div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function renderTermView(termKey) {
+      SELECTED_TERM = String(termKey);
+      updateTermButtonsUI();
+      renderScheduleForTerm(SELECTED_TERM);
+
+      const grades = await loadGradesForTerm(SELECTED_TERM);
+      const termSubjects = getSubjectsForTerm(SELECTED_TERM);
+
+      let totalAvg = 0;
+      let validCount = 0;
+      let gradesHtml = "";
+
+      if (grades.length) {
+        grades.forEach(g => {
+          if (g.termGrade != null && !isNaN(g.termGrade)) {
+            const val = Math.round(Number(g.termGrade));
+            totalAvg += val;
+            validCount++;
+            let pillClass = "pill-low";
+            let emoji = "⚠️";
+            if (val >= 90) { pillClass = "pill-excellent"; emoji = "🏆"; }
+            else if (val >= 85) { pillClass = "pill-good"; emoji = "👍"; }
+            else if (val >= 75) { pillClass = "pill-average"; emoji = "📚"; }
+
+            gradesHtml += `
+              <div class="grade-row">
+                <div>
+                  <div class="grade-subject">${g.subject}</div>
+                  <div class="grade-teacher">Teacher: ${g.teacherName || "TBA"}</div>
+                </div>
+                <span class="grade-pill ${pillClass}">${val} ${emoji}</span>
+              </div>
+            `;
+          } else {
+            gradesHtml += `
+              <div class="grade-row">
+                <div>
+                  <div class="grade-subject">${g.subject}</div>
+                  <div class="grade-teacher">Teacher: ${g.teacherName || "TBA"}</div>
+                </div>
+                <span class="grade-pill" style="background:#e2e8f0; color:#64748b;">Pending</span>
+              </div>
+            `;
+          }
+        });
+      } else if (termSubjects.length) {
+        gradesHtml = termSubjects.map(s => `
+          <div class="grade-row">
+            <div>
+              <div class="grade-subject">${s.subject}</div>
+              <div class="grade-teacher">Teacher: ${s.teacherName || "TBA"}</div>
+            </div>
+            <span class="grade-pill" style="background:#e2e8f0; color:#64748b;">Pending</span>
+          </div>
+        `).join("");
+      } else {
+        gradesHtml = `<div style="text-align:center; padding: 30px; color: #64748b;">No subjects or grades assigned for Term ${SELECTED_TERM} yet.</div>`;
+      }
+
+      document.getElementById("gradesContainer").innerHTML = gradesHtml;
+
+      const computedAvg = validCount > 0 ? Math.round(totalAvg / validCount) : 0;
+      const syncedGwa = (STUDENT_INFO?.gwa !== null && STUDENT_INFO?.gwa !== undefined && STUDENT_INFO?.gwa !== "")
+        ? Math.round(Number(STUDENT_INFO.gwa))
+        : 0;
+      const overallAvg = computedAvg > 0 ? computedAvg : syncedGwa;
+
+      const avgEl = document.getElementById("statAvg");
+      const avgSub = document.getElementById("statAvgSub");
+      if (computedAvg > 0) {
+        avgEl.textContent = computedAvg;
+        avgSub.textContent = `Based on ${validCount} graded Term ${SELECTED_TERM} subject(s)`;
+      } else if (overallAvg > 0) {
+        avgEl.textContent = overallAvg;
+        avgSub.textContent = `Synced overall average`;
+      } else {
+        avgEl.textContent = "--";
+        avgSub.textContent = `No Term ${SELECTED_TERM} grades encoded yet`;
+      }
+
+      const pct = overallAvg > 0 ? overallAvg : (termSubjects.length ? 50 : 0);
+      document.getElementById("progressPercent").textContent = pct + "%";
+      const circle = document.getElementById("progressCircle");
+      circle.style.strokeDashoffset = 408 - (408 * pct / 100);
+    }
+
+    function attachProgramRealtime(classId) {
+      if (unsubscribeProgramRealtime) {
+        unsubscribeProgramRealtime();
+        unsubscribeProgramRealtime = null;
+      }
+      try {
+        unsubscribeProgramRealtime = onSnapshot(
+          collection(db, "classes", classId, "program"),
+          (snap) => {
+            PROGRAM_ENTRIES = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            TERM_GRADES_CACHE = {};
+            renderTermView(SELECTED_TERM);
+          },
+          (err) => console.warn("[student] realtime program listener skipped:", err.code || err.message)
+        );
+      } catch (err) {
+        console.warn("[student] could not attach realtime program listener:", err);
+      }
     }
 
     async function init() {
@@ -513,13 +793,12 @@
 
         try {
           const userSnap = await getDoc(doc(db, "users", user.uid));
-          PROFILE = userSnap.exists() ? userSnap.data() : { name: user.email.split('@')[0] };
+          PROFILE = userSnap.exists() ? userSnap.data() : { name: user.email.split("@")[0] };
 
           const classesSnap = await getDocs(collection(db, "classes"));
           for (const classDoc of classesSnap.docs) {
             const clsData = { id: classDoc.id, ...classDoc.data() };
             const rosterSnap = await getDocs(collection(db, "classes", clsData.id, "students"));
-            
             const me = rosterSnap.docs.find(d => {
               const s = d.data();
               const matchLrn = PROFILE.lrn && s.lrn && String(s.lrn).trim() === String(PROFILE.lrn).trim();
@@ -527,7 +806,6 @@
               const matchName = s.fullName && PROFILE.name && s.fullName.toLowerCase() === PROFILE.name.toLowerCase();
               return matchLrn || matchEmail || matchName;
             });
-
             if (me) {
               CLASS_INFO = clsData;
               STUDENT_INFO = { id: me.id, ...me.data() };
@@ -536,107 +814,63 @@
           }
 
           if (CLASS_INFO && STUDENT_INFO) {
-            const [progSnap, ecrSnap] = await Promise.all([
+            const [progSnap, ecrSnap, subjSnapAll] = await Promise.all([
               getDocs(collection(db, "classes", CLASS_INFO.id, "program")),
-              getDocs(collection(db, "classes", CLASS_INFO.id, "ecr"))
+              getDocs(collection(db, "classes", CLASS_INFO.id, "ecr")),
+              getDocs(collection(db, "subjects")).catch(() => ({ docs: [] }))
             ]);
 
-            const programSubjects = [...new Set(progSnap.docs.map(d => d.data().subject).filter(Boolean))];
-            const ecrDocs = ecrSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            subjSnapAll.docs.forEach(d => {
+              const data = d.data() || {};
+              SUBJECT_DISPLAY_MAP.set(d.id, data.displayName || data.name || d.id);
+            });
+
+            PROGRAM_ENTRIES = progSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            ECR_DOCS = ecrSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
             const classLbl = String(CLASS_INFO.classLabel || CLASS_INFO.gradeLevel || "").toLowerCase();
             const syLbl = String(CLASS_INFO.schoolYear || "");
             const isDO009ThreeTerm = /grade\s*12|\b12\b/.test(classLbl) && /2026/.test(syLbl);
-            const ACTIVE_TERMS = isDO009ThreeTerm ? ["1", "2", "3"] : ["1", "2", "3", "4"];
-
-            const combined = [];
-            const seen = new Set();
-
-            programSubjects.forEach(subj => {
-              combined.push({ label: subj, codeCandidate: subj });
-              seen.add(normName(subj));
-            });
-
-            ecrDocs.forEach(ed => {
-              const lbl = ed.subjectName || ed.subject || ed.id;
-              if (!seen.has(normName(lbl))) {
-                combined.push({ label: lbl, codeCandidate: ed.id });
-                seen.add(normName(lbl));
-              }
-            });
-
-            for (const item of combined) {
-              const subjCode = item.codeCandidate;
-              const subjName = item.label;
-              let matchedEcrId = null;
-
-              if (isValidDocId(subjCode)) {
-                const exactEcr = ecrDocs.find(e => e.id === subjCode);
-                if (exactEcr) matchedEcrId = exactEcr.id;
-              }
-
-              if (!matchedEcrId) {
-                const n = normName(subjName);
-                const matched = ecrDocs.find(e =>
-                  normName(e.id) === n ||
-                  normName(e.subjectName) === n ||
-                  normName(e.subject) === n ||
-                  normName(e.subjectName || "").includes(n) ||
-                  n.includes(normName(e.subjectName || e.id))
-                );
-                if (matched) matchedEcrId = matched.id;
-              }
-
-              if (!matchedEcrId && !isValidDocId(subjCode)) {
-                SKIPPED_SUBJECTS.push(subjName);
-                GRADES.push({ subject: subjName, q1: null });
-                continue;
-              }
-
-              let displayName = subjName;
-              try {
-                const subjSnap = await getDoc(doc(db, "subjects", subjCode));
-                if (subjSnap.exists()) displayName = subjSnap.data().displayName || subjName;
-              } catch {}
-
-              const termValues = [];
-              for (const termKey of ACTIVE_TERMS) {
-                const tg = await fetchTermGradeForSubject(
-                  CLASS_INFO.id,
-                  matchedEcrId || subjCode,
-                  STUDENT_INFO.id,
-                  termKey
-                );
-                termValues.push(tg);
-              }
-
-              if (termValues.some(v => v != null)) {
-                GRADES.push({
-                  subject: displayName,
-                  q1: termValues[0] ?? null,
-                  q2: termValues[1] ?? null,
-                  q3: termValues[2] ?? null,
-                  q4: isDO009ThreeTerm ? null : (termValues[3] ?? null)
-                });
-              } else {
-                GRADES.push({ subject: displayName, q1: null });
-              }
+            ACTIVE_TERMS = isDO009ThreeTerm ? ["1", "2", "3"] : ["1", "2", "3", "4"];
+            if (!isDO009ThreeTerm) {
+              document.getElementById("btnTerm4").style.display = "inline-block";
             }
+
+            const hasTerm3 = PROGRAM_ENTRIES.some(p => parseTermKey(p.term) === "3");
+            SELECTED_TERM = (isDO009ThreeTerm && hasTerm3) ? "3" : "1";
+
+            attachProgramRealtime(CLASS_INFO.id);
           }
 
+          const rosterName = STUDENT_INFO?.name || STUDENT_INFO?.fullName || "";
+          const profileName = PROFILE.name || "Student";
+          const displayName = rosterName || profileName;
+          const firstName = displayName.includes(",")
+            ? displayName.split(",")[1].trim().split(" ")[0]
+            : displayName.split(" ")[0] || "Student";
+
+          document.getElementById("welcomeName").textContent = `Hello, ${firstName}! 👋`;
+          document.getElementById("welcomeMeta").textContent = `LRN: ${STUDENT_INFO?.lrn || PROFILE.lrn || "Not Linked"} | SY: ${CLASS_INFO?.schoolYear || "2026-2027"}`;
+          document.getElementById("welcomeClass").textContent = `${CLASS_INFO?.gradeLevel || "Not Assigned"} - ${CLASS_INFO?.classLabel || ""}`;
+          document.getElementById("bentoClassName").textContent = CLASS_INFO?.classLabel || "Class Name";
+          document.getElementById("bentoAdviser").textContent = `Adviser: ${CLASS_INFO?.adviserName || "Not Assigned"}`;
+          document.getElementById("bentoAvatar").textContent = firstName.charAt(0).toUpperCase();
+
           if (CLASS_INFO) {
-            await loadMyExams(CLASS_INFO.id);
-            await loadStudentAttendance(CLASS_INFO.id);
+            await Promise.all([
+              loadMyExams(CLASS_INFO.id),
+              loadStudentAttendance(CLASS_INFO.id)
+            ]);
           }
 
           await renderCareerStatus(user);
-          renderDashboard();
+          await renderTermView(SELECTED_TERM);
+
           document.getElementById("loader").style.opacity = "0";
           setTimeout(() => {
             document.getElementById("loader").style.display = "none";
             document.getElementById("mainContent").style.display = "block";
-          }, 500);
-
+          }, 350);
         } catch (e) {
           console.error(e);
           document.getElementById("loader").innerHTML = `<div style="color: red; font-weight: bold;">Error loading data: ${e.message}</div>`;
@@ -644,156 +878,31 @@
       });
     }
 
-    function renderDashboard() {
-      const rosterName = STUDENT_INFO?.name || "";
-      const profileName = PROFILE.name || "Student";
-      const displayName = rosterName || profileName;
-
-      let firstName = "Student";
-      if (displayName.includes(',')) {
-        firstName = displayName.split(',')[1].trim().split(' ')[0];
-      } else {
-        firstName = displayName.split(' ')[0];
-      }
-
-      const gradeLevel = CLASS_INFO ? CLASS_INFO.gradeLevel : "Not Assigned";
-      const className = CLASS_INFO ? CLASS_INFO.classLabel : "";
-      const adviserName = CLASS_INFO ? CLASS_INFO.adviserName : "Not Assigned";
-
-      document.getElementById("welcomeName").textContent = `Hello, ${firstName}! 👋`;
-      const displayLrn = STUDENT_INFO?.lrn || PROFILE.lrn || "Not Linked";
-      document.getElementById("welcomeMeta").textContent = `LRN: ${displayLrn} | SY: ${CLASS_INFO?.schoolYear || "2026-2027"}`;
-      document.getElementById("welcomeClass").textContent = `${gradeLevel} - ${className}`;
-      document.getElementById("bentoClassName").textContent = className;
-      document.getElementById("bentoAdviser").textContent = `Adviser: ${adviserName}`;
-      document.getElementById("bentoAvatar").textContent = firstName.charAt(0).toUpperCase();
-
-      if (SKIPPED_SUBJECTS.length > 0) {
-        const warn = document.getElementById("partialWarning");
-        warn.style.display = "block";
-        warn.textContent = `Note: Some subjects (${SKIPPED_SUBJECTS.join(", ")}) could not be matched to grade records automatically.`;
-      }
-
-      let totalAvg = 0;
-      let validSubjects = 0;
-      let gradesHtml = "";
-
-      GRADES.forEach(g => {
-        const rawVals = [g.q1, g.q2, g.q3, g.q4].filter(v => v !== null && v !== "" && v !== undefined);
-        const vals = rawVals.map(Number).filter(n => !isNaN(n)); 
-        
-        if (vals.length > 0) {
-          const avg = Math.round(vals.reduce((a,b)=>a+b, 0) / vals.length);
-          g.average = avg;
-          totalAvg += avg;
-          validSubjects++;
-          
-          let pillClass = "pill-low";
-          let emoji = "⚠️";
-          if (avg >= 90) { pillClass = "pill-excellent"; emoji = "🏆"; }
-          else if (avg >= 85) { pillClass = "pill-good"; emoji = "👍"; }
-          else if (avg >= 75) { pillClass = "pill-average"; emoji = "📚"; }
-
-          gradesHtml += `
-            <div class="grade-row">
-              <span class="grade-subject">${g.subject}</span>
-              <span class="grade-pill ${pillClass}">${avg} ${emoji}</span>
-            </div>
-          `;
-        } else {
-          gradesHtml += `
-            <div class="grade-row">
-              <span class="grade-subject">${g.subject}</span>
-              <span class="grade-pill" style="background:#e2e8f0; color:#64748b;">—</span>
-            </div>
-          `;
-        }
-      });
-
-      if (GRADES.length === 0) {
-        gradesHtml = `<div style="text-align:center; padding: 30px; color: #64748b;">No grades encoded yet.</div>`;
-      }
-      document.getElementById("gradesContainer").innerHTML = gradesHtml;
-
-      const computedAvg = validSubjects > 0 ? Math.round(totalAvg / validSubjects) : 0;
-      const syncedGwa = (STUDENT_INFO?.gwa !== null && STUDENT_INFO?.gwa !== undefined && STUDENT_INFO?.gwa !== "")
-        ? Math.round(Number(STUDENT_INFO.gwa))
-        : 0;
-      const overallAvg = computedAvg > 0 ? computedAvg : syncedGwa;
-      document.getElementById("statAvg").textContent = overallAvg > 0 ? overallAvg : "--";
-
-      setTimeout(() => {
-        const percent = overallAvg > 0 ? overallAvg : 75; 
-        document.getElementById("progressPercent").textContent = percent + "%";
-        const circle = document.getElementById("progressCircle");
-        const dashoffset = 408 - (408 * percent / 100);
-        circle.style.strokeDashoffset = dashoffset;
-      }, 500);
-
-      if (CLASS_INFO) {
-        loadSchedule(CLASS_INFO.id);
-      }
-    }
-
-    async function loadSchedule(classId) {
-      try {
-        const snap = await getDocs(collection(db, "classes", classId, "program"));
-        const program = snap.docs.map(d => d.data()).filter(p => Number(p.term) === 1);
-        
-        const today = "Monday"; 
-        const todayClasses = program.filter(p => p.day === today).sort((a,b) => a.timeSlotId.localeCompare(b.timeSlotId));
-
-        if (todayClasses.length === 0) {
-          document.getElementById("scheduleBody").innerHTML = `<tr><td style="text-align:center; color:#64748b; padding: 20px;">No classes today! 🎉</td></tr>`;
-          return;
-        }
-
-        document.getElementById("scheduleBody").innerHTML = todayClasses.map(c => `
-          <tr>
-            <td style="white-space: nowrap; font-size: 0.8rem; color: #4f46e5;">${c.timeSlotId}</td>
-            <td>
-              <span class="subject-tag">${c.subject}</span>
-              <div style="font-size: 0.75rem; color: #64748b; margin-top: 4px;">${c.teacherName || "TBA"} • ${c.room || "TBA"}</div>
-            </td>
-          </tr>
-        `).join("");
-
-      } catch (e) {
-        console.error(e);
-      }
-    }
+    document.getElementById("termSelector").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".term-btn[data-term]");
+      if (!btn) return;
+      await renderTermView(btn.dataset.term);
+    });
 
     async function loadStudentAttendance(classId) {
       if (!classId || !STUDENT_INFO?.id) return;
-
       try {
         const attSnap = await getDocs(collection(db, "classes", classId, "attendance"));
         let present = 0, late = 0, absent = 0, total = 0;
-
         attSnap.forEach(d => {
-          const data = d.data();
-          const rec = data?.records?.[STUDENT_INFO.id];
+          const rec = d.data()?.records?.[STUDENT_INFO.id];
           if (!rec) return;
-          const st = rec.status;
-          if (st === "Present") present++;
-          else if (st === "Late") late++;
-          else if (st === "Absent") absent++;
+          if (rec.status === "Present") present++;
+          else if (rec.status === "Late") late++;
+          else if (rec.status === "Absent") absent++;
           total++;
         });
-
-        const attended = present + late;
-        const percent = total > 0 ? Math.round((attended / total) * 100) : null;
-
+        const percent = total > 0 ? Math.round(((present + late) / total) * 100) : null;
         STUDENT_ATTENDANCE = { present, late, absent, totalDays: total, percent };
-
         const el = document.getElementById("statAtt");
         if (el) el.textContent = percent != null ? `${percent}%` : "--%";
-
-        const attCard = el?.closest(".bento-item");
-        const sub = attCard?.querySelector(".bento-sub");
-        if (sub && total > 0) {
-          sub.textContent = `Present: ${present} • Late: ${late} • Absent: ${absent} (${total} days)`;
-        }
+        const sub = el?.closest(".bento-item")?.querySelector(".bento-sub");
+        if (sub && total > 0) sub.textContent = `Present: ${present} • Late: ${late} • Absent: ${absent} (${total} days)`;
       } catch (err) {
         console.warn("[student] attendance load failed:", err);
       }
@@ -802,44 +911,33 @@
     async function loadMyExams(classId) {
       try {
         const container = document.getElementById("examsContainer");
-        
         const q = query(collection(db, "exams"), where("classId", "==", classId));
         const snap = await getDocs(q);
-        
-        MY_EXAMS = snap.docs
-          .map(d => ({ id: d.id, ...d.data() }))
-          .filter(exam => exam.status === "published");
-                  
-        if (MY_EXAMS.length === 0) {
+        MY_EXAMS = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(exam => exam.status === "published");
+        if (!MY_EXAMS.length) {
           container.innerHTML = `<div style="text-align: center; padding: 20px; color: #64748b;">
             <i class="fas fa-check-circle" style="font-size: 2rem; color: #10b981; margin-bottom: 10px;"></i>
             <p>You have no pending exams. Great job!</p>
           </div>`;
           return;
         }
-
         const subQ = query(collection(db, "exam_submissions"), where("studentId", "==", CURRENT_USER.uid));
         const subSnap = await getDocs(subQ);
         const allSubmissions = subSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-
         const studentName = (STUDENT_INFO?.fullName || PROFILE.name || "").toLowerCase();
-        const submissions = allSubmissions.filter(s => 
-          s.studentId === CURRENT_USER.uid || 
+        const submissions = allSubmissions.filter(s =>
+          s.studentId === CURRENT_USER.uid ||
           (s.studentName && s.studentName.toLowerCase().includes(studentName))
         );
-
-        const submittedExamIds = submissions.map(s => s.examId);
+        const submittedIds = submissions.map(s => s.examId);
 
         container.innerHTML = MY_EXAMS.map(exam => {
-          const isSubmitted = submittedExamIds.includes(exam.id);
+          const isSubmitted = submittedIds.includes(exam.id);
           const sub = submissions.find(s => s.examId === exam.id);
-          
           let actionHtml = "";
-          
           if (isSubmitted) {
             const percent = sub.totalPoints > 0 ? Math.round((sub.score / sub.totalPoints) * 100) : 0;
-            let scoreColor = percent >= 75 ? "#059669" : "#dc2626";
-            
+            const scoreColor = percent >= 75 ? "#059669" : "#dc2626";
             actionHtml = `
               <div style="display: flex; gap: 10px; align-items: center; background: #f8fafc; padding: 8px 12px; border-radius: 12px; border: 1px solid #e2e8f0;">
                 <div style="text-align: right;">
@@ -850,17 +948,13 @@
                    style="background: #e0e7ff; color: #3730a3; padding: 8px 16px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.85rem; border: 1px solid #c7d2fe;">
                   <i class="fas fa-eye"></i> View
                 </a>
-              </div>
-            `;
+              </div>`;
           } else {
             actionHtml = `
               <a href="student-take-exam.html?examId=${exam.id}" target="_blank" 
-                 style="background: var(--primary); color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem; transition: 0.2s; box-shadow: 0 4px 12px rgba(79,70,229,0.3);"
-                 onmouseover="this.style.transform='translateY(-2px)'" 
-                 onmouseout="this.style.transform='translateY(0)'">
+                 style="background: var(--primary); color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem; transition: 0.2s; box-shadow: 0 4px 12px rgba(79,70,229,0.3);">
                 <i class="fas fa-play"></i> Take Exam
-              </a>
-            `;
+              </a>`;
           }
 
           return `
@@ -877,10 +971,8 @@
               <div style="display: flex; gap: 10px; align-items: center;">
                 ${actionHtml}
               </div>
-            </div>
-          `;
+            </div>`;
         }).join("");
-
       } catch (e) {
         console.error("Error loading exams:", e);
         document.getElementById("examsContainer").innerHTML = `
@@ -892,6 +984,7 @@
 
     document.getElementById("btnLogout").addEventListener("click", () => {
       if (confirm("Logout?")) {
+        if (unsubscribeProgramRealtime) unsubscribeProgramRealtime();
         try {
           localStorage.removeItem(LIKERT_CACHE_KEY);
           localStorage.removeItem(PLAN_CACHE_KEY);
