@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>QR &amp; GPS Attendance – SCPHS Portal</title>
+  <meta name="theme-color" content="#0f4c81" />
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #0f4c81;
+      --primary-2: #1d4ed8;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --ok: #15803d;
+      --warn: #b45309;
+      --err: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: linear-gradient(135deg, var(--primary), #1e3a8a);
+      color: #fff;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+    }
+    .topbar h1 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+    .topbar a {
+      color: #fff;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 700;
+      background: rgba(255,255,255,0.16);
+      padding: 8px 12px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 14px; display: grid; gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--primary);
+    }
+    .pill.ok { background: #dcfce7; color: var(--ok); }
+    .pill.warn { background: #fef3c7; color: var(--warn); }
+    .pill.err { background: #fee2e2; color: var(--err); }
+    .mode-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .mode-btn {
+      border: 1.5px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 8px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .scanner-box {
+      position: relative;
+      background: #0f172a;
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video { width: 100%; max-height: 320px; object-fit: cover; display: block; }
+    .reticle {
+      position: absolute;
+      width: 190px;
+      height: 190px;
+      border: 3px solid rgba(56, 189, 248, 0.9);
+      border-radius: 18px;
+      box-shadow: 0 0 0 999px rgba(15, 23, 42, 0.35);
+      pointer-events: none;
+    }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    button.action {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-sync { background: #0f766e; color: #fff; }
+    label { display: block; font-size: 0.78rem; font-weight: 800; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+    .meta { font-size: 0.84rem; color: var(--muted); line-height: 1.45; }
+    .log-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      background: #f8fafc;
+      font-size: 0.84rem;
+    }
+    .status-msg {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>📷 QR &amp; GPS Attendance</h1>
+    <a href="./student.html">← Student Hub</a>
+  </header>
+
+  <main class="wrap">
+    <!-- Learner & Network Status -->
+    <section class="card">
+      <div class="row">
+        <div>
+          <div id="student-label" style="font-weight:800; font-size:1rem;">Signing in…</div>
+          <div id="student-sub" class="meta">Checking session &amp; LRN</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <span id="net-pill" class="pill warn">Checking net</span>
+          <span id="queue-pill" class="pill">Queue: 0</span>
+        </div>
+      </div>
+
+      <div class="mode-tabs" role="tablist" aria-label="Attendance mode">
+        <button type="button" class="mode-btn active" data-mode="flag" data-dir="in">🚩 Flag Ceremony</button>
+        <button type="button" class="mode-btn" data-mode="class" data-dir="in">🏫 Class IN</button>
+        <button type="button" class="mode-btn" data-mode="class" data-dir="out">🚪 Class OUT</button>
+      </div>
+    </section>
+
+    <!-- Scanner -->
+    <section class="card">
+      <div class="scanner-box">
+        <video id="qr-video" playsinline muted></video>
+        <div class="reticle" aria-hidden="true"></div>
+      </div>
+
+      <div class="controls">
+        <button type="button" id="btn-start-cam" class="action btn-primary">Start Camera</button>
+        <button type="button" id="btn-stop-cam" class="action btn-secondary">Stop Camera</button>
+      </div>
+
+      <div id="status-box" class="status-msg"></div>
+
+      <label for="qr-token-input">Scanned / Manual QR Code Token</label>
+      <input id="qr-token-input" type="text" placeholder="e.g. SCPHS|FLAG|2026-12-30|TOKEN or CLASS|G12-AUTO|SCI|IN" />
+
+      <div id="class-fields" style="display:none;">
+        <div class="controls">
+          <div>
+            <label for="class-id-input">Class ID / Section</label>
+            <input id="class-id-input" type="text" placeholder="e.g. g12-automotive-pink" />
+          </div>
+          <div>
+            <label for="subject-input">Subject</label>
+            <input id="subject-input" type="text" placeholder="e.g. General Physics" />
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button type="button" id="btn-capture-gps" class="action btn-secondary">📍 Refresh GPS</button>
+        <button type="button" id="btn-submit-scan" class="action btn-primary">Record Attendance</button>
+      </div>
+      <div id="gps-summary" class="meta" style="margin-top:8px;">GPS: Waiting for lock…</div>
+    </section>
+
+    <!-- Offline Queue & Sync -->
+    <section class="card">
+      <div class="row">
+        <strong>Offline Queue &amp; Recent Scans</strong>
+        <button type="button" id="btn-flush" class="action btn-sync" style="padding:8px 12px; font-size:0.82rem;">Sync Now</button>
+      </div>
+      <div id="recent-logs" class="meta">No scans recorded on this device yet.</div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { auth, db } from "./assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import {
+      doc, getDoc, setDoc, addDoc, collection, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const QUEUE_KEY = "scphs_attendance_queue_v1";
+    const RECENT_KEY = "scphs_attendance_recent_v1";
+    // Optional campus/gym anchor (update to exact SCPHS coordinates)
+    const CAMPUS_ANCHOR = { lat: 16.415, lng: 120.985, radiusMeters: 120 };
+
+    const params = new URLSearchParams(location.search);
+    let mode = params.get("mode") === "class" ? "class" : "flag";
+    let direction = params.get("dir") === "out" ? "out" : "in";
+
+    let currentUser = null;
+    let studentProfile = { lrn: "", fullName: "", classId: params.get("classId") || "" };
+    let lastGps = { status: "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: null };
+    let stream = null;
+    let scanTimer = null;
+
+    const video = document.getElementById("qr-video");
+    const statusBox = document.getElementById("status-box");
+    const gpsSummary = document.getElementById("gps-summary");
+    const classFields = document.getElementById("class-fields");
+
+    function setStatus(msg, type = "ok") {
+      statusBox.style.display = "block";
+      statusBox.className = `status-msg pill ${type}`;
+      statusBox.textContent = msg;
+    }
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return Math.round(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function getQueue() {
+      try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); } catch { return []; }
+    }
+    function setQueue(items) {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(items));
+      updateBadges();
+    }
+    function getRecent() {
+      try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch { return []; }
+    }
+    function pushRecent(entry) {
+      const list = [entry, ...getRecent()].slice(0, 12);
+      localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+      renderRecent();
+    }
+
+    function updateBadges() {
+      const online = navigator.onLine;
+      const netPill = document.getElementById("net-pill");
+      netPill.textContent = online ? "Online" : "Offline";
+      netPill.className = `pill ${online ? "ok" : "warn"}`;
+
+      const q = getQueue();
+      const qPill = document.getElementById("queue-pill");
+      qPill.textContent = `Queue: ${q.length}`;
+      qPill.className = `pill ${q.length ? "warn" : "ok"}`;
+    }
+
+    function renderRecent() {
+      const host = document.getElementById("recent-logs");
+      const list = getRecent();
+      if (!list.length) {
+        host.textContent = "No scans recorded on this device yet.";
+        return;
+      }
+      host.innerHTML = list.map(item => `
+        <div class="log-item">
+          <strong>${item.mode.toUpperCase()} (${item.direction.toUpperCase()})</strong> —
+          <span class="pill ${item.synced ? "ok" : "warn"}">${item.synced ? "Synced" : "Queued"}</span>
+          <div class="meta">${new Date(item.capturedAt).toLocaleString("en-PH")} • GPS: ${item.gps?.status || "n/a"}${item.gps?.distanceMeters != null ? ` (${item.gps.distanceMeters}m)` : ""}</div>
+        </div>
+      `).join("");
+    }
+
+    function syncModeButtons() {
+      document.querySelectorAll(".mode-btn").forEach(btn => {
+        const active = btn.dataset.mode === mode && btn.dataset.dir === direction;
+        btn.classList.toggle("active", active);
+      });
+      classFields.style.display = mode === "class" ? "block" : "none";
+    }
+
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        mode = btn.dataset.mode;
+        direction = btn.dataset.dir;
+        syncModeButtons();
+      });
+    });
+
+    async function captureGps() {
+      if (!navigator.geolocation) {
+        lastGps = { status: "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: Date.now() };
+        gpsSummary.textContent = "GPS: Geolocation unsupported on this device (still allowed to queue).";
+        return;
+      }
+      gpsSummary.textContent = "GPS: Acquiring lock…";
+      return new Promise(resolve => {
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+            const dist = haversineMeters(lat, lng, CAMPUS_ANCHOR.lat, CAMPUS_ANCHOR.lng);
+            const inside = dist <= CAMPUS_ANCHOR.radiusMeters;
+            lastGps = {
+              status: inside ? "verified" : "outside_radius",
+              lat: Number(lat.toFixed(6)),
+              lng: Number(lng.toFixed(6)),
+              accuracyMeters: Math.round(accuracy || 0),
+              distanceMeters: dist,
+              insideGeofence: inside,
+              capturedAt: Date.now()
+            };
+            gpsSummary.textContent = `GPS: ${lastGps.status} (±${lastGps.accuracyMeters}m, ~${dist}m from anchor)`;
+            resolve(lastGps);
+          },
+          err => {
+            const denied = err.code === err.PERMISSION_DENIED;
+            lastGps = { status: denied ? "denied" : "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: Date.now() };
+            gpsSummary.textContent = `GPS: ${lastGps.status} — scan can still queue for adviser confirmation.`;
+            resolve(lastGps);
+          },
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+        );
+      });
+    }
+
+    async function startCamera() {
+      try {
+        stopCamera();
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        video.srcObject = stream;
+        await video.play();
+        if ("BarcodeDetector" in window) {
+          const detector = new BarcodeDetector({ formats: ["qr_code"] });
+          scanTimer = setInterval(async () => {
+            if (video.readyState < 2) return;
+            try {
+              const codes = await detector.detect(video);
+              if (codes.length && codes[0].rawValue) {
+                document.getElementById("qr-token-input").value = codes[0].rawValue;
+                stopCamera();
+                await submitAttendance();
+              }
+            } catch (_) {}
+          }, 500);
+        } else {
+          setStatus("Camera preview active. Enter or paste QR token if BarcodeDetector is unavailable.", "warn");
+        }
+      } catch (err) {
+        setStatus("Camera unavailable. Enter or paste the posted QR code token below.", "warn");
+      }
+    }
+
+    function stopCamera() {
+      if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    }
+
+    async function writeRecordToFirestore(record) {
+      const dateKey = new Date(record.capturedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+      if (record.mode === "flag") {
+        const docId = `${record.uid}_${record.capturedAt}`;
+        await setDoc(doc(db, "flag_attendance", dateKey, "logs", docId), {
+          ...record,
+          confirmationStatus: "pending_confirmation",
+          serverReceivedAt: serverTimestamp()
+        }, { merge: true });
+      } else {
+        const cid = record.classId || "unassigned";
+        await addDoc(collection(db, "classes", cid, "attendance_logs"), {
+          ...record,
+          confirmationStatus: "pending_confirmation",
+          serverReceivedAt: serverTimestamp()
+        });
+      }
+    }
+
+    async function flushQueue() {
+      if (!currentUser || !navigator.onLine) {
+        updateBadges();
+        return;
+      }
+      const queue = getQueue();
+      if (!queue.length) return;
+
+      const remaining = [];
+      for (const item of queue) {
+        try {
+          await writeRecordToFirestore(item);
+          const recent = getRecent().map(r => r.localId === item.localId ? { ...r, synced: true } : r);
+          localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+        } catch (_) {
+          remaining.push(item);
+        }
+      }
+      setQueue(remaining);
+      renderRecent();
+      if (!remaining.length) setStatus("All queued attendance scans synced to Firestore.", "ok");
+    }
+
+    async function submitAttendance() {
+      if (!currentUser) {
+        setStatus("Please sign in first before recording attendance.", "err");
+        return;
+      }
+      const token = document.getElementById("qr-token-input").value.trim();
+      if (!token) {
+        setStatus("Scan or enter a QR code token first.", "warn");
+        return;
+      }
+
+      const gps = lastGps.capturedAt ? lastGps : await captureGps();
+      const classId = document.getElementById("class-id-input").value.trim() || studentProfile.classId || "";
+      const subject = document.getElementById("subject-input").value.trim() || "";
+
+      const record = {
+        localId: `${currentUser.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        uid: currentUser.uid,
+        email: currentUser.email || "",
+        lrn: studentProfile.lrn || "",
+        studentName: studentProfile.fullName || "",
+        mode,
+        direction,
+        classId,
+        subject,
+        qrToken: token,
+        gps,
+        capturedAt: Date.now(),
+        synced: false
+      };
+
+      // Local-storage-first save
+      const queue = getQueue();
+      queue.push(record);
+      setQueue(queue);
+      pushRecent(record);
+      setStatus("Saved locally (pending adviser/teacher confirmation). Syncing…", "warn");
+
+      await flushQueue();
+    }
+
+    document.getElementById("btn-start-cam").addEventListener("click", startCamera);
+    document.getElementById("btn-stop-cam").addEventListener("click", stopCamera);
+    document.getElementById("btn-capture-gps").addEventListener("click", captureGps);
+    document.getElementById("btn-submit-scan").addEventListener("click", submitAttendance);
+    document.getElementById("btn-flush").addEventListener("click", flushQueue);
+    window.addEventListener("online", () => { updateBadges(); flushQueue(); });
+    window.addEventListener("offline", updateBadges);
+    window.addEventListener("beforeunload", stopCamera);
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        location.href = "./login.html";
+        return;
+      }
+      currentUser = user;
+      document.getElementById("student-label").textContent = user.displayName || user.email || "Learner";
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (snap.exists()) {
+          const d = snap.data();
+          studentProfile = {
+            lrn: d.lrn || "",
+            fullName: d.fullName || user.displayName || "",
+            classId: d.classId || studentProfile.classId || ""
+          };
+          document.getElementById("student-label").textContent = studentProfile.fullName || user.email;
+          document.getElementById("student-sub").textContent = `LRN: ${studentProfile.lrn || "—"} • Pending Adviser/Teacher Confirmation`;
+          if (studentProfile.classId && !document.getElementById("class-id-input").value) {
+            document.getElementById("class-id-input").value = studentProfile.classId;
+          }
+        }
+      } catch (_) {}
+
+      syncModeButtons();
+      updateBadges();
+      renderRecent();
+      await captureGps();
+      await flushQueue();
+    });
+  </script>
+</body>
+</html>
