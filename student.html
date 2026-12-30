@@ -84,7 +84,7 @@
     .bento-class-info p { color: var(--muted); font-weight: 500; }
     .bento-avatar { width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, #c7d2fe, #a5b4fc); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; color: var(--primary); border: 4px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
 
-    .main-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
+    .main-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.15fr); gap: 24px; }
     
     .card { background: var(--glass-bg); backdrop-filter: blur(16px); border: 1px solid var(--glass-border); border-radius: 24px; padding: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.03); margin-bottom: 24px; animation: slideUp 0.6s ease-out backwards; }
     .card-title { font-size: 1.2rem; font-weight: 800; color: var(--text); margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -157,6 +157,28 @@
     .progress-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
     .progress-text span:first-child { font-size: 2rem; font-weight: 800; color: var(--primary); }
     .progress-text span:last-child { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+
+    /* Organized Subject Grades Table */
+    .grades-table { width: 100%; border-collapse: collapse; border-spacing: 0; background: rgba(255,255,255,0.82); border-radius: 16px; overflow: hidden; border: 1px solid rgba(79,70,229,0.14); }
+    .grades-table th { background: linear-gradient(135deg, #eef2ff, #e0e7ff); color: var(--primary); font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; padding: 12px 14px; text-align: left; border-bottom: 1px solid #c7d2fe; }
+    .grades-table td { padding: 13px 14px; background: transparent; border-top: none; border-bottom: 1px solid #e2e8f0; border-radius: 0 !important; vertical-align: middle; }
+    .grades-table tr:last-child td { border-bottom: none; }
+    .grades-table tr:hover td { background: rgba(255,255,255,0.95); }
+    .grade-pill-sm { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-weight: 800; font-size: 0.88rem; white-space: nowrap; }
+
+    /* Teacher-Schedule Style Timetable Matrix */
+    .schedule-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .schedule-legend { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .timetable-table { width: 100%; border-collapse: collapse; min-width: 760px; background: #fff; border-radius: 16px; overflow: hidden; border: 1px solid #cbd5e1; }
+    .timetable-table th { background: #1e1b4b; color: #fff; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; padding: 11px 10px; border: 1px solid #312e81; text-align: center; }
+    .timetable-table th.slot-col { text-align: left; width: 118px; background: #312e81; }
+    .timetable-table td { padding: 8px; background: #fff; border: 1px solid #e2e8f0; border-radius: 0 !important; vertical-align: top; min-width: 122px; }
+    .timetable-table td.slot-cell { background: #f8fafc; color: var(--primary); font-weight: 800; font-size: 0.78rem; white-space: nowrap; }
+    .slot-block { background: #eef2ff; border-left: 3px solid var(--primary); border-radius: 10px; padding: 7px 8px; }
+    .slot-block + .slot-block { margin-top: 6px; }
+    .slot-subj { font-weight: 800; font-size: 0.8rem; color: #1e1b4b; line-height: 1.25; }
+    .slot-meta { font-size: 0.7rem; color: #475569; margin-top: 3px; line-height: 1.25; }
+    .slot-empty { color: #cbd5e1; text-align: center; font-size: 0.78rem; padding: 10px 0; }
 
     .warning-banner {
       background: #fef3c7; color: #92400e; border: 1px solid #fde68a;
@@ -306,7 +328,18 @@
             <span><i class="fas fa-star" style="color: #f59e0b;"></i> My Subject Grades</span>
             <span class="term-meta" id="gradesTermLabel">Term 1</span>
           </div>
-          <div id="gradesContainer"></div>
+          <div class="table-wrap">
+            <table class="grades-table" aria-label="My Subject Grades">
+              <thead>
+                <tr>
+                  <th style="width: 44%;">Subject</th>
+                  <th style="width: 34%;">Assigned Teacher</th>
+                  <th style="width: 22%;">Term Grade</th>
+                </tr>
+              </thead>
+              <tbody id="gradesContainer"></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -332,8 +365,22 @@
             <span><i class="fas fa-clock" style="color: #10b981;"></i> Class Program &amp; Schedule</span>
             <span class="term-meta" id="scheduleTermLabel">Term 1</span>
           </div>
+          <div class="schedule-toolbar">
+            <span class="schedule-legend">Weekly matrix (Time Slot × Day)</span>
+            <span class="schedule-legend" id="scheduleSlotCount">0 slots</span>
+          </div>
           <div class="table-wrap">
-            <table>
+            <table class="timetable-table" aria-label="Class Program and Schedule">
+              <thead>
+                <tr>
+                  <th class="slot-col">Time Slot</th>
+                  <th>Mon</th>
+                  <th>Tue</th>
+                  <th>Wed</th>
+                  <th>Thu</th>
+                  <th>Fri</th>
+                </tr>
+              </thead>
               <tbody id="scheduleBody"></tbody>
             </table>
           </div>
@@ -643,38 +690,85 @@
         `Showing Term ${SELECTED_TERM} class program & grades (${CLASS_INFO?.classLabel || "Class"})`;
     }
 
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function slotSortKey(slot) {
+      const s = String(slot || "").trim().toLowerCase();
+      if (s === "aral") return -1;
+      const m = s.match(/(\d+)/);
+      return m ? Number(m[1]) : 999;
+    }
+
     function renderScheduleForTerm(termKey) {
       const targetTerm = String(termKey);
       const tbody = document.getElementById("scheduleBody");
+      const countEl = document.getElementById("scheduleSlotCount");
+      const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
       if (!CLASS_INFO) {
-        tbody.innerHTML = `<tr><td style="text-align:center; color:#64748b; padding: 20px;">No class program assigned yet.</td></tr>`;
+        if (countEl) countEl.textContent = "0 slots";
+        tbody.innerHTML = `<tr><td colspan="6" class="slot-empty">No class program assigned yet.</td></tr>`;
         return;
       }
 
       const termProgram = PROGRAM_ENTRIES.filter(p => parseTermKey(p.term) === targetTerm);
+      if (countEl) countEl.textContent = `${termProgram.length} slot${termProgram.length === 1 ? "" : "s"}`;
+
       if (!termProgram.length) {
-        tbody.innerHTML = `<tr><td style="text-align:center; color:#64748b; padding: 20px;">No subjects assigned in Class Program for Term ${targetTerm} yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="slot-empty">No subjects assigned in Class Program for Term ${escapeHtml(targetTerm)} yet.</td></tr>`;
         return;
       }
 
-      const dayOrder = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
-      const sorted = termProgram.slice().sort((a, b) => {
-        const dA = dayOrder[a.day] || 9;
-        const dB = dayOrder[b.day] || 9;
-        if (dA !== dB) return dA - dB;
-        return String(a.timeSlotId || "").localeCompare(String(b.timeSlotId || ""));
+      const slotOrder = [];
+      const slotSet = new Set();
+      const matrix = new Map();
+
+      termProgram.forEach(entry => {
+        const slot = String(entry.timeSlotId || "Slot").trim() || "Slot";
+        const dayRaw = String(entry.day || "Monday").trim();
+        const day = days.find(d => d.toLowerCase() === dayRaw.toLowerCase()) || "Monday";
+        if (!slotSet.has(slot)) {
+          slotSet.add(slot);
+          slotOrder.push(slot);
+        }
+        const key = `${slot}__${day}`;
+        if (!matrix.has(key)) matrix.set(key, []);
+        matrix.get(key).push(entry);
       });
 
-      tbody.innerHTML = sorted.map(c => {
-        const label = SUBJECT_DISPLAY_MAP.get(c.subject) || c.subject || "Subject";
-        const meta = [c.day, c.teacherName || "TBA", c.room || "TBA"].filter(Boolean).join(" • ");
+      slotOrder.sort((a, b) => {
+        const diff = slotSortKey(a) - slotSortKey(b);
+        return diff !== 0 ? diff : a.localeCompare(b);
+      });
+
+      tbody.innerHTML = slotOrder.map(slot => {
+        const cells = days.map(day => {
+          const items = matrix.get(`${slot}__${day}`) || [];
+          if (!items.length) return `<td><div class="slot-empty">—</div></td>`;
+          const blocks = items.map(c => {
+            const label = SUBJECT_DISPLAY_MAP.get(c.subject) || c.subject || "Subject";
+            const teacher = c.teacherName || "TBA";
+            const room = c.room && c.room !== "TBA" ? ` • ${c.room}` : "";
+            return `
+              <div class="slot-block">
+                <div class="slot-subj">${escapeHtml(label)}</div>
+                <div class="slot-meta">${escapeHtml(teacher)}${escapeHtml(room)}</div>
+              </div>
+            `;
+          }).join("");
+          return `<td>${blocks}</td>`;
+        }).join("");
+
         return `
           <tr>
-            <td style="white-space: nowrap; font-size: 0.8rem; color: #4f46e5;">${c.timeSlotId || "Slot"}</td>
-            <td>
-              <span class="subject-tag">${label}</span>
-              <div style="font-size: 0.75rem; color: #64748b; margin-top: 4px;">${meta}</div>
-            </td>
+            <td class="slot-cell">${escapeHtml(slot)}</td>
+            ${cells}
           </tr>
         `;
       }).join("");
@@ -705,38 +799,32 @@
             else if (val >= 75) { pillClass = "pill-average"; emoji = "📚"; }
 
             gradesHtml += `
-              <div class="grade-row">
-                <div>
-                  <div class="grade-subject">${g.subject}</div>
-                  <div class="grade-teacher">Teacher: ${g.teacherName || "TBA"}</div>
-                </div>
-                <span class="grade-pill ${pillClass}">${val} ${emoji}</span>
-              </div>
+              <tr>
+                <td><div class="grade-subject">${escapeHtml(g.subject)}</div></td>
+                <td><div class="grade-teacher">${escapeHtml(g.teacherName || "TBA")}</div></td>
+                <td><span class="grade-pill-sm ${pillClass}">${val} ${emoji}</span></td>
+              </tr>
             `;
           } else {
             gradesHtml += `
-              <div class="grade-row">
-                <div>
-                  <div class="grade-subject">${g.subject}</div>
-                  <div class="grade-teacher">Teacher: ${g.teacherName || "TBA"}</div>
-                </div>
-                <span class="grade-pill" style="background:#e2e8f0; color:#64748b;">Pending</span>
-              </div>
+              <tr>
+                <td><div class="grade-subject">${escapeHtml(g.subject)}</div></td>
+                <td><div class="grade-teacher">${escapeHtml(g.teacherName || "TBA")}</div></td>
+                <td><span class="grade-pill-sm" style="background:#e2e8f0; color:#64748b;">Pending</span></td>
+              </tr>
             `;
           }
         });
       } else if (termSubjects.length) {
         gradesHtml = termSubjects.map(s => `
-          <div class="grade-row">
-            <div>
-              <div class="grade-subject">${s.subject}</div>
-              <div class="grade-teacher">Teacher: ${s.teacherName || "TBA"}</div>
-            </div>
-            <span class="grade-pill" style="background:#e2e8f0; color:#64748b;">Pending</span>
-          </div>
+          <tr>
+            <td><div class="grade-subject">${escapeHtml(s.subject)}</div></td>
+            <td><div class="grade-teacher">${escapeHtml(s.teacherName || "TBA")}</div></td>
+            <td><span class="grade-pill-sm" style="background:#e2e8f0; color:#64748b;">Pending</span></td>
+          </tr>
         `).join("");
       } else {
-        gradesHtml = `<div style="text-align:center; padding: 30px; color: #64748b;">No subjects or grades assigned for Term ${SELECTED_TERM} yet.</div>`;
+        gradesHtml = `<tr><td colspan="3" style="text-align:center; padding: 24px; color: #64748b;">No subjects or grades assigned for Term ${escapeHtml(SELECTED_TERM)} yet.</td></tr>`;
       }
 
       document.getElementById("gradesContainer").innerHTML = gradesHtml;
@@ -760,7 +848,7 @@
         avgSub.textContent = `No Term ${SELECTED_TERM} grades encoded yet`;
       }
 
-      const pct = overallAvg > 0 ? overallAvg : (termSubjects.length ? 50 : 0);
+      const pct = overallAvg > 0 ? overallAvg : 0;
       document.getElementById("progressPercent").textContent = pct + "%";
       const circle = document.getElementById("progressCircle");
       circle.style.strokeDashoffset = 408 - (408 * pct / 100);
@@ -851,7 +939,12 @@
 
           document.getElementById("welcomeName").textContent = `Hello, ${firstName}! 👋`;
           document.getElementById("welcomeMeta").textContent = `LRN: ${STUDENT_INFO?.lrn || PROFILE.lrn || "Not Linked"} | SY: ${CLASS_INFO?.schoolYear || "2026-2027"}`;
-          document.getElementById("welcomeClass").textContent = `${CLASS_INFO?.gradeLevel || "Not Assigned"} - ${CLASS_INFO?.classLabel || ""}`;
+          const rawLvl = String(CLASS_INFO?.gradeLevel || "").trim();
+          const rawLbl = String(CLASS_INFO?.classLabel || "").trim();
+          const classPillText = (!rawLbl)
+            ? (rawLvl || "Not Assigned")
+            : (rawLbl.toLowerCase().startsWith(rawLvl.toLowerCase()) ? rawLbl : `${rawLvl} - ${rawLbl}`);
+          document.getElementById("welcomeClass").textContent = classPillText;
           document.getElementById("bentoClassName").textContent = CLASS_INFO?.classLabel || "Class Name";
           document.getElementById("bentoAdviser").textContent = `Adviser: ${CLASS_INFO?.adviserName || "Not Assigned"}`;
           document.getElementById("bentoAvatar").textContent = firstName.charAt(0).toUpperCase();
