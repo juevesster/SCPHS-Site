@@ -584,6 +584,53 @@
       );
     }
 
+    function refreshGpsAsync(timeoutMs = 5000) {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) {
+      lastGps = { status: "unavailable", distanceMeters: null };
+      return resolve(lastGps);
+    }
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(lastGps); } };
+    const timer = setTimeout(finish, timeoutMs);
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        clearTimeout(timer);
+        const dist = Math.round(haversineMeters(
+          pos.coords.latitude, pos.coords.longitude,
+          CAMPUS_ANCHOR.lat, CAMPUS_ANCHOR.lng
+        ));
+        const inside = dist <= CAMPUS_ANCHOR.radiusMeters;
+        lastGps = {
+          status: inside ? "verified" : "outside_radius",
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: Math.round(pos.coords.accuracy || 0),
+          distanceMeters: dist
+        };
+        els.gpsBadge.textContent = inside ? `GPS: inside (~${dist}m)` : `GPS: outside (~${dist}m)`;
+        els.gpsBadge.className = `badge ${inside ? "ok" : "err"}`;
+        if (!inside) {
+          els.gpsBanner.style.display = "block";
+          els.gpsBanner.className = "alert err";
+          els.gpsBanner.textContent = `RED FLAG: You are ~${dist}m outside the ${CAMPUS_ANCHOR.radiusMeters}m campus anchor. Your scan will STILL be recorded as pending_confirmation with a red flag for adviser/teacher review.`;
+        } else {
+          els.gpsBanner.style.display = "none";
+        }
+        finish();
+      },
+      () => {
+        clearTimeout(timer);
+        lastGps = { status: "denied", distanceMeters: null };
+        els.gpsBadge.textContent = "GPS: denied";
+        els.gpsBadge.className = "badge err";
+        finish();
+      },
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 15000 }
+    );
+  });
+}
+
     function setStage(stage) {
       currentStage = stage;
       clearTimeout(stageTimer);
@@ -759,60 +806,67 @@
     }
 
     async function recordAttendance(source = "manual") {
-      if (!currentUser || txLock) return;
-      txLock = true;
-      clearTimeout(stageTimer);
-      setStage("queued");
+  if (!currentUser || txLock) return;
+  txLock = true;
+  clearTimeout(stageTimer);
+  setStage("queued");
 
-      const token = els.tokenInput.value.trim() || `MANUAL-${todayManila()}`;
-      const dateKey = linkedSession?.date || todayManila();
-      const classId = (els.classIdInput.value.trim() || linkedSession?.classId || learnerProfile.classId || "").trim();
-      const subject = (els.subjectInput.value.trim() || linkedSession?.subject || "").trim();
-      const sessionLinked = Boolean(linkedSession);
-      const gpsStatus = lastGps?.status || "unavailable";
-      const flagged = !sessionLinked || gpsStatus === "outside_radius" || gpsStatus === "denied";
-      const flagReasons = [];
-      if (!sessionLinked) flagReasons.push("unlinked_qr_token");
-      if (gpsStatus === "outside_radius") flagReasons.push(`outside_${CAMPUS_ANCHOR.radiusMeters}m_radius`);
-      if (gpsStatus === "denied") flagReasons.push("gps_denied");
-
-      const id = `${dateKey}_${currentUser.uid}_${currentMode}_${currentDirection}_${Date.now()}`;
-      const record = {
-        id,
-        dateKey,
-        uid: currentUser.uid,
-        email: currentUser.email || "",
-        studentName: learnerProfile.fullname || currentUser.displayName || currentUser.email || "Learner",
-        lrn: learnerProfile.lrn || "",
-        classId,
-        subject,
-        mode: currentMode,
-        direction: currentMode === "flag" ? "in" : currentDirection,
-        source,
-        qrToken: token,
-        sessionLinked,
-        note: els.noteInput.value.trim(),
-        gps: lastGps || { status: "unavailable", distanceMeters: null },
-        flagged,
-        flagReason: flagReasons.join(", "),
-        confirmationStatus: "pending_confirmation",
-        finalStatus: null,
-        capturedAt: Date.now(),
-        syncStatus: "pending",
-        syncError: ""
-      };
-
-      queue.unshift(record);
-      queue = queue.slice(0, 120);
-      saveQueue();
-      await flushQueue();
-
-      const saved = queue.find(r => r.id === id) || record;
-      openModal(saved);
-
-      cooldownUntil = Date.now() + KIOSK_TIMING.cooldownMs;
-      txLock = false;
+  try {
+    if (!lastGps || lastGps.status === "unavailable") {
+      await refreshGpsAsync();
     }
+
+    const token = els.tokenInput.value.trim() || `MANUAL-${todayManila()}`;
+    const dateKey = linkedSession?.date || todayManila();
+    const classId = (els.classIdInput.value.trim() || linkedSession?.classId || learnerProfile.classId || "").trim();
+    const subject = (els.subjectInput.value.trim() || linkedSession?.subject || "").trim();
+    const sessionLinked = Boolean(linkedSession);
+    const gpsStatus = lastGps?.status || "unavailable";
+    const flagged = !sessionLinked || gpsStatus === "outside_radius" || gpsStatus === "denied" || gpsStatus === "unavailable";
+    const flagReasons = [];
+    if (!sessionLinked) flagReasons.push("unlinked_qr_token");
+    if (gpsStatus === "outside_radius") flagReasons.push(`outside_${CAMPUS_ANCHOR.radiusMeters}m_radius`);
+    if (gpsStatus === "denied") flagReasons.push("gps_denied");
+    if (gpsStatus === "unavailable") flagReasons.push("gps_unavailable");
+
+    const id = `${dateKey}_${currentUser.uid}_${currentMode}_${currentDirection}_${Date.now()}`;
+    const record = {
+      id,
+      dateKey,
+      uid: currentUser.uid,
+      email: currentUser.email || "",
+      studentName: learnerProfile.fullname || currentUser.displayName || currentUser.email || "Learner",
+      lrn: learnerProfile.lrn || "",
+      classId,
+      subject,
+      mode: currentMode,
+      direction: currentMode === "flag" ? "in" : currentDirection,
+      source,
+      qrToken: token,
+      sessionLinked,
+      note: els.noteInput.value.trim(),
+      gps: lastGps || { status: "unavailable", distanceMeters: null },
+      flagged,
+      flagReason: flagReasons.join(", "),
+      confirmationStatus: "pending_confirmation",
+      finalStatus: null,
+      capturedAt: Date.now(),
+      syncStatus: "pending",
+      syncError: ""
+    };
+
+    queue.unshift(record);
+    queue = queue.slice(0, 120);
+    saveQueue();
+    await flushQueue();
+
+    const saved = queue.find(r => r.id === id) || record;
+    openModal(saved);
+  } finally {
+    cooldownUntil = Date.now() + KIOSK_TIMING.cooldownMs;
+    txLock = false;
+  }
+}
 
     async function flushQueue() {
       if (!navigator.onLine || !currentUser) return;
