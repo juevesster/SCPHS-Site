@@ -153,10 +153,11 @@
     .progress-ring { width: 140px; height: 140px; position: relative; }
     .progress-ring circle { fill: none; stroke-width: 12; stroke-linecap: round; }
     .progress-ring .bg { stroke: rgba(255,255,255,0.5); }
-    .progress-ring .fg { stroke: #4f46e5; stroke-dasharray: 408; stroke-dashoffset: 408; transition: stroke-dashoffset 1.5s ease-out; }
+    .progress-ring .fg { stroke: #4f46e5; stroke-dasharray: 377; stroke-dashoffset: 377; transition: stroke-dashoffset 1.5s ease-out; }
     .progress-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
     .progress-text span:first-child { font-size: 2rem; font-weight: 800; color: var(--primary); }
     .progress-text span:last-child { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+
 
     /* Organized Subject Grades Table */
     .grades-table { width: 100%; border-collapse: collapse; border-spacing: 0; background: rgba(255,255,255,0.82); border-radius: 16px; overflow: hidden; border: 1px solid rgba(79,70,229,0.14); }
@@ -353,8 +354,8 @@
                 <circle class="fg" id="progressCircle" cx="70" cy="70" r="60"></circle>
               </svg>
               <div class="progress-text">
-              <span id="progressPercent">0%</span>
-              <span id="progressLabel">Graded</span>
+                <span id="progressPercent">0%</span>
+                <span id="progressLabel">Graded</span>
               </div>
             </div>
           </div>
@@ -640,8 +641,7 @@
         return [];
       }
 
-      const results = [];
-      for (const item of subjects) {
+      const results = await Promise.all(subjects.map(async (item) => {
         let matchedEcrId = null;
         if (isValidDocId(item.subjectCode)) {
           const exact = ECR_DOCS.find(e => e.id === item.subjectCode);
@@ -669,12 +669,12 @@
           );
         }
 
-        results.push({
+        return {
           subject: item.subject,
           teacherName: item.teacherName,
           termGrade
-        });
-      }
+        };
+      }));
 
       TERM_GRADES_CACHE[key] = results;
       return results;
@@ -850,15 +850,20 @@
 
       const totalSubjects = grades.length || termSubjects.length;
       const pct = totalSubjects > 0 ? Math.round((validCount / totalSubjects) * 100) : 0;
-      document.getElementById("progressPercent").textContent = pct + "%";
+      const progEl = document.getElementById("progressPercent");
+      if (progEl) progEl.textContent = pct + "%";
       const labelEl = document.getElementById("progressLabel");
       if (labelEl) {
-      labelEl.textContent = totalSubjects > 0 ? `${validCount}/${totalSubjects} Graded` : "No Subjects";
+        labelEl.textContent = totalSubjects > 0 ? `${validCount}/${totalSubjects} Graded` : "No Subjects";
       }
       const circle = document.getElementById("progressCircle");
-      circle.style.strokeDashoffset = 408 - (408 * pct / 100);
+      const circumference = 2 * Math.PI * 60; // ~376.99 for r="60"
+      if (circle) {
+        circle.style.strokeDasharray = circumference;
+        circle.style.strokeDashoffset = circumference - (circumference * pct) / 100;
       }
-      
+    }
+
     function attachProgramRealtime(classId) {
       if (unsubscribeProgramRealtime) {
         unsubscribeProgramRealtime();
@@ -879,6 +884,62 @@
       }
     }
 
+    async function resolveStudentClass(user) {
+      const cacheKey = `scphs_student_class_v1_${user.uid}`;
+      const normEmail = String(user.email || "").toLowerCase();
+      const normProfileName = String(PROFILE?.name || "").toLowerCase();
+      const normLrn = PROFILE?.lrn ? String(PROFILE.lrn).trim() : "";
+
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+        if (cached?.classId && cached?.studentId) {
+          const [clsSnap, stuSnap] = await Promise.all([
+            getDoc(doc(db, "classes", cached.classId)),
+            getDoc(doc(db, "classes", cached.classId, "students", cached.studentId))
+          ]);
+          if (clsSnap.exists() && stuSnap.exists()) {
+            return {
+              classInfo: { id: clsSnap.id, ...clsSnap.data() },
+              studentInfo: { id: stuSnap.id, ...stuSnap.data() }
+            };
+          }
+        }
+      } catch (_) {}
+
+      const classesSnap = await getDocs(collection(db, "classes"));
+      const classDocs = classesSnap.docs;
+
+      const rosterResults = await Promise.all(
+        classDocs.map(async (classDoc) => {
+          const clsData = { id: classDoc.id, ...classDoc.data() };
+          try {
+            const rosterSnap = await getDocs(collection(db, "classes", clsData.id, "students"));
+            const me = rosterSnap.docs.find(d => {
+              const s = d.data();
+              const matchLrn = normLrn && s.lrn && String(s.lrn).trim() === normLrn;
+              const matchEmail = s.email && String(s.email).toLowerCase() === normEmail;
+              const matchName = s.fullName && normProfileName && String(s.fullName).toLowerCase() === normProfileName;
+              return matchLrn || matchEmail || matchName;
+            });
+            return me ? { classInfo: clsData, studentInfo: { id: me.id, ...me.data() } } : null;
+          } catch (_) {
+            return null;
+          }
+        })
+      );
+
+      const found = rosterResults.find(Boolean) || { classInfo: null, studentInfo: null };
+      if (found.classInfo && found.studentInfo) {
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify({
+            classId: found.classInfo.id,
+            studentId: found.studentInfo.id
+          }));
+        } catch (_) {}
+      }
+      return found;
+    }
+
     async function init() {
       onAuthStateChanged(auth, async (user) => {
         if (!user) { location.replace("login.html"); return; }
@@ -886,31 +947,19 @@
 
         try {
           const userSnap = await getDoc(doc(db, "users", user.uid));
-          PROFILE = userSnap.exists() ? userSnap.data() : { name: user.email.split("@")[0] };
+          PROFILE = userSnap.exists() ? userSnap.data() : { name: (user.email || "student").split("@")[0] };
 
-          const classesSnap = await getDocs(collection(db, "classes"));
-          for (const classDoc of classesSnap.docs) {
-            const clsData = { id: classDoc.id, ...classDoc.data() };
-            const rosterSnap = await getDocs(collection(db, "classes", clsData.id, "students"));
-            const me = rosterSnap.docs.find(d => {
-              const s = d.data();
-              const matchLrn = PROFILE.lrn && s.lrn && String(s.lrn).trim() === String(PROFILE.lrn).trim();
-              const matchEmail = s.email && s.email.toLowerCase() === user.email.toLowerCase();
-              const matchName = s.fullName && PROFILE.name && s.fullName.toLowerCase() === PROFILE.name.toLowerCase();
-              return matchLrn || matchEmail || matchName;
-            });
-            if (me) {
-              CLASS_INFO = clsData;
-              STUDENT_INFO = { id: me.id, ...me.data() };
-              break;
-            }
-          }
+          const resolved = await resolveStudentClass(user);
+          CLASS_INFO = resolved.classInfo;
+          STUDENT_INFO = resolved.studentInfo;
 
           if (CLASS_INFO && STUDENT_INFO) {
             const [progSnap, ecrSnap, subjSnapAll] = await Promise.all([
               getDocs(collection(db, "classes", CLASS_INFO.id, "program")),
               getDocs(collection(db, "classes", CLASS_INFO.id, "ecr")),
-              getDocs(collection(db, "subjects")).catch(() => ({ docs: [] }))
+              getDocs(collection(db, "subjects")).catch(() => ({ docs: [] })),
+              loadMyExams(CLASS_INFO.id),
+              loadStudentAttendance(CLASS_INFO.id)
             ]);
 
             subjSnapAll.docs.forEach(d => {
@@ -954,24 +1003,19 @@
           document.getElementById("bentoAdviser").textContent = `Adviser: ${CLASS_INFO?.adviserName || "Not Assigned"}`;
           document.getElementById("bentoAvatar").textContent = firstName.charAt(0).toUpperCase();
 
-          if (CLASS_INFO) {
-            await Promise.all([
-              loadMyExams(CLASS_INFO.id),
-              loadStudentAttendance(CLASS_INFO.id)
-            ]);
-          }
-
-          await renderCareerStatus(user);
           await renderTermView(SELECTED_TERM);
 
           document.getElementById("loader").style.opacity = "0";
           setTimeout(() => {
             document.getElementById("loader").style.display = "none";
             document.getElementById("mainContent").style.display = "block";
-          }, 350);
+          }, 250);
+
+          // Hydrate career hub in the background so initial portal paint is faster
+          renderCareerStatus(user).catch(err => console.warn("[student] career hydrate skipped:", err));
         } catch (e) {
           console.error(e);
-          document.getElementById("loader").innerHTML = `<div style="color: red; font-weight: bold;">Error loading data: ${e.message}</div>`;
+          document.getElementById("loader").innerHTML = `<div style="color: red; font-weight: bold;">Error loading data: ${escapeHtml(e.message)}</div>`;
         }
       });
     }
