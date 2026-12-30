@@ -58,8 +58,8 @@
     @media print {
       @page { size: A4 portrait; margin: 10mm; }
       body { background: #fff; }
-            /* Hide UI elements during print */
-      .header, .back-link, .btn-row, #lrp-history-wrapper { 
+      /* Hide UI elements during print */
+      .header, .back-link, .btn-row, #lrp-history-wrapper, #lrp-picker-box { 
         display: none !important; 
       }
       .wrap { padding: 0; max-width: 100%; }
@@ -115,13 +115,34 @@
         <div style="font-size: 14px; font-weight: bold; margin-top: 15px;">ENHANCED INTAKE SHEET (ANNEX E)</div>
       </div>
 
-                  <!-- 👇 HISTORY SECTION 👇 -->
+      <!-- Admin / Direct-Open Fallback Picker -->
+      <div id="lrp-picker-box" class="form-section" style="display: none; background: #f8fafc; border-left: 4px solid var(--bright-blue);">
+        <h3 style="margin-top: 0; border-bottom: none; padding-bottom: 0;">Select Section &amp; Learner</h3>
+        <p style="font-size: 0.85rem; color: var(--gc-text-muted); margin-top: 5px;">
+          Opened directly without a student link. Choose a class and learner below to load or create an Annex E intake sheet.
+        </p>
+        <div class="grid-2" style="margin-bottom: 0;">
+          <div>
+            <label for="picker-class">Class / Section</label>
+            <select id="picker-class">
+              <option value="">-- Select Class --</option>
+            </select>
+          </div>
+          <div>
+            <label for="picker-student">Student</label>
+            <select id="picker-student" disabled>
+              <option value="">-- Select Student --</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- HISTORY SECTION -->
       <div id="lrp-history-wrapper" class="form-section" style="display: none; background: #f1f5f9; border-left: 4px solid var(--gc-primary);">
         <h3 style="margin-top: 0; border-bottom: none; padding-bottom: 0; color: var(--gc-primary);">📂 Past Intake Records for this Student</h3>
         <p style="font-size: 0.85rem; color: #64748b; margin-top: 5px;">Click "Load Record" to pull up a previous case for reprinting or updating.</p>
         <div id="lrp-history" style="margin-top: 15px;"></div>
       </div>
-      <!-- 👆 END OF HISTORY 👆 -->
 
       <!-- Screen Student Info -->
       <div class="student-header">
@@ -246,7 +267,7 @@
           </div>
         </div>
 
-        <!-- Signatories (Now includes Position) -->
+        <!-- Signatories -->
         <div class="form-section">
           <h3>SIGNATORIES</h3>
           <div class="grid-3">
@@ -285,8 +306,8 @@
     import { doc, getDoc, collection, getDocs, addDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
     const urlParams = new URLSearchParams(window.location.search);
-    const classId = urlParams.get('classId');
-    const studentId = urlParams.get('studentId');
+    let classId = urlParams.get('classId') || sessionStorage.getItem('lrp_classId');
+    let studentId = urlParams.get('studentId') || sessionStorage.getItem('lrp_studentId');
 
     let CURRENT_STUDENT = null;
     let SAVED_CASES = [];
@@ -297,80 +318,140 @@
         return;
       }
 
-      if (!classId || !studentId) {
-        alert("Missing student information. Please open this page from the Student Profile.");
-        window.location.href = "student-records.html";
-        return;
-      }
-
       try {
-        // 1. Fetch the Class Document
-        const classRef = doc(db, "classes", classId);
-        const classSnap = await getDoc(classRef);
-        
-        let className = "Unknown Section";
-        let adviserName = "Unassigned";
-        if (classSnap.exists()) {
-          className = classSnap.data().classLabel || "Unknown Section";
-          adviserName = classSnap.data().adviserName || "Unassigned";
+        if (!classId || !studentId) {
+          await initAdminStudentPicker();
+          return;
         }
-
-        // 2. Fetch the Student Document
-        const studentRef = doc(db, "classes", classId, "students", studentId);
-        const studentSnap = await getDoc(studentRef);
-        
-        if (studentSnap.exists()) {
-          CURRENT_STUDENT = { 
-            id: studentSnap.id, 
-            classId, 
-            classLabel: className, 
-            adviserName: adviserName,
-            ...studentSnap.data() 
-          };
-          
-          // 3. Display the Student info
-          document.getElementById('display-student-name').textContent = CURRENT_STUDENT.fullName;
-          document.getElementById('display-student-details').textContent = `${CURRENT_STUDENT.classLabel} | Age: ${CURRENT_STUDENT.age || '—'} | Sex: ${CURRENT_STUDENT.sex || '—'}`;
-
-          // 4. Pre-fill Learner-Victim details
-          document.getElementById('lrp-victimName').value = CURRENT_STUDENT.fullName || "";
-          document.getElementById('lrp-victimAge').value = CURRENT_STUDENT.age || "";
-          document.getElementById('lrp-victimSex').value = CURRENT_STUDENT.sex || "";
-          document.getElementById('lrp-victimDOB').value = CURRENT_STUDENT.birthDate || "";
-          document.getElementById('lrp-victimSection').value = CURRENT_STUDENT.classLabel || "";
-          document.getElementById('lrp-victimAdviser').value = CURRENT_STUDENT.adviserName || "";
-
-          // 5. Pre-fill Parent Names if available
-          document.getElementById('lrp-motherName').value = CURRENT_STUDENT.motherName || "";
-          document.getElementById('lrp-fatherName').value = CURRENT_STUDENT.fatherName || "";
-          document.getElementById('lrp-guardianName').value = CURRENT_STUDENT.guardianName || "";
-          
-          // 6. Set Dates
-          document.getElementById('lrp-incidentDate').valueAsDate = new Date();
-          document.getElementById('lrp-dateIntake').valueAsDate = new Date();
-
-          // 👇 NEW: Load past cases
-          await loadPastCases();
-
-        } else {
-          alert("Student not found.");
-        }
+        await loadStudentAndCases(classId, studentId);
       } catch (error) {
-        console.error("Error loading student:", error);
+        console.error("Error initializing LRP Intake:", error);
         alert("Error loading student data.");
       }
     });
 
-    // 👇 NEW FUNCTIONS FOR HISTORY 👇
-        async function loadPastCases() {
+    async function initAdminStudentPicker() {
+      const pickerBox = document.getElementById('lrp-picker-box');
+      const classSelect = document.getElementById('picker-class');
+      const studentSelect = document.getElementById('picker-student');
+
+      document.getElementById('display-student-name').textContent = "Select a Student";
+      document.getElementById('display-student-details').textContent =
+        "Choose a section and learner above to start or view an Annex E intake sheet.";
+      pickerBox.style.display = 'block';
+
+      const classesSnap = await getDocs(collection(db, "classes"));
+      const classes = classesSnap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.classLabel || a.id).localeCompare(b.classLabel || b.id));
+
+      classSelect.innerHTML = '<option value="">-- Select Class --</option>' +
+        classes.map(c => `<option value="${c.id}">${c.classLabel || c.id}</option>`).join("");
+
+      classSelect.addEventListener('change', async () => {
+        classId = classSelect.value;
+        studentId = null;
+        CURRENT_STUDENT = null;
+        studentSelect.innerHTML = '<option value="">Loading students...</option>';
+        studentSelect.disabled = true;
+        document.getElementById('lrp-history-wrapper').style.display = 'none';
+
+        if (!classId) {
+          studentSelect.innerHTML = '<option value="">-- Select Student --</option>';
+          return;
+        }
+
+        const studentsSnap = await getDocs(collection(db, "classes", classId, "students"));
+        const students = studentsSnap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (a.fullName || a.id).localeCompare(b.fullName || b.id));
+
+        studentSelect.innerHTML = '<option value="">-- Select Student --</option>' +
+          students.map(s => `<option value="${s.id}">${s.fullName || s.id}</option>`).join("");
+        studentSelect.disabled = false;
+      });
+
+      studentSelect.addEventListener('change', async () => {
+        studentId = studentSelect.value;
+        if (!classId || !studentId) return;
+
+        sessionStorage.setItem('lrp_classId', classId);
+        sessionStorage.setItem('lrp_studentId', studentId);
+        const nextUrl = `${window.location.pathname}?classId=${encodeURIComponent(classId)}&studentId=${encodeURIComponent(studentId)}`;
+        window.history.replaceState({}, '', nextUrl);
+
+        await loadStudentAndCases(classId, studentId);
+      });
+    }
+
+    async function loadStudentAndCases(targetClassId, targetStudentId) {
+      // 1. Fetch the Class Document
+      const classRef = doc(db, "classes", targetClassId);
+      const classSnap = await getDoc(classRef);
+
+      let className = "Unknown Section";
+      let adviserName = "Unassigned";
+      if (classSnap.exists()) {
+        className = classSnap.data().classLabel || "Unknown Section";
+        adviserName = classSnap.data().adviserName || "Unassigned";
+      }
+
+      // 2. Fetch the Student Document
+      const studentRef = doc(db, "classes", targetClassId, "students", targetStudentId);
+      const studentSnap = await getDoc(studentRef);
+
+      if (!studentSnap.exists()) {
+        alert("Student not found.");
+        return;
+      }
+
+      CURRENT_STUDENT = {
+        id: studentSnap.id,
+        classId: targetClassId,
+        classLabel: className,
+        adviserName: adviserName,
+        ...studentSnap.data()
+      };
+
+      // 3. Display the Student info
+      document.getElementById('display-student-name').textContent = CURRENT_STUDENT.fullName;
+      document.getElementById('display-student-details').textContent =
+        `${CURRENT_STUDENT.classLabel} | Age: ${CURRENT_STUDENT.age || '—'} | Sex: ${CURRENT_STUDENT.sex || '—'}`;
+
+      // 4. Pre-fill Learner-Victim details
+      document.getElementById('lrp-victimName').value = CURRENT_STUDENT.fullName || "";
+      document.getElementById('lrp-victimAge').value = CURRENT_STUDENT.age || "";
+      document.getElementById('lrp-victimSex').value = CURRENT_STUDENT.sex || "";
+      document.getElementById('lrp-victimDOB').value = CURRENT_STUDENT.birthDate || "";
+      document.getElementById('lrp-victimSection').value = CURRENT_STUDENT.classLabel || "";
+      document.getElementById('lrp-victimAdviser').value = CURRENT_STUDENT.adviserName || "";
+
+      // 5. Pre-fill Parent Names if available
+      document.getElementById('lrp-motherName').value = CURRENT_STUDENT.motherName || "";
+      document.getElementById('lrp-fatherName').value = CURRENT_STUDENT.fatherName || "";
+      document.getElementById('lrp-guardianName').value = CURRENT_STUDENT.guardianName || "";
+
+      // 6. Set Dates if empty
+      if (!document.getElementById('lrp-incidentDate').value) {
+        document.getElementById('lrp-incidentDate').valueAsDate = new Date();
+      }
+      if (!document.getElementById('lrp-dateIntake').value) {
+        document.getElementById('lrp-dateIntake').valueAsDate = new Date();
+      }
+
+      // 7. Load past cases
+      await loadPastCases();
+    }
+
+    async function loadPastCases() {
       try {
         const casesRef = collection(db, "classes", classId, "students", studentId, "lrp_cases");
         const snap = await getDocs(casesRef);
         SAVED_CASES = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        
+
         const historyContainer = document.getElementById('lrp-history');
         const historyWrapper = document.getElementById('lrp-history-wrapper');
-        
+
         if (SAVED_CASES.length > 0 && historyContainer) {
           historyWrapper.style.display = 'block';
           historyContainer.innerHTML = SAVED_CASES.map(c => `
@@ -381,30 +462,27 @@
               </div>
               <div style="display: flex; gap: 8px;">
                 <button type="button" class="btn" style="background: #0f4c81; color: #fff; padding: 8px 15px; font-size: 0.85rem; border-radius: 6px; cursor: pointer;" onclick="loadCaseData('${c.id}')">Load Record</button>
-                
-                <!-- 👇 NEW DELETE BUTTON 👇 -->
                 <button type="button" class="btn" style="background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; padding: 8px 15px; font-size: 0.85rem; border-radius: 6px; cursor: pointer;" onclick="deleteCaseRecord('${c.id}')">🗑️</button>
               </div>
             </div>
           `).join("");
+        } else if (historyWrapper) {
+          historyWrapper.style.display = 'none';
+          if (historyContainer) historyContainer.innerHTML = '';
         }
-      } catch (error) { 
-        console.error("Error loading cases:", error); 
+      } catch (error) {
+        console.error("Error loading cases:", error);
       }
     }
 
-        window.deleteCaseRecord = async function(caseId) {
+    window.deleteCaseRecord = async function(caseId) {
       if (!confirm("Are you sure you want to permanently delete this case record? This cannot be undone.")) return;
 
       try {
-        // 1. Delete from Firestore
         const caseRef = doc(db, "classes", classId, "students", studentId, "lrp_cases", caseId);
         await deleteDoc(caseRef);
-        
-        // 2. Reload the list to show it's gone
         alert("✅ Case record deleted successfully.");
-        await loadPastCases(); 
-
+        await loadPastCases();
       } catch (error) {
         console.error("Error deleting case:", error);
         alert("❌ Failed to delete record. Check the console.");
@@ -415,7 +493,6 @@
       const caseData = SAVED_CASES.find(c => c.id === caseId);
       if (!caseData) return;
 
-      // Populate all fields
       document.getElementById('lrp-obsBefore').value = caseData.obsBefore || "";
       document.getElementById('lrp-obsAfter').value = caseData.obsAfter || "";
       document.getElementById('lrp-motherAge').value = caseData.motherAge || "";
@@ -461,29 +538,30 @@
       document.getElementById('lrp-preparedPos').value = caseData.preparedPos || "";
       document.getElementById('lrp-reviewedBy').value = caseData.reviewedBy || "";
       document.getElementById('lrp-reviewedPos').value = caseData.reviewedPos || "";
-      
+
       alert("✅ Record loaded successfully! You can now print this document or make updates.");
     };
 
     window.saveLRPCase = async function() {
-      if (!CURRENT_STUDENT) return;
+      if (!CURRENT_STUDENT) {
+        alert("⚠️ Please select a student first.");
+        return;
+      }
 
-      // 👇 ADD THIS CHECK 👇
       const incidentDetails = document.getElementById('lrp-incidentDetails').value.trim();
       const obsBefore = document.getElementById('lrp-obsBefore').value.trim();
-      
+
       if (!incidentDetails && !obsBefore) {
         alert("⚠️ Cannot save an empty record. Please fill out at least the Incident Details or Adviser's Observations.");
         return;
       }
-      // 👆 END OF CHECK 👆
+
       const btn = document.getElementById('btn-save');
       btn.textContent = "Saving..."; btn.disabled = true;
 
       try {
         const casesRef = collection(db, "classes", classId, "students", studentId, "lrp_cases");
         const dataToSave = {
-          // ... (Your existing save data structure remains the same)
           victimName: document.getElementById('lrp-victimName').value,
           victimAge: document.getElementById('lrp-victimAge').value,
           victimSex: document.getElementById('lrp-victimSex').value,
