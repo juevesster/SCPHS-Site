@@ -49,7 +49,7 @@
       border-radius: 8px;
       white-space: nowrap;
     }
-    .wrap { max-width: 640px; margin: 0 auto; padding: 14px; display: grid; gap: 12px; }
+    .wrap { max-width: 680px; margin: 0 auto; padding: 14px; display: grid; gap: 12px; }
     .card {
       background: var(--card);
       border: 1px solid #e2e8f0;
@@ -121,6 +121,7 @@
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-secondary { background: #e2e8f0; color: var(--text); }
     .btn-sync { background: #0f766e; color: #fff; }
+    .btn-danger-outline { background: #fee2e2; color: var(--err); border: 1px solid #fecaca; }
     label { display: block; font-size: 0.78rem; font-weight: 800; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; }
     input, select {
       width: 100%;
@@ -140,6 +141,17 @@
       font-size: 0.84rem;
       display: none;
     }
+    .flag-banner {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--err);
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: none;
+    }
     .log-item {
       border: 1px solid #e2e8f0;
       border-radius: 10px;
@@ -147,6 +159,10 @@
       margin-top: 8px;
       background: #f8fafc;
       font-size: 0.84rem;
+    }
+    .log-item.flagged {
+      border-color: #fecaca;
+      background: #fff5f5;
     }
     .status-msg {
       margin-top: 10px;
@@ -157,10 +173,23 @@
       display: none;
       width: 100%;
       text-align: left;
+      word-break: break-word;
     }
     .status-msg.ok { display: block; background: #dcfce7; color: var(--ok); }
     .status-msg.warn { display: block; background: #fef3c7; color: var(--warn); }
     .status-msg.err { display: block; background: #fee2e2; color: var(--err); }
+    .diag-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+      display: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
   </style>
 </head>
 <body>
@@ -180,6 +209,7 @@
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <span id="net-pill" class="pill warn">Checking net</span>
           <span id="queue-pill" class="pill">Queue: 0</span>
+          <span id="flag-pill" class="pill" style="display:none;">🚩 Flagged</span>
         </div>
       </div>
 
@@ -204,7 +234,9 @@
       </div>
 
       <div id="status-box" class="status-msg"></div>
+      <div id="diag-box" class="diag-box"></div>
       <div id="auto-summary" class="auto-summary"></div>
+      <div id="flag-banner" class="flag-banner"></div>
 
       <div id="class-fields" style="display:none;">
         <div class="controls">
@@ -221,10 +253,10 @@
         </div>
       </div>
 
-      <details style="margin-top:10px;">
-        <summary class="meta" style="cursor:pointer; font-weight:700;">Manual QR Token (Fallback only)</summary>
+      <details style="margin-top:10px;" open>
+        <summary class="meta" style="cursor:pointer; font-weight:700;">Manual QR Token (Fallback / Paste ID)</summary>
         <label for="qr-token-input">Scanned / Manual QR Code Token</label>
-        <input id="qr-token-input" type="text" placeholder="Auto-filled when you scan a QR code" />
+        <input id="qr-token-input" type="text" placeholder="Paste QR token or session ID (e.g. etuMSqIBu37HvXTyXD3z)" />
       </details>
 
       <div class="controls">
@@ -238,7 +270,10 @@
     <section class="card">
       <div class="row">
         <strong>Offline Queue &amp; Recent Scans</strong>
-        <button type="button" id="btn-flush" class="action btn-sync" style="padding:8px 12px; font-size:0.82rem;">Sync Now</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" id="btn-flush" class="action btn-sync" style="padding:8px 12px; font-size:0.82rem;">Sync Now</button>
+          <button type="button" id="btn-clear-queue" class="action btn-danger-outline" style="padding:8px 12px; font-size:0.82rem;">Clear Failed Queue</button>
+        </div>
       </div>
       <div id="recent-logs" class="meta">No scans recorded on this device yet.</div>
     </section>
@@ -265,13 +300,18 @@
     let studentProfile = { lrn: "", fullName: "", classId: params.get("classId") || "" };
     let programSubjects = [];
     let linkedStaff = { teacherUid: "", teacherName: "", adviserUid: "" };
+    let sessionMeta = { token: "", dateKey: "", existsInFirestore: false, mode: null, classId: "" };
     let lastGps = { status: "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: null };
     let stream = null;
     let scanTimer = null;
+    let isSubmitting = false;
 
     const video = document.getElementById("qr-video");
     const statusBox = document.getElementById("status-box");
+    const diagBox = document.getElementById("diag-box");
     const autoSummary = document.getElementById("auto-summary");
+    const flagBanner = document.getElementById("flag-banner");
+    const flagPill = document.getElementById("flag-pill");
     const gpsSummary = document.getElementById("gps-summary");
     const classFields = document.getElementById("class-fields");
     const classIdInput = document.getElementById("class-id-input");
@@ -283,9 +323,41 @@
       statusBox.className = `status-msg ${type}`;
     }
 
+    function setDiag(msg) {
+      if (!msg) {
+        diagBox.style.display = "none";
+        diagBox.textContent = "";
+        return;
+      }
+      diagBox.style.display = "block";
+      diagBox.textContent = msg;
+    }
+
     function showAutoSummary(html) {
       autoSummary.innerHTML = html;
       autoSummary.style.display = "block";
+    }
+
+    function updateFlagUi(gps) {
+      const outside = gps?.status === "outside_radius";
+      const denied = gps?.status === "denied";
+      if (outside || denied) {
+        flagPill.style.display = "inline-flex";
+        flagPill.className = "pill err";
+        flagPill.textContent = outside ? `🚩 Outside (${gps.distanceMeters}m)` : "🚩 GPS Denied";
+        flagBanner.style.display = "block";
+        flagBanner.textContent = outside
+          ? `RED FLAG: You are ~${gps.distanceMeters}m outside the ${CAMPUS_ANCHOR.radiusMeters}m campus anchor. Your scan will STILL be recorded as pending_confirmation with a red flag for adviser/teacher review.`
+          : "RED FLAG: GPS permission was denied. Your scan will STILL be recorded as flagged/pending_confirmation for adviser/teacher review.";
+      } else if (gps?.status === "verified") {
+        flagPill.style.display = "inline-flex";
+        flagPill.className = "pill ok";
+        flagPill.textContent = `✓ In Radius (${gps.distanceMeters}m)`;
+        flagBanner.style.display = "none";
+      } else {
+        flagPill.style.display = "none";
+        flagBanner.style.display = "none";
+      }
     }
 
     function haversineMeters(lat1, lon1, lat2, lon2) {
@@ -308,7 +380,7 @@
       try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch { return []; }
     }
     function pushRecent(entry) {
-      const list = [entry, ...getRecent()].slice(0, 12);
+      const list = [entry, ...getRecent()].slice(0, 15);
       localStorage.setItem(RECENT_KEY, JSON.stringify(list));
       renderRecent();
     }
@@ -333,11 +405,13 @@
         return;
       }
       host.innerHTML = list.map(item => `
-        <div class="log-item">
-          <strong>${item.mode.toUpperCase()} (${item.direction.toUpperCase()})</strong>
+        <div class="log-item ${item.flagged ? "flagged" : ""}">
+          <strong>${(item.mode || "flag").toUpperCase()} (${(item.direction || "in").toUpperCase()})</strong>
           ${item.subject ? `• ${item.subject}` : ""}
           — <span class="pill ${item.synced ? "ok" : "warn"}">${item.synced ? "Synced" : "Queued"}</span>
-          <div class="meta">${new Date(item.capturedAt).toLocaleString("en-PH")} • GPS: ${item.gps?.status || "n/a"}${item.gps?.distanceMeters != null ? ` (${item.gps.distanceMeters}m)` : ""}</div>
+          ${item.flagged ? `<span class="pill err">🚩 Flagged</span>` : ""}
+          <div class="meta">${new Date(item.capturedAt).toLocaleString("en-PH")} • Token: <code>${item.qrToken || "—"}</code> • GPS: ${item.gps?.status || "n/a"}${item.gps?.distanceMeters != null ? ` (${item.gps.distanceMeters}m)` : ""}</div>
+          ${item.lastError ? `<div class="meta" style="color:var(--err); font-weight:700;">Sync error: ${item.lastError}</div>` : ""}
         </div>
       `).join("");
     }
@@ -398,15 +472,18 @@
     // Auto-parse QR tokens:
     //   Flag:  SCPHS|FLAG|YYYY-MM-DD|TOKEN
     //   Class: CLASS|classId|subject|IN|YYYY-MM-DD|TOKEN
+    //   Raw:   e.g. etuMSqIBu37HvXTyXD3z (looked up in qr_sessions)
     async function parseQrToken(raw) {
       const token = String(raw || "").trim();
       if (!token) return;
       tokenInput.value = token;
+      sessionMeta = { token, dateKey: "", existsInFirestore: false, mode: null, classId: "" };
 
       const parts = token.split("|");
       if (parts[0] === "SCPHS" && parts[1] === "FLAG") {
         mode = "flag";
         direction = "in";
+        sessionMeta.dateKey = parts[2] || "";
         syncModeButtons();
         showAutoSummary(`<strong>Auto-detected:</strong> 🚩 Flag Ceremony (${parts[2] || "today"})`);
       } else if (parts[0] === "CLASS") {
@@ -414,6 +491,8 @@
         const cid = parts[1] || studentProfile.classId || "";
         const subj = (parts[2] || "").replace(/-/g, " ");
         direction = (parts[3] || "IN").toLowerCase() === "out" ? "out" : "in";
+        sessionMeta.dateKey = parts[4] || "";
+        sessionMeta.classId = cid;
         syncModeButtons();
 
         if (cid) classIdInput.value = cid;
@@ -428,14 +507,29 @@
           subjectSelect.value = subj;
         }
         showAutoSummary(`<strong>Auto-detected:</strong> 🏫 ${cid || "Class"} • ${subj || "Subject"} (${direction.toUpperCase()})`);
+      } else {
+        showAutoSummary(`<strong>Manual / Raw Token:</strong> <code>${token}</code> (checking qr_sessions…)`);
       }
 
-      // Look up linked adviser/teacher from qr_sessions if online
       if (navigator.onLine) {
         try {
           const sessSnap = await getDoc(doc(db, "qr_sessions", token));
           if (sessSnap.exists()) {
             const s = sessSnap.data();
+            sessionMeta.existsInFirestore = true;
+            sessionMeta.mode = s.mode || mode;
+            sessionMeta.dateKey = s.dateKey || sessionMeta.dateKey;
+            sessionMeta.classId = s.classId || "";
+
+            if (s.mode === "flag") {
+              mode = "flag";
+              direction = "in";
+            } else if (s.mode === "class") {
+              mode = "class";
+              direction = s.direction === "out" ? "out" : "in";
+            }
+            syncModeButtons();
+
             linkedStaff.teacherUid = s.teacherUid || linkedStaff.teacherUid;
             linkedStaff.teacherName = s.teacherName || linkedStaff.teacherName;
             linkedStaff.adviserUid = s.adviserUid || linkedStaff.adviserUid;
@@ -450,18 +544,27 @@
               }
               subjectSelect.value = s.subject;
             }
-            if (s.teacherName) {
-              showAutoSummary(`${autoSummary.innerHTML} • Staff: <strong>${s.teacherName}</strong>`);
-            }
+            showAutoSummary(
+              `<strong>Linked Session Found:</strong> ${(s.mode || mode).toUpperCase()} • ${s.dateKey || "today"}` +
+              `${s.classId ? ` • Class: <code>${s.classId}</code>` : ""}` +
+              `${s.teacherName ? ` • Staff: <strong>${s.teacherName}</strong>` : ""}`
+            );
+          } else {
+            showAutoSummary(
+              `<strong>Token not in qr_sessions:</strong> <code>${token}</code> — still allowed to record as <strong>${mode.toUpperCase()}</strong> (flagged for adviser/teacher review).`
+            );
           }
-        } catch (_) {}
+        } catch (err) {
+          setDiag(`qr_sessions lookup note: ${err.code || err.message}`);
+        }
       }
     }
 
     async function captureGps() {
       if (!navigator.geolocation) {
         lastGps = { status: "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: Date.now() };
-        gpsSummary.textContent = "GPS: Unsupported on this device (still allowed to queue).";
+        gpsSummary.textContent = "GPS: Unsupported on this device (flagged for confirmation).";
+        updateFlagUi(lastGps);
         return lastGps;
       }
       gpsSummary.textContent = "GPS: Acquiring lock…";
@@ -481,12 +584,14 @@
               capturedAt: Date.now()
             };
             gpsSummary.textContent = `GPS: ${lastGps.status} (±${lastGps.accuracyMeters}m, ~${dist}m from anchor)`;
+            updateFlagUi(lastGps);
             resolve(lastGps);
           },
           err => {
             const denied = err.code === err.PERMISSION_DENIED;
             lastGps = { status: denied ? "denied" : "unavailable", lat: null, lng: null, accuracyMeters: null, distanceMeters: null, insideGeofence: null, capturedAt: Date.now() };
-            gpsSummary.textContent = `GPS: ${lastGps.status} — scan can still queue for confirmation.`;
+            gpsSummary.textContent = `GPS: ${lastGps.status} — scan will be flagged for confirmation.`;
+            updateFlagUi(lastGps);
             resolve(lastGps);
           },
           { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
@@ -503,7 +608,7 @@
         if ("BarcodeDetector" in window) {
           const detector = new BarcodeDetector({ formats: ["qr_code"] });
           scanTimer = setInterval(async () => {
-            if (video.readyState < 2) return;
+            if (video.readyState < 2 || isSubmitting) return;
             try {
               const codes = await detector.detect(video);
               if (codes.length && codes[0].rawValue) {
@@ -517,7 +622,7 @@
           setStatus("Camera active. Use Manual QR Token fallback if auto-scan isn't supported in this browser.", "warn");
         }
       } catch (err) {
-        setStatus("Camera unavailable. Open Manual QR Token below to enter or paste the code.", "warn");
+        setStatus("Camera unavailable. Enter or paste the QR token in Manual QR Token below.", "warn");
       }
     }
 
@@ -527,11 +632,15 @@
     }
 
     async function writeRecordToFirestore(record) {
-      const dateKey = new Date(record.capturedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+      const dateKey =
+        record.sessionDateKey ||
+        new Date(record.capturedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+
       if (record.mode === "flag") {
         const docId = `${record.uid}_${record.capturedAt}`;
         await setDoc(doc(db, "flag_attendance", dateKey, "logs", docId), {
           ...record,
+          dateKey,
           confirmationStatus: "pending_confirmation",
           serverReceivedAt: serverTimestamp()
         }, { merge: true });
@@ -539,6 +648,7 @@
         const cid = record.classId || "unassigned";
         await addDoc(collection(db, "classes", cid, "attendance_logs"), {
           ...record,
+          dateKey,
           confirmationStatus: "pending_confirmation",
           serverReceivedAt: serverTimestamp()
         });
@@ -551,64 +661,110 @@
         return;
       }
       const queue = getQueue();
-      if (!queue.length) return;
+      if (!queue.length) {
+        updateBadges();
+        return;
+      }
 
       const remaining = [];
+      let syncedCount = 0;
+      let lastErrMsg = "";
+
       for (const item of queue) {
         try {
           await writeRecordToFirestore(item);
-          const recent = getRecent().map(r => r.localId === item.localId ? { ...r, synced: true } : r);
+          syncedCount++;
+          const recent = getRecent().map(r => r.localId === item.localId ? { ...r, synced: true, lastError: "" } : r);
           localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
-        } catch (_) {
-          remaining.push(item);
+        } catch (err) {
+          lastErrMsg = `${err.code || "error"}: ${err.message || "Firestore write failed"}`;
+          remaining.push({ ...item, lastError: lastErrMsg });
+          const recent = getRecent().map(r => r.localId === item.localId ? { ...r, synced: false, lastError: lastErrMsg } : r);
+          localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
         }
       }
+
       setQueue(remaining);
       renderRecent();
-      if (!remaining.length) setStatus("All queued attendance scans synced to Firestore.", "ok");
+
+      if (!remaining.length && syncedCount > 0) {
+        setDiag("");
+        setStatus(`Synced ${syncedCount} attendance scan(s) to Firestore (pending adviser/teacher confirmation).`, "ok");
+      } else if (remaining.length) {
+        setStatus(`Queued ${remaining.length} scan(s) — Firestore rejected sync. Check diagnostics below.`, "err");
+        setDiag(lastErrMsg);
+      }
     }
 
     async function submitAttendance() {
-      if (!currentUser) {
-        setStatus("Please sign in first before recording attendance.", "err");
-        return;
+      if (isSubmitting) return;
+      isSubmitting = true;
+      try {
+        if (!currentUser) {
+          setStatus("Please sign in first before recording attendance.", "err");
+          return;
+        }
+        const token = tokenInput.value.trim();
+        if (!token) {
+          setStatus("Scan a posted QR code (or paste it in Manual QR Token) first.", "warn");
+          return;
+        }
+
+        if (!sessionMeta.existsInFirestore && navigator.onLine) {
+          await parseQrToken(token);
+        }
+
+        const gps = lastGps.capturedAt ? lastGps : await captureGps();
+        const outsideRadius = gps?.status === "outside_radius";
+        const gpsDenied = gps?.status === "denied";
+        const flagged = outsideRadius || gpsDenied || !sessionMeta.existsInFirestore;
+        const flagReasons = [];
+        if (outsideRadius) flagReasons.push(`outside_radius (${gps.distanceMeters}m)`);
+        if (gpsDenied) flagReasons.push("gps_denied");
+        if (!sessionMeta.existsInFirestore) flagReasons.push("unlinked_token");
+
+        const classId = classIdInput.value.trim() || studentProfile.classId || "";
+        const subject = subjectSelect.value || "";
+
+        const record = {
+          localId: `${currentUser.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          uid: currentUser.uid,
+          email: currentUser.email || "",
+          lrn: studentProfile.lrn || "",
+          studentName: studentProfile.fullName || currentUser.displayName || currentUser.email || "",
+          mode,
+          direction,
+          classId,
+          subject,
+          adviserUid: linkedStaff.adviserUid || "",
+          teacherUid: linkedStaff.teacherUid || "",
+          teacherName: linkedStaff.teacherName || "",
+          qrToken: token,
+          sessionDateKey: sessionMeta.dateKey || "",
+          sessionLinked: sessionMeta.existsInFirestore,
+          flagged,
+          flagReason: flagReasons.join(", "),
+          gps,
+          capturedAt: Date.now(),
+          synced: false,
+          lastError: ""
+        };
+
+        const queue = getQueue();
+        queue.push(record);
+        setQueue(queue);
+        pushRecent(record);
+        setStatus(
+          flagged
+            ? `Saved locally with 🚩 RED FLAG (${flagReasons.join(", ")}). Syncing for adviser/teacher review…`
+            : "Saved locally (pending adviser/teacher confirmation). Syncing…",
+          "warn"
+        );
+
+        await flushQueue();
+      } finally {
+        isSubmitting = false;
       }
-      const token = tokenInput.value.trim();
-      if (!token) {
-        setStatus("Scan a posted QR code (or enter it in Manual QR Token) first.", "warn");
-        return;
-      }
-
-      const gps = lastGps.capturedAt ? lastGps : await captureGps();
-      const classId = classIdInput.value.trim() || studentProfile.classId || "";
-      const subject = subjectSelect.value || "";
-
-      const record = {
-        localId: `${currentUser.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        uid: currentUser.uid,
-        email: currentUser.email || "",
-        lrn: studentProfile.lrn || "",
-        studentName: studentProfile.fullName || "",
-        mode,
-        direction,
-        classId,
-        subject,
-        adviserUid: linkedStaff.adviserUid || "",
-        teacherUid: linkedStaff.teacherUid || "",
-        teacherName: linkedStaff.teacherName || "",
-        qrToken: token,
-        gps,
-        capturedAt: Date.now(),
-        synced: false
-      };
-
-      const queue = getQueue();
-      queue.push(record);
-      setQueue(queue);
-      pushRecent(record);
-      setStatus("Saved locally (pending adviser/teacher confirmation). Syncing…", "warn");
-
-      await flushQueue();
     }
 
     document.getElementById("btn-start-cam").addEventListener("click", startCamera);
@@ -620,6 +776,12 @@
     document.getElementById("btn-capture-gps").addEventListener("click", captureGps);
     document.getElementById("btn-submit-scan").addEventListener("click", submitAttendance);
     document.getElementById("btn-flush").addEventListener("click", flushQueue);
+    document.getElementById("btn-clear-queue").addEventListener("click", () => {
+      if (!confirm("Clear unsynced items from the local queue?")) return;
+      setQueue([]);
+      setDiag("");
+      setStatus("Local queue cleared.", "warn");
+    });
     tokenInput.addEventListener("change", () => parseQrToken(tokenInput.value));
     window.addEventListener("online", () => { updateBadges(); flushQueue(); });
     window.addEventListener("offline", updateBadges);
@@ -653,6 +815,9 @@
       syncModeButtons();
       updateBadges();
       renderRecent();
+      if (tokenInput.value.trim()) {
+        await parseQrToken(tokenInput.value.trim());
+      }
       await captureGps();
       await flushQueue();
     });
