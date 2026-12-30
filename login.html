@@ -831,6 +831,49 @@
   </div>
 
   <script type="module">
+    import { auth } from "./assets/js/firebase-config.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const NEXT_KEY = "scphs_post_login_next";
+    const params = new URLSearchParams(location.search);
+    const rawNext = (params.get("next") || "").trim();
+
+    function isSafeRelativeUrl(url) {
+      return typeof url === "string" &&
+        (url.startsWith("./") || url.startsWith("/")) &&
+        !url.startsWith("//") &&
+        !/^https?:/i.test(url);
+    }
+
+    if (isSafeRelativeUrl(rawNext)) {
+      sessionStorage.setItem(NEXT_KEY, rawNext);
+    }
+
+    const pendingNext = sessionStorage.getItem(NEXT_KEY);
+    if (pendingNext && isSafeRelativeUrl(pendingNext)) {
+      const msgEl = document.getElementById("authMsg");
+      if (msgEl && !msgEl.textContent.trim()) {
+        msgEl.className = "auth-msg success";
+        msgEl.innerHTML = `<span class="banner-icon">📸</span>Sign in to continue to your QR Attendance Kiosk.`;
+      }
+
+      // Wait briefly so assets/js/login.js can finish creating user profile docs on sign-up
+      onAuthStateChanged(auth, (user) => {
+        if (!user) return;
+        const target = sessionStorage.getItem(NEXT_KEY);
+        if (!target || !isSafeRelativeUrl(target)) return;
+        sessionStorage.removeItem(NEXT_KEY);
+        setTimeout(() => {
+          if (location.pathname !== new URL(target, location.origin).pathname) {
+            location.replace(target);
+          }
+        }, 600);
+      });
+    }
+  </script>
+  <script type="module" src="assets/js/login.js"></script>
+  
+  <script type="module">
     import { loadConfig, cfg } from "./assets/js/config.js";
     import { loadProponents, renderProponents } from "./assets/js/proponents-config.js";
 

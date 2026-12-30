@@ -1,6 +1,7 @@
 // login.js — SCPHS Portal authentication handlers
 // Handles: tab switching, sign-in, sign-up, password reset,
-// password visibility, password strength, and login activity logging.
+// password visibility, password strength, login activity logging,
+// and QR attendance redirect/context handoff.
 
 import { auth, db } from "./firebase-config.js";
 import {
@@ -38,6 +39,9 @@ const linkForgot = $("linkForgot");
 
 const pwMeter = $("pwMeter");
 const pwLabel = $("pwLabel");
+
+const ATTENDANCE_NEXT_KEY = "scphs_attendance_next";
+const ATTENDANCE_CTX_KEY  = "scphs_attendance_qr_ctx";
 
 /* ---------- Helpers ---------- */
 function showMsg(text, type = "error") {
@@ -151,15 +155,66 @@ signupPassword?.addEventListener("input", () => {
   }
 });
 
-/* ---------- Next URL ---------- */
+/* ---------- Next URL & QR Attendance Handoff ---------- */
+function isSafeLocalTarget(target) {
+  return typeof target === "string" &&
+    target.length > 0 &&
+    !target.startsWith("http://") &&
+    !target.startsWith("https://") &&
+    !target.startsWith("//") &&
+    !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target);
+}
+
+function captureAttendanceQueryContext() {
+  const params = new URLSearchParams(location.search);
+  const next = (params.get("next") || "").trim();
+  const token = (params.get("token") || "").trim();
+  const mode = (params.get("mode") || "").trim();
+  const dir = (params.get("dir") || "").trim();
+  const classId = (params.get("classId") || "").trim();
+
+  let target = "";
+  if (isSafeLocalTarget(next)) {
+    target = next;
+    sessionStorage.setItem(ATTENDANCE_NEXT_KEY, next);
+  } else if (token || mode === "flag" || mode === "class") {
+    const u = new URLSearchParams();
+    u.set("mode", mode === "class" ? "class" : "flag");
+    if (dir) u.set("dir", dir);
+    if (classId) u.set("classId", classId);
+    if (token) u.set("token", token);
+    target = `student-attendance.html?${u.toString()}`;
+    sessionStorage.setItem(ATTENDANCE_NEXT_KEY, target);
+  }
+
+  if (token || mode || dir || classId) {
+    sessionStorage.setItem(ATTENDANCE_CTX_KEY, JSON.stringify({
+      token, mode, dir, classId, capturedAt: Date.now()
+    }));
+  }
+
+  const activeTarget = target || sessionStorage.getItem(ATTENDANCE_NEXT_KEY) || "";
+  if (activeTarget && activeTarget.includes("student-attendance.html") && authMsg && !authMsg.textContent.trim()) {
+    showMsg("Sign in to continue to your QR Attendance Kiosk.", "success");
+  }
+}
+
 function getNextUrl() {
   const params = new URLSearchParams(location.search);
-  const next = params.get("next");
-  if (next && !next.startsWith("http") && !next.startsWith("//")) {
-    return next;
-  }
+  const next = (params.get("next") || "").trim();
+  if (isSafeLocalTarget(next)) return next;
+
+  const saved = sessionStorage.getItem(ATTENDANCE_NEXT_KEY);
+  if (isSafeLocalTarget(saved)) return saved;
+
   return "index.html";
 }
+
+function consumeAttendanceNext() {
+  sessionStorage.removeItem(ATTENDANCE_NEXT_KEY);
+}
+
+captureAttendanceQueryContext();
 
 /* ---------- Login Audit Helper ---------- */
 async function recordLoginEvent(user) {
@@ -167,12 +222,16 @@ async function recordLoginEvent(user) {
   const sessionKey = `scphs_login_logged_${user.uid}`;
   if (sessionStorage.getItem(sessionKey)) return;
 
+  let qrCtx = null;
+  try { qrCtx = JSON.parse(sessionStorage.getItem(ATTENDANCE_CTX_KEY) || "null"); } catch (_) {}
+
   try {
     await addDoc(collection(db, "login_logs"), {
       uid: user.uid,
       email: (user.email || "").trim().toLowerCase(),
       displayName: user.displayName || "",
       nextUrl: getNextUrl(),
+      attendanceQrContext: qrCtx,
       userAgent: (navigator.userAgent || "").slice(0, 300),
       loggedInAt: serverTimestamp(),
     });
@@ -195,8 +254,10 @@ formLogin?.addEventListener("submit", async (e) => {
       loginPassword.value
     );
     await recordLoginEvent(cred.user);
+    const dest = getNextUrl();
+    consumeAttendanceNext();
     showMsg("Signed in successfully. Redirecting…", "success");
-    setTimeout(() => location.replace(getNextUrl()), 400);
+    setTimeout(() => location.replace(dest), 400);
   } catch (err) {
     console.error(err);
     let msg = "Login failed. Please try again.";
