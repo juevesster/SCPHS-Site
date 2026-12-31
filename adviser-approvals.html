@@ -72,6 +72,13 @@
     .loading { text-align: center; padding: 50px; color: var(--muted); }
     .spinner { border: 4px solid #e2e8f0; border-top-color: var(--primary); border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    .badge-returned { background: #fee2e2; color: var(--danger); border: 1px solid #fca5a5; }
+    .btn-return { background: var(--warning); color: #fff; }
+    .btn-return:hover { background: #b45309; }
+    .return-box { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #fffbeb; border: 1px solid #fcd34d; }
+    .return-box label { display: block; font-size: 0.8rem; font-weight: 700; color: #92400e; margin-bottom: 6px; }
+    .return-box textarea { width: 100%; min-height: 76px; padding: 10px; border: 1px solid #d97706; border-radius: 8px; font-family: inherit; font-size: 0.85rem; }
   </style>
 </head>
 <body>
@@ -85,6 +92,7 @@
     <div class="tabs">
       <button class="tab active" data-status="submitted">📥 Pending Review</button>
       <button class="tab" data-status="approved">✅ Approved Grades</button>
+      <button class="tab" data-status="returned">↩ Returned for Revision</button>
     </div>
 
     <div id="loading" class="loading">
@@ -131,6 +139,15 @@
       <div style="padding: 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; background: #fafbfc; border-radius: 0 0 16px 16px;">
         <button class="btn btn-back" style="background: #e2e8f0; color: #333;" onclick="closeModal()">Close</button>
         <button class="btn btn-approve" id="btnApproveAction" onclick="approveGrades()"><i class="fas fa-check"></i> Approve Grades</button>
+        <button class="btn btn-return" id="btnReturnAction" onclick="returnGrades()"><i class="fas fa-undo"></i> Return for Revision</button>
+      </div>
+
+      <div class="modal-body" id="modalBody">
+        <!-- Table injected here -->
+      </div>
+      <div class="return-box" id="returnBoxWrap" style="margin: 0 20px 16px;">
+        <label for="returnReasonInput"><i class="fas fa-comment-dots"></i> Adviser Remarks / Reason for Return (required to return)</label>
+        <textarea id="returnReasonInput" placeholder="e.g., Recheck Written Work #3 encoding or missing LP/HP totals for Term 1..."></textarea>
       </div>
     </div>
   </div>
@@ -250,17 +267,26 @@
     let CURRENT_FILTER = "submitted";
     let SELECTED_ECR = null;
 
+    const escapeHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+
     // Catch any script errors and display them instead of spinning forever
-    window.addEventListener('error', function(e) {
-      document.getElementById("loading").innerHTML = `<div style="color:red; padding:20px; text-align:center;">
-        <h3>Script Error</h3>
-        <p>${e.message}</p>
-      </div>`;
+    window.addEventListener("error", function (e) {
+      const loading = document.getElementById("loading");
+      if (loading) {
+        loading.style.display = "block";
+        loading.innerHTML = `<div style="color:red; padding:20px; text-align:center;">
+          <h3>Script Error</h3>
+          <p>${escapeHtml(e.message)}</p>
+        </div>`;
+      }
     });
 
-            onAuthStateChanged(auth, async (user) => {
+    onAuthStateChanged(auth, async (user) => {
       if (!user) { window.location.href = "login.html"; return; }
       CURRENT_USER = user;
+      MY_CLASSES = [];
 
       try {
         // 1. Get Profile
@@ -268,25 +294,22 @@
         if (!pSnap.empty) CURRENT_PROFILE = pSnap.docs[0].data();
 
         const isAdmin = CURRENT_PROFILE?.primaryRole === "admin" || CURRENT_PROFILE?.isSuperAdmin;
-        
+
         // Safely get names/emails, defaulting to empty strings
         const myEmail = (CURRENT_PROFILE?.email || user.email || "").trim().toLowerCase();
         const myName = (CURRENT_PROFILE?.name || "").trim().toLowerCase();
-        
-        // 2. Find Classes 
-        // We fetch ALL classes and filter in JS. This prevents permission errors 
-        // because the rule `allow read: if isSignedIn()` permits listing all classes.
+
+        // 2. Find Classes (fetch all and filter in JS to match existing read rules)
         const clsSnap = await getDocs(collection(db, "classes"));
-        
-        clsSnap.forEach(d => {
+
+        clsSnap.forEach((d) => {
           const c = d.data();
           const classAdviserUid = (c.adviserUid || "").trim();
           const classAdviserName = (c.adviserName || "").trim().toLowerCase();
           const classAdviserEmail = (c.adviserEmail || "").trim().toLowerCase();
-          
-          // Robust matching: UID, Name, or Email
-          const isMyClass = 
-            (classAdviserUid && classAdviserUid === CURRENT_USER.uid) || 
+
+          const isMyClass =
+            (classAdviserUid && classAdviserUid === CURRENT_USER.uid) ||
             (classAdviserName && classAdviserName === myName) ||
             (classAdviserEmail && classAdviserEmail === myEmail);
 
@@ -296,53 +319,57 @@
         });
 
         if (MY_CLASSES.length === 0) {
-          document.getElementById("loading").innerHTML = `<h3>No classes found for ${CURRENT_PROFILE?.name || "this user"}.</h3>
+          document.getElementById("loading").innerHTML = `<h3>No classes found for ${escapeHtml(CURRENT_PROFILE?.name || "this user")}.</h3>
           <p style="font-size:0.85rem; color:#666; margin-top:10px;">Please ensure your Name or Email matches the Adviser field in the Class settings.</p>`;
           return;
         }
 
         await loadECRs();
-
       } catch (err) {
         console.error("Init Error:", err);
         document.getElementById("loading").innerHTML = `<div style="color:red; padding:20px; text-align:center;">
           <h3>Failed to load</h3>
-          <p>${err.message}</p>
+          <p>${escapeHtml(err.message)}</p>
         </div>`;
       }
     });
 
     // Tab Switching
-    document.querySelectorAll(".tab").forEach(tab => {
+    document.querySelectorAll(".tab").forEach((tab) => {
       tab.addEventListener("click", (e) => {
-        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-        e.target.classList.add("active");
-        CURRENT_FILTER = e.target.dataset.status;
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        e.currentTarget.classList.add("active");
+        CURRENT_FILTER = e.currentTarget.dataset.status;
         renderTable();
       });
     });
 
-        async function loadECRs() {
+    async function loadECRs() {
       ALL_ECRS = [];
       try {
         for (const cls of MY_CLASSES) {
           try {
-            // Fetch ECRs for this class
             const ecrSnap = await getDocs(collection(db, "classes", cls.id, "ecr"));
-            
-            ecrSnap.forEach(d => {
+
+            ecrSnap.forEach((d) => {
               const data = d.data();
               if (data.terms) {
-                Object.keys(data.terms).forEach(termStr => {
+                Object.keys(data.terms).forEach((termStr) => {
                   const termData = data.terms[termStr];
-                  if (termData.status === 'submitted' || termData.status === 'approved') {
+                  if (
+                    termData.status === "submitted" ||
+                    termData.status === "approved" ||
+                    termData.status === "returned"
+                  ) {
                     ALL_ECRS.push({
                       classId: cls.id,
                       className: cls.classLabel || cls.name || "Unknown Class",
+                      teacherName: data.teacherName || cls.teacherName || "Teacher",
                       subjectCode: d.id,
                       subjectName: data.subjectName || d.id,
                       term: termStr,
                       status: termData.status,
+                      returnReason: termData.returnReason || "",
                       submittedAt: termData.submittedAt,
                       rawData: data
                     });
@@ -356,27 +383,26 @@
         }
 
         ALL_ECRS.sort((a, b) => {
-          const timeA = a.submittedAt?.toMillis() || 0;
-          const timeB = b.submittedAt?.toMillis() || 0;
+          const timeA = a.submittedAt?.toMillis?.() || 0;
+          const timeB = b.submittedAt?.toMillis?.() || 0;
           return timeB - timeA;
         });
 
         document.getElementById("loading").style.display = "none";
         document.getElementById("content").style.display = "block";
         renderTable();
-
       } catch (err) {
         console.error("Load ECRs Error:", err);
         document.getElementById("loading").innerHTML = `<div style="color:red; padding:20px; text-align:center;">
           <h3>Failed to load ECRs</h3>
-          <p>${err.message}</p>
+          <p>${escapeHtml(err.message)}</p>
         </div>`;
       }
     }
 
     function renderTable() {
       const tbody = document.getElementById("ecrTableBody");
-      const filtered = ALL_ECRS.filter(e => e.status === CURRENT_FILTER);
+      const filtered = ALL_ECRS.filter((e) => e.status === CURRENT_FILTER);
 
       if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--muted);">
@@ -386,22 +412,32 @@
         return;
       }
 
-      tbody.innerHTML = filtered.map(e => {
-        const isApproved = e.status === 'approved';
-        const badge = isApproved 
+      tbody.innerHTML = filtered.map((e) => {
+        const isApproved = e.status === "approved";
+        const badge = isApproved
           ? `<span class="badge badge-approved">Approved</span>`
-          : `<span class="badge badge-submitted">Pending Review</span>`;
-        
+          : e.status === "returned"
+            ? `<span class="badge badge-returned">Returned</span>`
+            : `<span class="badge badge-submitted">Pending Review</span>`;
+
+        const btnLabel = isApproved
+          ? `<i class="fas fa-eye"></i> View`
+          : e.status === "returned"
+            ? `<i class="fas fa-eye"></i> View Remarks`
+            : `<i class="fas fa-check"></i> Review`;
+
+        const btnClass = isApproved ? "btn-view" : e.status === "returned" ? "btn-view" : "btn-approve";
+
         return `
           <tr>
-            <td><strong>${e.subjectName}</strong><br><span style="font-size:0.75rem; color:var(--muted);">${e.subjectCode}</span></td>
-            <td>${e.className}</td>
-            <td>Teacher</td>
-            <td>Term ${e.term}</td>
+            <td><strong>${escapeHtml(e.subjectName)}</strong><br><span style="font-size:0.75rem; color:var(--muted);">${escapeHtml(e.subjectCode)}</span></td>
+            <td>${escapeHtml(e.className)}</td>
+            <td>${escapeHtml(e.teacherName || "Teacher")}</td>
+            <td>Term ${escapeHtml(e.term)}</td>
             <td>${badge}</td>
             <td>
-              <button class="btn ${isApproved ? 'btn-view' : 'btn-approve'}" onclick="openReview('${e.classId}', '${e.subjectCode}', '${e.term}')">
-                ${isApproved ? '<i class="fas fa-eye"></i> View' : '<i class="fas fa-check"></i> Review & Approve'}
+              <button class="btn ${btnClass}" onclick="openReview('${escapeHtml(e.classId)}', '${escapeHtml(e.subjectCode)}', '${escapeHtml(e.term)}')">
+                ${btnLabel}
               </button>
             </td>
           </tr>
@@ -410,7 +446,7 @@
     }
 
     window.openReview = async (classId, subjectCode, term) => {
-      const ecr = ALL_ECRS.find(e => e.classId === classId && e.subjectCode === subjectCode && e.term === term);
+      const ecr = ALL_ECRS.find((e) => e.classId === classId && e.subjectCode === subjectCode && e.term === term);
       if (!ecr) return;
       SELECTED_ECR = ecr;
 
@@ -419,15 +455,37 @@
       document.getElementById("modalBody").innerHTML = "<div class='loading'><div class='spinner'></div>Loading scores...</div>";
       document.getElementById("reviewModal").classList.add("show");
 
-      document.getElementById("btnApproveAction").style.display = ecr.status === 'approved' ? 'none' : 'inline-flex';
+      const canReview = ecr.status === "submitted";
+      const btnApprove = document.getElementById("btnApproveAction");
+      const btnReturn = document.getElementById("btnReturnAction");
+      const reasonEl = document.getElementById("returnReasonInput");
+      const returnWrap = document.getElementById("returnBoxWrap");
+
+      if (btnApprove) {
+        btnApprove.disabled = false;
+        btnApprove.innerHTML = '<i class="fas fa-check"></i> Approve Grades';
+        btnApprove.style.display = canReview ? "inline-flex" : "none";
+      }
+      if (btnReturn) {
+        btnReturn.disabled = false;
+        btnReturn.innerHTML = '<i class="fas fa-undo"></i> Return for Revision';
+        btnReturn.style.display = canReview ? "inline-flex" : "none";
+      }
+      if (reasonEl) {
+        reasonEl.value = ecr.returnReason || "";
+        reasonEl.readOnly = !canReview;
+      }
+      if (returnWrap) {
+        returnWrap.style.display = canReview || ecr.returnReason ? "block" : "none";
+      }
 
       try {
         const stSnap = await getDocs(collection(db, "classes", classId, "students"));
-        const students = stSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const students = stSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
         const scSnap = await getDocs(collection(db, "classes", classId, "ecr", subjectCode, "terms", term, "scores"));
         const scores = {};
-        scSnap.forEach(d => scores[d.id] = d.data());
+        scSnap.forEach((d) => { scores[d.id] = d.data(); });
 
         let html = `
           <table class="ecr-table">
@@ -444,27 +502,27 @@
             <tbody>
         `;
 
-        students.forEach(s => {
+        students.forEach((s) => {
           const sc = scores[s.id] || {};
           const comp = sc.computed || {};
           const tg = comp.termGrade || 0;
           const gradeClass = tg >= 75 ? "grade-pass" : "grade-fail";
+          const displayName = s.fullName || `${s.lastName || ""}, ${s.firstName || ""}`.trim();
 
           html += `
             <tr>
-              <td class="name">${s.fullName || s.lastName + ", " + s.firstName}</td>
-              <td>${comp.wwWs || 0}</td>
-              <td>${comp.ptWs || 0}</td>
-              <td>${comp.exWs || 0}</td>
-              <td>${comp.initialGrade || 0}</td>
-              <td class="grade-big ${gradeClass}">${tg}</td>
+              <td class="name">${escapeHtml(displayName)}</td>
+              <td>${escapeHtml(comp.wwWs || 0)}</td>
+              <td>${escapeHtml(comp.ptWs || 0)}</td>
+              <td>${escapeHtml(comp.exWs || 0)}</td>
+              <td>${escapeHtml(comp.initialGrade || 0)}</td>
+              <td class="grade-big ${gradeClass}">${escapeHtml(tg)}</td>
             </tr>
           `;
         });
 
         html += `</tbody></table>`;
         document.getElementById("modalBody").innerHTML = html;
-
       } catch (err) {
         console.error(err);
         document.getElementById("modalBody").innerHTML = `<div style="color:red;">Failed to load scores.</div>`;
@@ -481,23 +539,64 @@
 
       try {
         const ecrRef = doc(db, "classes", SELECTED_ECR.classId, "ecr", SELECTED_ECR.subjectCode);
-        
-        const updateData = {};
-        updateData[`terms.${SELECTED_ECR.term}.status`] = "approved";
-        updateData[`terms.${SELECTED_ECR.term}.approvedAt`] = serverTimestamp();
-        updateData[`terms.${SELECTED_ECR.term}.approvedBy`] = CURRENT_USER.uid;
+        const termKey = `terms.${SELECTED_ECR.term}`;
 
-        await updateDoc(ecrRef, updateData);
+        await updateDoc(ecrRef, {
+          [`${termKey}.status`]: "approved",
+          [`${termKey}.approvedAt`]: serverTimestamp(),
+          [`${termKey}.approvedBy`]: CURRENT_USER.uid,
+          [`${termKey}.returnReason`]: ""
+        });
 
         alert("✓ Grades Approved! Students can now see their grades.");
         closeModal();
-        await loadECRs(); 
-
+        await loadECRs();
       } catch (err) {
         console.error(err);
         alert("Error approving grades: " + err.message);
         btn.disabled = false;
         btn.innerHTML = '<i class="fas fa-check"></i> Approve Grades';
+      }
+    };
+
+    window.returnGrades = async () => {
+      if (!SELECTED_ECR) return;
+      const reasonEl = document.getElementById("returnReasonInput");
+      const reason = (reasonEl?.value || "").trim();
+      if (!reason) {
+        alert("Please enter a reason or instructions before returning the ECR to the teacher.");
+        reasonEl?.focus();
+        return;
+      }
+      if (!confirm("Return this ECR to the teacher for editing?")) return;
+
+      const btn = document.getElementById("btnReturnAction");
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Returning...';
+      }
+
+      try {
+        const ecrRef = doc(db, "classes", SELECTED_ECR.classId, "ecr", SELECTED_ECR.subjectCode);
+        const termKey = `terms.${SELECTED_ECR.term}`;
+
+        await updateDoc(ecrRef, {
+          [`${termKey}.status`]: "returned",
+          [`${termKey}.returnReason`]: reason,
+          [`${termKey}.returnedAt`]: serverTimestamp(),
+          [`${termKey}.returnedBy`]: CURRENT_USER.uid
+        });
+
+        alert("↩ ECR returned to the teacher for revision.");
+        closeModal();
+        await loadECRs();
+      } catch (err) {
+        console.error(err);
+        alert("Error returning grades: " + err.message);
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fas fa-undo"></i> Return for Revision';
+        }
       }
     };
 
