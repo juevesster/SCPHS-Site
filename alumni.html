@@ -2255,6 +2255,36 @@
       return String(rec.id || `${batch}_${Date.now()}`);
     }
 
+    async function saveWave(waveObj) {
+      if (!currentUser || !waveObj?.id) return { ok: false, reason: "signed-out" };
+      try {
+        await setDoc(
+          doc(db, "alumni_tracer_waves", waveObj.id),
+          {
+            ...waveObj,
+            uid: currentUser.uid,
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+        return { ok: true, id: waveObj.id };
+      } catch (err) {
+        console.warn("[Alumni Firestore] saveWave failed:", err?.code || err?.message);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function pullWavesFromFirestore() {
+      if (!currentUser) return [];
+      try {
+        const snap = await getDocs(collection(db, "alumni_tracer_waves"));
+        return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      } catch (err) {
+        console.warn("[Alumni Firestore] pullWaves failed:", err?.code || err?.message);
+        return [];
+      }
+    }
+
     async function detectStaffRole(user) {
       if (!user) return false;
       const superAdmins = [
