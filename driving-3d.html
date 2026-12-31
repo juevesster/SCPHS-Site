@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Automotive Driving Simulator — SCPHS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --accent: #f59e0b;
+      --ok: #22c55e;
+      --danger: #ef4444;
+      --panel: rgba(15, 23, 42, 0.78);
+      --border: rgba(148, 163, 184, 0.25);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Outfit', sans-serif; }
+    body { background: #070b14; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border); backdrop-filter: blur(10px); z-index: 5;
+    }
+    .brand { font-weight: 800; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+    .hud { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 0.85rem; }
+    .hud b { color: var(--ok); font-size: 1rem; }
+    .hud .fuel b { color: var(--accent); }
+    .hud .lives b { color: var(--danger); }
+
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+    .btn-top {
+      background: rgba(255,255,255,0.1); color: #fff; border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 10px; font-weight: 700; font-size: 0.82rem; cursor: pointer; text-decoration: none;
+    }
+    .btn-top:hover { background: rgba(255,255,255,0.2); }
+
+    .stage { position: relative; flex: 1; width: 100%; min-height: 360px; }
+    #sceneCanvas { width: 100%; height: 100%; display: block; }
+
+    .overlay {
+      position: absolute; inset: 0; background: rgba(2, 6, 23, 0.84);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; gap: 12px; z-index: 10;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); font-weight: 800; }
+    .overlay p { color: #cbd5e1; max-width: 480px; font-size: 0.95rem; line-height: 1.45; }
+    .btn-play {
+      margin-top: 6px; padding: 13px 32px; border-radius: 14px; border: none;
+      background: linear-gradient(135deg, #22c55e, #16a34a); color: #052e16;
+      font-weight: 800; font-size: 1rem; cursor: pointer;
+    }
+
+    .touch-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+      padding: 10px 14px; background: var(--panel); border-top: 1px solid var(--border); z-index: 5;
+    }
+    .ctrl {
+      min-height: 48px; border-radius: 12px; border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.9); color: #fff; font-weight: 800; font-size: 0.95rem;
+      cursor: pointer; touch-action: none; user-select: none;
+    }
+    .ctrl.active, .ctrl:active { background: var(--primary); border-color: #818cf8; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🚗 SCPHS 3D Driving Lab</div>
+    <div class="hud">
+      <div>Score: <b id="hudScore">0</b></div>
+      <div>Speed: <b id="hudSpeed">0</b> km/h</div>
+      <div class="fuel">Fuel: <b id="hudFuel">100%</b></div>
+      <div class="lives">Lives: <b id="hudLives">❤️❤️❤️</b></div>
+      <div>Best: <b id="hudBest">0</b></div>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="btn-top" id="btnSound">🔊 Sound ON</button>
+      <a class="btn-top" href="student-arcade.html">← Arcade</a>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="sceneCanvas"></canvas>
+
+    <div class="overlay" id="startOverlay">
+      <h1>3D Automotive Driving Sim</h1>
+      <p>Steer across 3 lanes, brake for hazards, collect coins &amp; fuel cans, and use Boost wisely. Desktop: <b>WASD / Arrows + Space</b>. Mobile: touch controls below.</p>
+      <button type="button" class="btn-play" id="btnStart">▶ Start 3D Drive</button>
+    </div>
+
+    <div class="overlay hidden" id="overOverlay">
+      <h1 style="color:#f87171;">💥 Run Ended</h1>
+      <p id="overSummary">Score: 0 • Distance: 0m</p>
+      <button type="button" class="btn-play" id="btnRestart">🔄 Drive Again</button>
+    </div>
+  </main>
+
+  <div class="touch-bar">
+    <button type="button" class="ctrl" data-k="left">⬅ Left</button>
+    <button type="button" class="ctrl" data-k="right">Right ➡</button>
+    <button type="button" class="ctrl" data-k="gas">⬆ Gas</button>
+    <button type="button" class="ctrl" data-k="boost">🚀 Boost</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://esm.sh/three@0.169.0";
+
+    // Optional backend save targets (leave empty if using localStorage only)
+    const PHP_SCORE_ENDPOINT = ""; // e.g. "save_game_score.php"
+    const BEST_KEY = "scphs_3d_driving_best_v1";
+    const XP_KEY = "scphs_arcade_xp";
+
+    // --- Procedural Web Audio Engine ---
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.engineOsc = null;
+        this.engineGain = null;
+        this.muted = false;
+      }
+      init() {
+        if (this.ctx) {
+          if (this.ctx.state === "suspended") this.ctx.resume();
+          return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+        this.engineOsc = this.ctx.createOscillator();
+        this.engineGain = this.ctx.createGain();
+        this.engineOsc.type = "sawtooth";
+        this.engineOsc.frequency.value = 55;
+        this.engineGain.gain.value = 0.0001;
+        this.engineOsc.connect(this.engineGain);
+        this.engineGain.connect(this.ctx.destination);
+        this.engineOsc.start();
+      }
+      setEngine(speedRatio, active) {
+        if (!this.ctx || !this.engineOsc || !this.engineGain) return;
+        const now = this.ctx.currentTime;
+        const targetGain = this.muted || !active ? 0.0001 : 0.02 + speedRatio * 0.04;
+        const targetFreq = 52 + speedRatio * 135;
+        this.engineGain.gain.setTargetAtTime(targetGain, now, 0.08);
+        this.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.08);
+      }
+      beep(freq, duration = 0.12, type = "triangle", gainVal = 0.12) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(gainVal, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+      coin() { this.beep(880, 0.09, "sine", 0.12); setTimeout(() => this.beep(1174, 0.12, "sine", 0.1), 65); }
+      fuel() { this.beep(520, 0.14, "triangle", 0.12); setTimeout(() => this.beep(780, 0.16, "triangle", 0.12), 90); }
+      crash() { this.beep(110, 0.28, "sawtooth", 0.22); }
+    }
+
+    const sound = new SoundEngine();
+    const btnSound = document.getElementById("btnSound");
+    btnSound.addEventListener("click", () => {
+      sound.init();
+      sound.muted = !sound.muted;
+      btnSound.textContent = sound.muted ? "🔇 Muted" : "🔊 Sound ON";
+    });
+
+    // --- Three.js Setup ---
+    const stage = document.getElementById("stage");
+    const canvas = document.getElementById("sceneCanvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1324);
+    scene.fog = new THREE.Fog(0x0b1324, 26, 95);
+
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 160);
+    camera.position.set(0, 5.2, 9.5);
+    camera.lookAt(0, 1.2, -10);
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.1));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    dirLight.position.set(8, 16, 10);
+    scene.add(dirLight);
+
+    // Road & shoulders
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(10.5, 160),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+    );
+    road.rotation.x = -Math.PI / 2;
+    road.position.z = -55;
+    scene.add(road);
+
+    const LANES = [-3.2, 0, 3.2];
+    const stripes = [];
+    const stripeGeo = new THREE.BoxGeometry(0.18, 0.05, 3.2);
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    for (let z = 0; z > -110; z -= 8) {
+      [-1.6, 1.6].forEach((x) => {
+        const m = new THREE.Mesh(stripeGeo, stripeMat);
+        m.position.set(x, 0.03, z);
+        scene.add(m);
+        stripes.push(m);
+      });
+    }
+
+    // Player 3D Car
+    const car = new THREE.Group();
+    const chassis = new THREE.Mesh(
+      new THREE.BoxGeometry(1.75, 0.72, 3.4),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.35, roughness: 0.35 })
+    );
+    chassis.position.y = 0.65;
+    const cabin = new THREE.Mesh(
+      new THREE.BoxGeometry(1.35, 0.55, 1.6),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15 })
+    );
+    cabin.position.set(0, 1.2, -0.15);
+    car.add(chassis, cabin);
+    scene.add(car);
+
+    function resize() {
+      const w = stage.clientWidth || window.innerWidth;
+      const h = stage.clientHeight || 420;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    // --- Game State ---
+    const input = { left: false, right: false, gas: false, brake: false, boost: false };
+    let running = false;
+    let lane = 1;
+    let speed = 0;
+    let fuel = 100;
+    let lives = 3;
+    let score = 0;
+    let distance = 0;
+    let best = Number(localStorage.getItem(BEST_KEY) || 0);
+    let spawnTimer = 0;
+    const entities = [];
+
+    const hudScore = document.getElementById("hudScore");
+    const hudSpeed = document.getElementById("hudSpeed");
+    const hudFuel = document.getElementById("hudFuel");
+    const hudLives = document.getElementById("hudLives");
+    const hudBest = document.getElementById("hudBest");
+    hudBest.textContent = best;
+
+    function spawnEntity() {
+      const l = Math.floor(Math.random() * 3);
+      const roll = Math.random();
+      const kind = roll < 0.58 ? "hazard" : roll < 0.85 ? "coin" : "fuel";
+      let mesh;
+      if (kind === "hazard") {
+        mesh = new THREE.Mesh(
+          new THREE.ConeGeometry(0.65, 1.35, 12),
+          new THREE.MeshStandardMaterial({ color: 0xef4444 })
+        );
+        mesh.position.set(LANES[l], 0.7, -85);
+      } else if (kind === "coin") {
+        mesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.55, 0.55, 0.2, 16),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x713f12 })
+        );
+        mesh.rotation.z = Math.PI / 2;
+        mesh.position.set(LANES[l], 0.9, -85);
+      } else {
+        mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 1.15, 0.95),
+          new THREE.MeshStandardMaterial({ color: 0x22c55e })
+        );
+        mesh.position.set(LANES[l], 0.75, -85);
+      }
+      scene.add(mesh);
+      entities.push({ kind, lane: l, mesh });
+    }
+
+    function syncHud() {
+      hudScore.textContent = Math.floor(score);
+      hudSpeed.textContent = Math.round(speed * 3.2);
+      hudFuel.textContent = `${Math.max(0, Math.round(fuel))}%`;
+      hudLives.textContent = "❤️".repeat(Math.max(0, lives)) || "💀";
+      hudBest.textContent = best;
+    }
+
+    function startRun() {
+      sound.init();
+      entities.forEach((e) => scene.remove(e.mesh));
+      entities.length = 0;
+      lane = 1;
+      speed = 18;
+      fuel = 100;
+      lives = 3;
+      score = 0;
+      distance = 0;
+      spawnTimer = 0;
+      car.position.set(LANES[lane], 0, 0);
+      running = true;
+      document.getElementById("startOverlay").classList.add("hidden");
+      document.getElementById("overOverlay").classList.add("hidden");
+      syncHud();
+    }
+
+    async function endRun() {
+      running = false;
+      sound.setEngine(0, false);
+      sound.crash();
+
+      const finalScore = Math.floor(score);
+      if (finalScore > best) {
+        best = finalScore;
+        localStorage.setItem(BEST_KEY, String(best));
+      }
+      const xpEarned = Math.min(40, Math.floor(finalScore / 25) * 5);
+      if (xpEarned > 0) {
+        const curXp = Number(localStorage.getItem(XP_KEY) || 0);
+        localStorage.setItem(XP_KEY, String(curXp + xpEarned));
+      }
+
+      if (PHP_SCORE_ENDPOINT) {
+        fetch(PHP_SCORE_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: `score=${encodeURIComponent(finalScore)}&game=driving_3d`
+        }).catch(() => {});
+      }
+
+      document.getElementById("overSummary").textContent =
+        `Score: ${finalScore} • Distance: ${Math.floor(distance)}m • +${xpEarned} Arcade XP`;
+      document.getElementById("overOverlay").classList.remove("hidden");
+      syncHud();
+    }
+
+    // Controls
+    document.getElementById("btnStart").addEventListener("click", startRun);
+    document.getElementById("btnRestart").addEventListener("click", startRun);
+
+    let laneLock = false;
+    document.querySelectorAll(".ctrl[data-k]").forEach((btn) => {
+      const k = btn.dataset.k;
+      const down = (e) => {
+        e.preventDefault();
+        btn.classList.add("active");
+        if (k === "left" && !laneLock && running) { lane = Math.max(0, lane - 1); laneLock = true; sound.beep(260, 0.05, "sine", 0.06); }
+        if (k === "right" && !laneLock && running) { lane = Math.min(2, lane + 1); laneLock = true; sound.beep(290, 0.05, "sine", 0.06); }
+        if (k === "gas") input.gas = true;
+        if (k === "boost") input.boost = true;
+      };
+      const up = () => {
+        btn.classList.remove("active");
+        if (k === "left" || k === "right") laneLock = false;
+        if (k === "gas") input.gas = false;
+        if (k === "boost") input.boost = false;
+      };
+      btn.addEventListener("pointerdown", down);
+      btn.addEventListener("pointerup", up);
+      btn.addEventListener("pointercancel", up);
+      btn.addEventListener("pointerleave", up);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (!running) return;
+      if ((e.key === "ArrowLeft" || e.key === "a" || e.key === "A") && !e.repeat) lane = Math.max(0, lane - 1);
+      if ((e.key === "ArrowRight" || e.key === "d" || e.key === "D") && !e.repeat) lane = Math.min(2, lane + 1);
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") input.gas = true;
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") input.brake = true;
+      if (e.key === " ") { input.boost = true; e.preventDefault(); }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") input.gas = false;
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") input.brake = false;
+      if (e.key === " ") input.boost = false;
+    });
+
+    // Loop
+    let last = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      if (running) {
+        const boosting = input.boost && fuel > 2;
+        const targetSpeed = boosting ? 42 : input.brake ? 10 : input.gas ? 30 : 21;
+        speed += (targetSpeed - speed) * Math.min(1, dt * 4);
+        if (fuel <= 0) speed = Math.max(0, speed - dt * 14);
+
+        fuel = Math.max(0, fuel - dt * (boosting ? 5.2 : 1.15));
+        distance += speed * dt;
+        score += speed * dt * (boosting ? 1.8 : 1.0);
+
+        const targetX = LANES[lane];
+        const dx = targetX - car.position.x;
+        car.position.x += dx * Math.min(1, dt * 11);
+        car.rotation.z = -dx * 0.14;
+
+        stripes.forEach((s) => {
+          s.position.z += speed * dt;
+          if (s.position.z > 8) s.position.z -= 112;
+        });
+
+        spawnTimer += dt;
+        if (spawnTimer >= Math.max(0.42, 0.95 - distance * 0.0004)) {
+          spawnTimer = 0;
+          spawnEntity();
+        }
+
+        for (let i = entities.length - 1; i >= 0; i--) {
+          const ent = entities[i];
+          ent.mesh.position.z += speed * dt;
+          if (ent.kind === "coin") ent.mesh.rotation.y += dt * 4;
+
+          if (Math.abs(ent.mesh.position.z) < 1.9 && Math.abs(ent.mesh.position.x - car.position.x) < 1.25) {
+            if (ent.kind === "coin") {
+              score += 25;
+              sound.coin();
+            } else if (ent.kind === "fuel") {
+              fuel = Math.min(100, fuel + 30);
+              sound.fuel();
+            } else {
+              lives -= 1;
+              speed = Math.max(8, speed * 0.5);
+              sound.crash();
+              if (lives <= 0) { endRun(); break; }
+            }
+            scene.remove(ent.mesh);
+            entities.splice(i, 1);
+            continue;
+          }
+
+          if (ent.mesh.position.z > 12) {
+            scene.remove(ent.mesh);
+            entities.splice(i, 1);
+          }
+        }
+
+        sound.setEngine(Math.min(1, speed / 42), true);
+        syncHud();
+      }
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
