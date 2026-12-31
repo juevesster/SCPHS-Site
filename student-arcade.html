@@ -3,472 +3,270 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Study Buddy &amp; Subject Arcade — SCPHS</title>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <title>Grade 7–12 Subject Arcade &amp; AI Buddy — SCPHS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --primary: #4f46e5;
-      --primary-light: #818cf8;
       --teal: #0f766e;
-      --bg-gradient: linear-gradient(135deg, #e0e7ff 0%, #f3e8ff 100%);
-      --glass-bg: rgba(255, 255, 255, 0.78);
-      --glass-border: rgba(255, 255, 255, 0.7);
+      --bg: linear-gradient(135deg, #e0e7ff 0%, #f3e8ff 100%);
+      --glass: rgba(255, 255, 255, 0.82);
+      --border: rgba(255, 255, 255, 0.75);
       --text: #1e1b4b;
       --muted: #64748b;
     }
-
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Outfit', sans-serif; }
-    body { background: var(--bg-gradient); color: var(--text); min-height: 100vh; padding-bottom: 48px; overflow-x: hidden; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 48px; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 18px; }
 
-    .container { max-width: 1100px; margin: 0 auto; padding: 18px; }
-
-    .header {
-      display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 12px; padding: 12px 0 20px;
-    }
-    .header h1 { font-size: 1.55rem; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 10px; }
+    .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 0 18px; }
+    .header h1 { font-size: 1.5rem; font-weight: 800; color: var(--primary); }
     .header-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .btn-nav {
-      background: var(--glass-bg); border: 1px solid var(--glass-border);
-      min-height: 44px; padding: 0 16px; border-radius: 12px;
-      display: inline-flex; align-items: center; gap: 8px;
-      color: var(--primary); font-weight: 700; font-size: 0.9rem;
-      text-decoration: none; cursor: pointer; backdrop-filter: blur(10px);
-      transition: all 0.2s;
+      background: var(--glass); border: 1px solid var(--border); min-height: 44px; padding: 0 15px;
+      border-radius: 12px; display: inline-flex; align-items: center; gap: 8px;
+      color: var(--primary); font-weight: 700; text-decoration: none; cursor: pointer;
     }
-    .btn-nav:hover { background: #fff; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(79,70,229,0.14); }
     .xp-pill {
       background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff;
-      padding: 8px 16px; border-radius: 999px; font-weight: 800; font-size: 0.88rem;
-      box-shadow: 0 4px 12px rgba(217,119,6,0.25);
+      padding: 8px 15px; border-radius: 999px; font-weight: 800; font-size: 0.88rem;
     }
 
-    .hero {
-      background: linear-gradient(135deg, var(--primary), #7c3aed);
-      color: #fff; border-radius: 24px; padding: 26px 28px; margin-bottom: 20px;
-      box-shadow: 0 16px 36px rgba(79,70,229,0.2);
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;
+    .grade-bar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      background: var(--glass); border: 1px solid var(--border); border-radius: 18px;
+      padding: 12px 16px; margin-bottom: 18px;
     }
-    .hero h2 { font-size: 1.5rem; font-weight: 800; margin-bottom: 4px; }
-    .hero p { opacity: 0.92; font-size: 0.95rem; }
-    .term-badge {
-      background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35);
-      padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 0.85rem;
-    }
-
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
-    .tab-btn {
+    .grade-bar strong { color: var(--primary); font-size: 0.9rem; margin-right: 4px; }
+    .grade-btn {
       border: 1px solid #c7d2fe; background: #fff; color: var(--primary);
-      min-height: 42px; padding: 0 18px; border-radius: 999px;
-      font-weight: 800; font-size: 0.88rem; cursor: pointer; transition: all 0.2s;
+      min-height: 38px; padding: 0 14px; border-radius: 999px; font-weight: 800; cursor: pointer;
     }
-    .tab-btn:hover { background: #eef2ff; }
-    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: 0 4px 12px rgba(79,70,229,0.22); }
+    .grade-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
     .grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; }
     .card {
-      background: var(--glass-bg); backdrop-filter: blur(16px);
-      border: 1px solid var(--glass-border); border-radius: 24px;
-      padding: 22px; box-shadow: 0 10px 30px rgba(0,0,0,0.04); margin-bottom: 20px;
+      background: var(--glass); border: 1px solid var(--border); border-radius: 22px;
+      padding: 20px; box-shadow: 0 10px 26px rgba(0,0,0,0.04); margin-bottom: 18px;
     }
-    .card-title { font-size: 1.12rem; font-weight: 800; color: var(--text); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .card-title { font-size: 1.1rem; font-weight: 800; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 
-    /* Driving Game */
-    #driveCanvas {
-      width: 100%; height: auto; max-height: 290px;
-      background: #0f172a; border-radius: 16px; display: block;
-      touch-action: manipulation;
+    .subject-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .subj-tile {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 13px;
+      text-align: left; cursor: pointer; transition: all 0.18s; display: flex; flex-direction: column; gap: 4px;
     }
-    .game-hud {
-      display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: 0.86rem; font-weight: 700; color: var(--muted);
+    .subj-tile:hover, .subj-tile.active { border-color: var(--primary); box-shadow: 0 6px 16px rgba(79,70,229,0.12); transform: translateY(-1px); }
+    .subj-tile strong { font-size: 0.95rem; color: var(--text); }
+    .subj-tile span { font-size: 0.78rem; color: var(--muted); }
+    .subj-acc { font-size: 0.74rem; font-weight: 800; color: var(--teal); margin-top: 2px; }
+
+    .quiz-q { font-size: 1.05rem; font-weight: 700; margin-bottom: 12px; line-height: 1.45; }
+    .choices { display: grid; gap: 8px; }
+    .choice-btn {
+      text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid #cbd5e1;
+      background: #fff; font-weight: 700; color: var(--text); cursor: pointer; min-height: 44px;
     }
-    .touch-controls {
-      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px;
-    }
-    .btn-ctrl {
-      min-height: 46px; border-radius: 12px; border: 1px solid #c7d2fe;
-      background: #fff; color: var(--primary); font-weight: 800; font-size: 0.92rem;
-      cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
-    }
-    .btn-ctrl:active { background: #e0e7ff; transform: scale(0.98); }
+    .choice-btn.ok { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+    .choice-btn.bad { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .rationale { margin-top: 10px; font-size: 0.86rem; color: var(--teal); font-weight: 600; min-height: 22px; }
+
     .btn-primary {
-      background: var(--primary); color: #fff; border: none;
-      min-height: 44px; padding: 0 18px; border-radius: 12px;
-      font-weight: 800; font-size: 0.9rem; cursor: pointer;
+      background: var(--primary); color: #fff; border: none; min-height: 42px; padding: 0 16px;
+      border-radius: 12px; font-weight: 800; cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
     }
-    .btn-primary:hover { background: #4338ca; }
-
-    /* Math Sprint */
-    .math-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 18px; text-align: center; }
-    .math-q { font-size: 1.8rem; font-weight: 800; color: var(--primary); margin: 10px 0 14px; }
-    .math-input-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-    .math-input-row input {
-      width: 120px; padding: 10px 12px; border-radius: 12px; border: 2px solid #cbd5e1;
-      font-size: 1.1rem; font-weight: 800; text-align: center;
-    }
-
-    /* AI Study Buddy */
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-    .chip {
-      background: #eef2ff; color: var(--primary); border: 1px solid #c7d2fe;
-      padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
-      cursor: pointer;
-    }
-    .chip:hover { background: #e0e7ff; }
     .ai-form { display: flex; gap: 8px; flex-wrap: wrap; }
-    .ai-form input {
-      flex: 1; min-width: 180px; min-height: 44px; padding: 0 14px;
-      border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; font-size: 0.92rem;
-    }
-    .ai-reply {
-      margin-top: 12px; background: #fff; border: 1px solid #e2e8f0;
-      border-radius: 14px; padding: 12px 14px; font-size: 0.88rem; line-height: 1.5;
-      color: var(--text); white-space: pre-wrap; display: none;
-    }
+    .ai-form input { flex: 1; min-width: 170px; min-height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid #cbd5e1; }
+    .ai-reply { margin-top: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; font-size: 0.88rem; display: none; white-space: pre-wrap; }
 
-    /* References */
-    .ref-list { display: grid; gap: 10px; }
-    .ref-item {
-      display: flex; justify-content: space-between; align-items: center; gap: 12px;
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
-      padding: 12px 14px; text-decoration: none; color: var(--text); transition: all 0.2s;
-    }
-    .ref-item:hover { border-color: var(--primary-light); transform: translateY(-1px); }
-    .ref-item strong { display: block; font-size: 0.92rem; color: var(--primary); }
-    .ref-item span { font-size: 0.78rem; color: var(--muted); }
-
-    .panel { display: none; }
-    .panel.active { display: block; }
-
-    @media (max-width: 860px) {
-      .grid { grid-template-columns: 1fr; }
-    }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <div class="container">
     <header class="header">
-      <h1>🎮 SCPHS Arcade &amp; AI Buddy</h1>
+      <h1>🎮 SCPHS Grade 7–12 Arcade</h1>
       <div class="header-actions">
         <span class="xp-pill" id="xpBadge">⭐ 0 XP</span>
-        <a class="btn-nav" href="student.html">← Back to Portal</a>
+        <a class="btn-nav" id="btn3dLab" href="driving-3d.html?term=1&subject=automotive">🏎️ 3D Driving Lab</a>
+        <a class="btn-nav" href="student.html">← Portal</a>
       </div>
     </header>
 
-    <section class="hero">
-      <div>
-        <h2>Learn, Play &amp; Review Smarter</h2>
-        <p>Practice Automotive Driving Safety, sharpen your Math, explore Science sims, and ask the AI Study Buddy.</p>
-      </div>
-      <span class="term-badge" id="activeTermBadge">Active Term: Term 1</span>
-    </section>
-
-    <div class="tabs" role="tablist">
-      <button type="button" class="tab-btn active" data-tab="panel-drive">🚗 Driving Hazard Sim</button>
-      <button type="button" class="tab-btn" data-tab="panel-math">🧮 Math Sprint</button>
-      <button type="button" class="tab-btn" data-tab="panel-refs">🔗 Study References</button>
+    <div class="grade-bar" id="gradeBar">
+      <strong>Grade Level:</strong>
+      <button type="button" class="grade-btn" data-grade="7">Grade 7</button>
+      <button type="button" class="grade-btn" data-grade="8">Grade 8</button>
+      <button type="button" class="grade-btn" data-grade="9">Grade 9</button>
+      <button type="button" class="grade-btn" data-grade="10">Grade 10</button>
+      <button type="button" class="grade-btn" data-grade="11">Grade 11</button>
+      <button type="button" class="grade-btn" data-grade="12">Grade 12</button>
     </div>
 
-    <!-- Driving Sim Panel -->
-        <div class="card panel active" id="panel-drive">
+    <div class="grid">
+      <div>
+        <section class="card">
           <div class="card-title">
-            <span>🚗 Automotive Driving &amp; Safety Sim</span>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <button type="button" class="btn-primary" id="btnStartDrive">Start Run</button>
-              <a class="btn-nav" id="btnOpen3dDrive" href="driving-3d.html?term=1">🏎️ Open 3D Sim</a>
-            </div>
+            <span id="roomsHeading">Grade 7 Subjects (8 Rooms)</span>
+            <span style="font-size:0.82rem; color:var(--muted);" id="termMeta">Term 1</span>
           </div>
-          <canvas id="driveCanvas" width="540" height="240"></canvas>
-          <div class="game-hud">
-            <span id="driveScore">Score: 0</span>
-            <span id="driveSpeed">Speed: 40 km/h</span>
-            <span id="driveMsg">Tap Start Run to begin!</span>
-          </div>
-          <div class="touch-controls">
-            <button type="button" class="btn-ctrl" id="btnLeft">⬅ Left</button>
-            <button type="button" class="btn-ctrl" id="btnBrake">🛑 Brake</button>
-            <button type="button" class="btn-ctrl" id="btnRight">Right ➡</button>
-          </div>
-        </div>
+          <div class="subject-grid" id="subjectGrid"></div>
+        </section>
 
-        <!-- Math Sprint Panel -->
-        <div class="card panel" id="panel-math">
+        <section class="card">
           <div class="card-title">
-            <span>🧮 Math Sprint</span>
-            <span id="mathStreak" style="font-size:0.85rem; color:var(--teal); font-weight:800;">Streak: 0</span>
+            <span id="quizHeading">Learning Sprint</span>
+            <button type="button" class="btn-primary" id="btnNextQ">Next Question</button>
           </div>
-          <div class="math-box">
-            <div style="font-size:0.82rem; color:var(--muted); font-weight:700;">Solve for +10 XP each</div>
-            <div class="math-q" id="mathQuestion">12 × 4 = ?</div>
-            <div class="math-input-row">
-              <input type="number" id="mathAnswer" inputmode="numeric" placeholder="Answer" />
-              <button type="button" class="btn-primary" id="btnCheckMath">Check</button>
-            </div>
-            <div id="mathFeedback" style="margin-top:10px; font-size:0.88rem; font-weight:700; min-height:20px;"></div>
-          </div>
-        </div>
-
-        <!-- References Panel -->
-        <div class="card panel" id="panel-refs">
-          <div class="card-title">🔗 Curated Subject References</div>
-          <div class="ref-list">
-            <a class="ref-item" href="https://e-tesda.gov.ph/" target="_blank" rel="noopener">
-              <div>
-                <strong>TESDA Online Program</strong>
-                <span>Free Automotive Servicing, Driving NC II &amp; TVL modules</span>
-              </div>
-              <span>↗</span>
-            </a>
-            <a class="ref-item" href="https://phet.colorado.edu/" target="_blank" rel="noopener">
-              <div>
-                <strong>PhET Interactive Simulations</strong>
-                <span>Visual Science, Electricity, Motion &amp; Math labs</span>
-              </div>
-              <span>↗</span>
-            </a>
-            <a class="ref-item" href="support-services/guidance/career.html">
-              <div>
-                <strong>SCPHS Career &amp; LMI Hub</strong>
-                <span>Explore SHS Academic &amp; Tech-Pro pathways</span>
-              </div>
-              <span>→</span>
-            </a>
-          </div>
-        </div>
+          <div class="quiz-q" id="quizQuestion">Select a subject above to start.</div>
+          <div class="choices" id="quizChoices"></div>
+          <div class="rationale" id="quizRationale"></div>
+        </section>
       </div>
 
-      <!-- AI Study Buddy -->
       <div>
-        <div class="card">
+        <section class="card">
           <div class="card-title">
             <span>🤖 AI Study Buddy</span>
-            <span style="font-size:0.76rem; color:var(--muted); font-weight:700;">+5 XP per question</span>
-          </div>
-          <div class="chips" id="promptChips">
-            <button type="button" class="chip" data-q="Explain the BLOWBAGETS pre-trip checklist simply.">BLOWBAGETS Checklist</button>
-            <button type="button" class="chip" data-q="Explain the 4-stroke engine cycle step by step.">4-Stroke Cycle</button>
-            <button type="button" class="chip" data-q="Give me 2 quick practice problems on percentages.">Percent Practice</button>
-            <button type="button" class="chip" data-q="What is Ohm's Law with an automotive battery example?">Ohm's Law</button>
+            <span style="font-size:0.78rem; color:var(--muted);" id="aiScopeBadge">Grade 7 • English</span>
           </div>
           <form class="ai-form" id="aiForm">
-            <input type="text" id="aiInput" placeholder="Ask about any subject or topic..." />
+            <input type="text" id="aiInput" placeholder="Ask a hint or explanation..." />
             <button type="submit" class="btn-primary">Ask AI</button>
           </form>
           <div class="ai-reply" id="aiReply"></div>
-        </div>
+        </section>
       </div>
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { GRADE_LEVELS, GRADE_SUBJECT_ROOMS, QUESTION_BANK } from "./assets/js/arcade-curriculum.js";
+
     const params = new URLSearchParams(window.location.search);
     const ACTIVE_TERM = params.get("term") || "1";
     const CLASS_ID = params.get("classId") || "";
-    const AI_PROXY_URL = ""; // Set to your backend/Cloud Function endpoint (Gemini primary, DeepSeek fallback)
+    const AI_PROXY_URL = ""; // Set to your server endpoint (Gemini primary, DeepSeek fallback)
 
-    document.getElementById("activeTermBadge").textContent = `Active Term: Term ${ACTIVE_TERM}`;
+    let currentGrade = GRADE_LEVELS.includes(params.get("grade")) ? params.get("grade") : "7";
+    let currentRoom = null;
+    let qIndex = 0;
 
-    // XP Management
     let xp = Number(localStorage.getItem("scphs_arcade_xp") || 0);
-    const xpBadge = document.getElementById("xpBadge");
-    function addXp(amount) {
-      xp += amount;
+    const stats = JSON.parse(localStorage.getItem("scphs_arcade_subj_stats_v1") || "{}");
+
+    function addXp(pts) {
+      xp += pts;
       localStorage.setItem("scphs_arcade_xp", String(xp));
-      if (xpBadge) xpBadge.textContent = `⭐ ${xp} XP`;
+      document.getElementById("xpBadge").textContent = `⭐ ${xp} XP`;
     }
     addXp(0);
 
-    // Tab switching
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
-        btn.classList.add("active");
-        const target = document.getElementById(btn.dataset.tab);
-        if (target) target.classList.add("active");
+    document.getElementById("termMeta").textContent = `Term ${ACTIVE_TERM}`;
+    const labLink = document.getElementById("btn3dLab");
+    const labParams = new URLSearchParams({ term: String(ACTIVE_TERM), subject: "automotive", grade: currentGrade });
+    if (CLASS_ID) labParams.set("classId", CLASS_ID);
+    labLink.href = `driving-3d.html?${labParams.toString()}`;
+
+    function renderRooms() {
+      document.querySelectorAll(".grade-btn").forEach(b => b.classList.toggle("active", b.dataset.grade === currentGrade));
+      const rooms = GRADE_SUBJECT_ROOMS[currentGrade] || GRADE_SUBJECT_ROOMS["7"];
+      document.getElementById("roomsHeading").textContent = `Grade ${currentGrade} Subjects (${rooms.length} Rooms)`;
+
+      const grid = document.getElementById("subjectGrid");
+      grid.innerHTML = rooms.map(r => {
+        const st = stats[r.id] || { right: 0, total: 0 };
+        const acc = st.total ? `${Math.round((st.right / st.total) * 100)}% mastery` : "Ready to play";
+        const active = currentRoom?.id === r.id ? "active" : "";
+        return `
+          <button type="button" class="subj-tile ${active}" data-room="${r.id}">
+            <strong>${r.icon} ${r.subject}</strong>
+            <span>${r.topic}</span>
+            <div class="subj-acc">${acc}</div>
+          </button>
+        `;
+      }).join("");
+
+      if (!currentRoom || !rooms.some(r => r.id === currentRoom.id)) {
+        selectRoom(rooms[0]);
+      }
+    }
+
+    function selectRoom(room) {
+      currentRoom = room;
+      qIndex = 0;
+      document.querySelectorAll(".subj-tile").forEach(t => t.classList.toggle("active", t.dataset.room === room.id));
+      document.getElementById("quizHeading").textContent = `${room.icon} ${room.subject} Sprint`;
+      document.getElementById("aiScopeBadge").textContent = `Grade ${currentGrade} • ${room.subject}`;
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const pool = QUESTION_BANK[currentRoom.id] || QUESTION_BANK.math7;
+      const item = pool[qIndex % pool.length];
+      document.getElementById("quizQuestion").textContent = item.q;
+      document.getElementById("quizRationale").textContent = "";
+
+      const choicesEl = document.getElementById("quizChoices");
+      choicesEl.innerHTML = item.choices.map((c, idx) =>
+        `<button type="button" class="choice-btn" data-idx="${idx}">${c}</button>`
+      ).join("");
+
+      choicesEl.querySelectorAll(".choice-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const picked = Number(btn.dataset.idx);
+          const isRight = picked === item.ans;
+          btn.classList.add(isRight ? "ok" : "bad");
+          choicesEl.querySelectorAll(".choice-btn").forEach(b => (b.disabled = true));
+
+          const st = stats[currentRoom.id] || { right: 0, total: 0 };
+          st.total += 1;
+          if (isRight) {
+            st.right += 1;
+            addXp(10);
+          }
+          stats[currentRoom.id] = st;
+          localStorage.setItem("scphs_arcade_subj_stats_v1", JSON.stringify(stats));
+          document.getElementById("quizRationale").textContent =
+            (isRight ? "✅ +10 XP! " : "💡 Review: ") + item.why;
+          renderRooms();
+        });
       });
+    }
+
+    document.getElementById("gradeBar").addEventListener("click", (e) => {
+      const btn = e.target.closest(".grade-btn[data-grade]");
+      if (!btn) return;
+      currentGrade = btn.dataset.grade;
+      currentRoom = null;
+      renderRooms();
     });
 
-    // --- 1. Automotive Driving Hazard Sim ---
-    const canvas = document.getElementById("driveCanvas");
-    const ctx = canvas.getContext("2d");
-    const LANES = [135, 270, 405];
-    let laneIdx = 1;
-    let obstacles = [];
-    let score = 0;
-    let speed = 4;
-    let running = false;
-    let rafId = null;
-    let frame = 0;
-    let braking = false;
-
-    function drawRoad() {
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Shoulders
-      ctx.fillStyle = "#0f766e";
-      ctx.fillRect(0, 0, 60, canvas.height);
-      ctx.fillRect(canvas.width - 60, 0, 60, canvas.height);
-
-      // Dashed lane dividers
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 4;
-      ctx.setLineDash([18, 16]);
-      ctx.lineDashOffset = -(frame * speed) % 34;
-      [202, 338].forEach(x => {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, canvas.height);
-        ctx.stroke();
-      });
-      ctx.setLineDash([]);
-    }
-
-    function drawCar() {
-      const cx = LANES[laneIdx];
-      const cy = canvas.height - 46;
-      ctx.fillStyle = braking ? "#f59e0b" : "#4f46e5";
-      ctx.fillRect(cx - 22, cy - 28, 44, 56);
-      ctx.fillStyle = "#c7d2fe";
-      ctx.fillRect(cx - 16, cy - 16, 32, 16);
-      ctx.fillStyle = braking ? "#ef4444" : "#991b1b";
-      ctx.fillRect(cx - 18, cy + 22, 10, 6);
-      ctx.fillRect(cx + 8, cy + 22, 10, 6);
-    }
-
-    function loop() {
-      if (!running) return;
-      frame++;
-      const effSpeed = braking ? Math.max(1.8, speed * 0.45) : speed;
-      drawRoad();
-
-      if (frame % Math.max(36, 68 - Math.floor(score / 15)) === 0) {
-        obstacles.push({ lane: Math.floor(Math.random() * 3), y: -28 });
-      }
-
-      const carY = canvas.height - 46;
-      for (let i = obstacles.length - 1; i >= 0; i--) {
-        const ob = obstacles[i];
-        ob.y += effSpeed;
-        const ox = LANES[ob.lane];
-
-        // Hazard cone
-        ctx.fillStyle = "#f97316";
-        ctx.beginPath();
-        ctx.moveTo(ox, ob.y - 16);
-        ctx.lineTo(ox - 16, ob.y + 14);
-        ctx.lineTo(ox + 16, ob.y + 14);
-        ctx.closePath();
-        ctx.fill();
-
-        if (ob.lane === laneIdx && Math.abs(ob.y - carY) < 34) {
-          running = false;
-          const earned = Math.min(30, Math.floor(score / 5) * 5);
-          if (earned > 0) addXp(earned);
-          document.getElementById("driveMsg").textContent =
-            earned > 0 ? `Hazard hit! +${earned} XP earned. Tap Start Run to retry.` : "Hazard hit! Tap Start Run to retry.";
-          return;
-        }
-        if (ob.y > canvas.height + 24) {
-          obstacles.splice(i, 1);
-          score += 5;
-          speed = Math.min(9, 4 + score * 0.025);
-        }
-      }
-
-      drawCar();
-      document.getElementById("driveScore").textContent = `Score: ${score}`;
-      document.getElementById("driveSpeed").textContent = `Speed: ${Math.round(effSpeed * 12)} km/h`;
-      rafId = requestAnimationFrame(loop);
-    }
-
-    function startDrive() {
-      cancelAnimationFrame(rafId);
-      laneIdx = 1;
-      obstacles = [];
-      score = 0;
-      speed = 4;
-      frame = 0;
-      running = true;
-      document.getElementById("driveMsg").textContent = "Avoid the cones!";
-      loop();
-    }
-
-    document.getElementById("btnStartDrive").addEventListener("click", startDrive);
-    document.getElementById("btnLeft").addEventListener("click", () => { if (laneIdx > 0) laneIdx--; });
-    document.getElementById("btnRight").addEventListener("click", () => { if (laneIdx < 2) laneIdx++; });
-    const brakeBtn = document.getElementById("btnBrake");
-    brakeBtn.addEventListener("pointerdown", () => { braking = true; });
-    brakeBtn.addEventListener("pointerup", () => { braking = false; });
-    brakeBtn.addEventListener("pointerleave", () => { braking = false; });
-
-    window.addEventListener("keydown", (e) => {
-      if (!running) return;
-      if (e.key === "ArrowLeft" && laneIdx > 0) laneIdx--;
-      if (e.key === "ArrowRight" && laneIdx < 2) laneIdx++;
-      if (e.key === "ArrowDown") braking = true;
-    });
-    window.addEventListener("keyup", (e) => {
-      if (e.key === "ArrowDown") braking = false;
+    document.getElementById("subjectGrid").addEventListener("click", (e) => {
+      const tile = e.target.closest(".subj-tile[data-room]");
+      if (!tile) return;
+      const rooms = GRADE_SUBJECT_ROOMS[currentGrade] || [];
+      const room = rooms.find(r => r.id === tile.dataset.room);
+      if (room) selectRoom(room);
     });
 
-    drawRoad();
-    drawCar();
-
-    // --- 2. Math Sprint ---
-    let mathStreak = 0;
-    let currentAns = 48;
-    function newMath() {
-      const a = 5 + Math.floor(Math.random() * 15);
-      const b = 2 + Math.floor(Math.random() * 12);
-      const ops = ["+", "-", "×"];
-      const op = ops[Math.floor(Math.random() * ops.length)];
-      if (op === "+") currentAns = a + b;
-      else if (op === "-") currentAns = a - b;
-      else currentAns = a * b;
-      document.getElementById("mathQuestion").textContent = `${a} ${op} ${b} = ?`;
-      document.getElementById("mathAnswer").value = "";
-    }
-    document.getElementById("btnCheckMath").addEventListener("click", () => {
-      const val = Number(document.getElementById("mathAnswer").value);
-      const fb = document.getElementById("mathFeedback");
-      if (val === currentAns) {
-        mathStreak++;
-        addXp(10);
-        fb.style.color = "#059669";
-        fb.textContent = "Correct! +10 XP";
-      } else {
-        mathStreak = 0;
-        fb.style.color = "#dc2626";
-        fb.textContent = `Not quite — answer was ${currentAns}.`;
-      }
-      document.getElementById("mathStreak").textContent = `Streak: ${mathStreak}`;
-      newMath();
-    });
-    newMath();
-
-    // --- 3. AI Study Buddy ---
-    const aiInput = document.getElementById("aiInput");
-    const aiReply = document.getElementById("aiReply");
-
-    document.getElementById("promptChips").addEventListener("click", (e) => {
-      const chip = e.target.closest(".chip[data-q]");
-      if (!chip) return;
-      aiInput.value = chip.dataset.q;
-      document.getElementById("aiForm").requestSubmit();
+    document.getElementById("btnNextQ").addEventListener("click", () => {
+      qIndex += 1;
+      renderQuestion();
     });
 
     document.getElementById("aiForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const question = aiInput.value.trim();
+      const input = document.getElementById("aiInput");
+      const reply = document.getElementById("aiReply");
+      const question = input.value.trim();
       if (!question) return;
-      aiReply.style.display = "block";
-      aiReply.textContent = "Thinking...";
+      reply.style.display = "block";
+      reply.textContent = "Thinking...";
 
       if (!AI_PROXY_URL) {
-        aiReply.textContent = "Set AI_PROXY_URL in student-arcade.html to your server endpoint (Gemini primary, DeepSeek fallback) so your API keys stay protected off GitHub Pages.";
+        reply.textContent = `Ready for Grade ${currentGrade} ${currentRoom?.subject || "General"} — connect AI_PROXY_URL to your server endpoint to enable live AI replies.`;
         return;
       }
 
@@ -476,15 +274,23 @@
         const res = await fetch(AI_PROXY_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ term: ACTIVE_TERM, classId: CLASS_ID, question })
+          body: JSON.stringify({
+            grade: currentGrade,
+            subject: currentRoom?.subject || "General",
+            term: ACTIVE_TERM,
+            classId: CLASS_ID,
+            question
+          })
         });
         const data = await res.json();
-        aiReply.textContent = data.answer || "No response returned.";
+        reply.textContent = data.answer || "No response returned.";
         addXp(5);
       } catch {
-        aiReply.textContent = "Could not reach the AI Study Buddy right now. Try again shortly.";
+        reply.textContent = "Could not reach the AI Study Buddy right now.";
       }
     });
+
+    renderRooms();
   </script>
 </body>
 </html>
