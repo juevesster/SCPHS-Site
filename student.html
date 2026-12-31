@@ -277,6 +277,9 @@
         <button class="btn-icon" title="Messages"><i class="fas fa-comment-dots"></i></button>
         <a class="btn-icon" id="btnAttendanceKiosk" href="student-attendance.html?mode=flag" title="QR & GPS Attendance Kiosk"><i class="fas fa-qrcode"></i></a>
         <button class="btn-icon btn-logout" id="btnLogout"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        <a class="btn-icon" id="btnStudentArcade" href="student-arcade.html?term=1" title="AI Study Buddy &amp; Subject Arcade">
+        <i class="fas fa-gamepad"></i>
+        </a>
       </div>
     </header>
 
@@ -754,14 +757,29 @@
     }
 
     function updateTermButtonsUI() {
-      document.querySelectorAll(".term-btn[data-term]").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.term === SELECTED_TERM);
-      });
-      document.getElementById("gradesTermLabel").textContent = `Term ${SELECTED_TERM}`;
-      document.getElementById("scheduleTermLabel").textContent = `Term ${SELECTED_TERM}`;
-      document.getElementById("termSyncStatus").textContent =
-        `Showing Term ${SELECTED_TERM} class program & approved grades (${CLASS_INFO?.classLabel || "Class"})`;
-    }
+  const termStr = String(SELECTED_TERM);
+  document.querySelectorAll(".term-btn[data-term]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.term === termStr);
+  });
+
+  const gradesLabel = document.getElementById("gradesTermLabel");
+  const scheduleLabel = document.getElementById("scheduleTermLabel");
+  const syncStatus = document.getElementById("termSyncStatus");
+
+  if (gradesLabel) gradesLabel.textContent = `Term ${termStr}`;
+  if (scheduleLabel) scheduleLabel.textContent = `Term ${termStr}`;
+  if (syncStatus) {
+    syncStatus.textContent =
+      `Showing Term ${termStr} class program & approved grades (${CLASS_INFO?.classLabel || "Class"})`;
+  }
+
+  const arcadeLink = document.getElementById("btnStudentArcade");
+  if (arcadeLink) {
+    const params = new URLSearchParams({ term: termStr });
+    if (CLASS_INFO?.id) params.set("classId", CLASS_INFO.id);
+    arcadeLink.href = `student-arcade.html?${params.toString()}`;
+  }
+}
 
     function slotSortKey(slot) {
       const s = String(slot || "").trim().toLowerCase();
