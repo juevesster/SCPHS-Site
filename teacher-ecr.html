@@ -143,6 +143,186 @@
     .preview-options label { display: flex; align-items: center; gap: 8px; font-size: 0.83rem; color: #0f2b4f; font-weight: 600; cursor: pointer; }
     .preview-note { font-size: 0.78rem; color: #475569; margin-bottom: 10px; line-height: 1.4; }
     .manual-match-select { max-width: 270px; padding: 5px 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 0.76rem; font-family: inherit; background: #fff; color: #0f2b4f; }
+    /* Official print header & footer are hidden on screen */
+.print-only { display: none; }
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm 12mm;
+  }
+
+  /* Reset layout so nothing clips or scrolls */
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+    background: #fff !important;
+  }
+
+  .main-content, .dashboard-scroll, .table-wrap {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Hide UI chrome */
+  .sidebar,
+  .top-navbar,
+  .workflow-guide,
+  .ecr-header,
+  .select-card,
+  .toolbar,
+  .status-banner,
+  .weight-banner,
+  .modal,
+  .toast,
+  .del-assessment,
+  .btn-del-row,
+  #loading {
+    display: none !important;
+  }
+
+  /* Hide the "Del" column header and cells in print */
+  table.ecr thead tr:first-child th:last-child,
+  table.ecr tbody tr.max-row td:last-child,
+  table.ecr tbody tr[data-student-id] td:last-child {
+    display: none !important;
+  }
+
+  /* Show official DepEd header & signature footer */
+  .print-only {
+    display: block !important;
+  }
+
+  .print-header {
+    text-align: center;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #1e3c72;
+    font-family: 'Inter', Arial, sans-serif;
+  }
+
+  .print-header img.deped-logo {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto 6px auto;
+  }
+
+  .print-header .ph-line {
+    font-size: 9pt;
+    color: #1e293b;
+    line-height: 1.3;
+  }
+
+  .print-header .ph-school {
+    font-size: 13pt;
+    font-weight: 800;
+    color: #1e3c72;
+    margin: 2px 0;
+    letter-spacing: 0.02em;
+  }
+
+  .print-header .ph-title {
+    font-size: 11pt;
+    font-weight: 700;
+    margin-top: 6px;
+    color: #0f172a;
+    text-transform: uppercase;
+  }
+
+  .print-meta {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    font-size: 8.5pt;
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Crisp full-width printable table */
+  table.ecr {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 7.5pt !important;
+    border: 1px solid #94a3b8;
+  }
+
+  table.ecr thead th {
+    position: static !important;
+    background: #1e3c72 !important;
+    color: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    border: 1px solid #64748b;
+    padding: 4px 2px !important;
+  }
+
+  table.ecr tbody td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 3px 2px !important;
+  }
+
+  table.ecr tbody td.name {
+    min-width: 140px !important;
+    max-width: none !important;
+    white-space: normal !important;
+  }
+
+  .score-input {
+    border: none !important;
+    background: transparent !important;
+    width: auto !important;
+    font-size: 7.5pt !important;
+    padding: 0 !important;
+    color: #0f172a !important;
+  }
+
+  .max-row td {
+    background: #fef3c7 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .calc-cell {
+    background: #eff6ff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-signatures {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 24px;
+    font-size: 8.5pt;
+    page-break-inside: avoid;
+  }
+
+  .sig-block {
+    width: 30%;
+    text-align: center;
+  }
+
+  .sig-line {
+    border-top: 1px solid #0f172a;
+    margin: 28px auto 4px auto;
+    width: 85%;
+    font-weight: 700;
+    padding-top: 4px;
+  }
+}
   </style>
 </head>
 <body>
@@ -253,6 +433,23 @@
             <button class="btn btn-danger" id="btnClearSection" title="Delete all student scores for this class, subject, and active term">🗑 Clear Term Data</button>
           </div>
 
+          <!-- Official Print Header (DepEd Logo Centered) -->
+<div class="print-only print-header" id="printHeader">
+  <img src="assets/images/deped-logo.png" alt="DepEd Logo" class="deped-logo"
+       onerror="this.style.display='none'" />
+  <div class="ph-line">Republic of the Philippines</div>
+  <div class="ph-line"><strong>Department of Education</strong></div>
+  <div class="ph-school">SCPHS — Senior &amp; Junior High School</div>
+  <div class="ph-title" id="printTitle">Electronic Class Record (ECR)</div>
+</div>
+
+<div class="print-only print-meta" id="printMeta">
+  <div><strong>Class / Section:</strong> <span id="pmClass">—</span></div>
+  <div><strong>Subject:</strong> <span id="pmSubject">—</span></div>
+  <div><strong>Term:</strong> <span id="pmTerm">—</span></div>
+  <div><strong>Teacher:</strong> <span id="pmTeacher">—</span></div>
+</div>
+
           <div class="table-wrap">
             <table class="ecr" id="ecrTable">
               <thead id="ecrThead"></thead>
@@ -262,6 +459,24 @@
         </div>
       </div>
     </div>
+    <!-- Official Print Signature Footer -->
+<div class="print-only print-signatures">
+  <div class="sig-block">
+    <div>Prepared by:</div>
+    <div class="sig-line" id="pmSigTeacher">Subject Teacher</div>
+    <div>Subject Teacher</div>
+  </div>
+  <div class="sig-block">
+    <div>Checked &amp; Verified by:</div>
+    <div class="sig-line">Class Adviser</div>
+    <div>Class Adviser</div>
+  </div>
+  <div class="sig-block">
+    <div>Noted by:</div>
+    <div class="sig-line">School Principal</div>
+    <div>School Principal</div>
+  </div>
+</div>
   </main>
 
   <!-- Add Assessment Modal -->
@@ -463,11 +678,17 @@
       }
     });
 
-    $("termPicker")?.addEventListener("change", (e) => {
-      CURRENT_TERM = parseInt(e.target.value, 10);
-      $("activeTermBadge").textContent = termLabel(CURRENT_TERM);
-      if (SELECTED_CLASS && SELECTED_SUBJECT) loadECR();
-    });
+    $("termPicker")?.addEventListener("change", async (e) => {
+  CURRENT_TERM = parseInt(e.target.value, 10);
+  $("activeTermBadge").textContent = termLabel(CURRENT_TERM);
+
+  SELECTED_SUBJECT = null;
+  $("ecrBody").style.display = "none";
+
+  if (SELECTED_CLASS) {
+    await loadSubjectsForClass(SELECTED_CLASS.id);
+  }
+});
 
     async function loadMyClasses() {
       const sel = $("classSelect");
@@ -526,48 +747,91 @@
     }
 
     async function loadSubjectsForClass(classId) {
-      const subSel = $("subjectSelect");
-      subSel.innerHTML = "<option>Loading…</option>";
-      subSel.disabled = true;
-      $("ecrBody").style.display = "none";
+  const subSel = $("subjectSelect");
+  const prevSubjectCode = SELECTED_SUBJECT?.code || "";
 
-      SELECTED_CLASS = MY_CLASSES.find(c => c.id === classId) || null;
-      if (!SELECTED_CLASS) return;
+  subSel.innerHTML = "<option>Loading…</option>";
+  subSel.disabled = true;
+  $("ecrBody").style.display = "none";
+  SELECTED_SUBJECT = null;
 
-      let programEntries = [];
-      try {
-        const progSnap = await getDocs(collection(db, "classes", classId, "program"));
-        programEntries = progSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(e => Number(e.term) === CURRENT_TERM);
-      } catch {}
+  SELECTED_CLASS = MY_CLASSES.find(c => c.id === classId) || null;
+  if (!SELECTED_CLASS) return;
 
-      const isElevated = CURRENT_PROFILE?.primaryRole === "admin"
-                      || CURRENT_PROFILE?.isSuperAdmin
-                      || SELECTED_CLASS.adviserUid === CURRENT_USER.uid;
-      const myEntries = isElevated ? programEntries : programEntries.filter(e => e.teacherUid === CURRENT_USER.uid);
+  let programEntries = [];
+  try {
+    const progSnap = await getDocs(collection(db, "classes", classId, "program"));
+    programEntries = progSnap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .filter(e => Number(e.term) === CURRENT_TERM);
+  } catch (err) {
+    console.warn("[ecr] program load failed:", err);
+  }
 
-      const subjectMap = new Map();
-      myEntries.forEach(e => {
-        if (e.subject && !subjectMap.has(e.subject)) {
-          subjectMap.set(e.subject, { code: e.subject, name: e.subjectName || e.subject });
-        }
+  const isElevated = CURRENT_PROFILE?.primaryRole === "admin"
+                  || CURRENT_PROFILE?.isSuperAdmin
+                  || SELECTED_CLASS.adviserUid === CURRENT_USER.uid;
+
+  const matchesCurrentTeacher = (e) => {
+    if (isElevated) return true;
+    const uid = CURRENT_USER.uid;
+    return e.teacherUid === uid
+        || e.assignedTeacherUid === uid
+        || (Array.isArray(e.teacherUids) && e.teacherUids.includes(uid));
+  };
+
+  const myEntries = programEntries.filter(matchesCurrentTeacher);
+
+  const subjectMap = new Map();
+  myEntries.forEach(e => {
+    const code = String(e.subject || e.subjectCode || e.subjectName || "").trim();
+    if (!code) return;
+    const name = String(e.subjectName || e.subject || code).trim();
+    const normKey = code.toLowerCase();
+    if (!subjectMap.has(normKey)) {
+      subjectMap.set(normKey, {
+        code,
+        name,
+        teacherUid: e.teacherUid || "",
+        teacherName: e.teacherName || "",
       });
-
-      if (!subjectMap.size) {
-        subSel.innerHTML = '<option value="">No subjects assigned in this term</option>';
-        return;
-      }
-
-      subSel.disabled = false;
-      subSel.innerHTML = '<option value="">— Select Subject —</option>' +
-        Array.from(subjectMap.values()).map(s => `<option value="${esc(s.code)}">${esc(s.name)}</option>`).join("");
-
-      subSel.onchange = async () => {
-        const code = subSel.value;
-        if (!code) { $("ecrBody").style.display = "none"; SELECTED_SUBJECT = null; return; }
-        SELECTED_SUBJECT = subjectMap.get(code) || null;
-        await loadECR();
-      };
     }
+  });
+
+  if (!subjectMap.size) {
+    subSel.innerHTML = `<option value="">No subjects in Class Program for ${esc(termLabel(CURRENT_TERM))}</option>`;
+    return;
+  }
+
+  const subjects = Array.from(subjectMap.values())
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  subSel.disabled = false;
+  subSel.innerHTML = '<option value="">— Select Subject —</option>' +
+    subjects.map(s => {
+      const teacherHint = s.teacherName ? ` (${s.teacherName})` : "";
+      return `<option value="${esc(s.code)}">${esc(s.name + teacherHint)}</option>`;
+    }).join("");
+
+  subSel.onchange = async () => {
+    const code = subSel.value;
+    if (!code) {
+      $("ecrBody").style.display = "none";
+      SELECTED_SUBJECT = null;
+      return;
+    }
+    SELECTED_SUBJECT = subjectMap.get(code.toLowerCase()) || { code, name: code };
+    await loadECR();
+  };
+
+  // Keep selection only if this exact subject exists in the active term's program
+  const stillExists = subjects.find(s => s.code.toLowerCase() === prevSubjectCode.toLowerCase());
+  if (stillExists) {
+    subSel.value = stillExists.code;
+    SELECTED_SUBJECT = stillExists;
+    await loadECR();
+  }
+}
 
     async function loadECR() {
       if (!SELECTED_CLASS || !SELECTED_SUBJECT) return;
@@ -675,9 +939,24 @@
     }
 
     function renderHeader() {
-      $("ecrTitle").textContent = `📊 ${SELECTED_SUBJECT.name}`;
-      $("ecrSubtitle").textContent = `${SELECTED_CLASS.classLabel} · ${termLabel(CURRENT_TERM)} · ${STUDENTS.length} students`;
-    }
+  const teacherName = SELECTED_SUBJECT.teacherName
+    || CURRENT_PROFILE?.name
+    || "Subject Teacher";
+  const teacherPart = SELECTED_SUBJECT.teacherName
+    ? ` · Teacher: ${SELECTED_SUBJECT.teacherName}`
+    : "";
+
+  $("ecrTitle").textContent = `📊 ${SELECTED_SUBJECT.name}`;
+  $("ecrSubtitle").textContent =
+    `${SELECTED_CLASS.classLabel} · ${termLabel(CURRENT_TERM)} · ${STUDENTS.length} students${teacherPart}`;
+
+  // Populate print header & signatures
+  if ($("pmClass")) $("pmClass").textContent = SELECTED_CLASS.classLabel || "—";
+  if ($("pmSubject")) $("pmSubject").textContent = SELECTED_SUBJECT.name || "—";
+  if ($("pmTerm")) $("pmTerm").textContent = termLabel(CURRENT_TERM);
+  if ($("pmTeacher")) $("pmTeacher").textContent = teacherName;
+  if ($("pmSigTeacher")) $("pmSigTeacher").textContent = teacherName;
+}
 
     function renderTable() {
       const thead = $("ecrThead");
@@ -820,8 +1099,7 @@
       $("statusBanner").className = "status-banner " + s.cls;
       $("statusBanner").innerHTML = s.text;
       $("statusBadge").textContent = s.badge;
-      $("btnClearSection").disabled = !CAN_EDIT;
-
+      
       CAN_EDIT = STATUS === "draft" || STATUS === "returned";
       $("btnSave").disabled = !CAN_EDIT;
       $("btnSubmit").disabled = !CAN_EDIT;
