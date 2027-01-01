@@ -475,21 +475,36 @@
       if (cur) sel.value = cur;
     }
 
-    function renderSectionsGrid() {
+    function getTargetSySections() {
       const targetSy = $("targetSy").value.trim();
+      const matching = ALL_CLASSES.filter((c) => String(c.schoolYear || "") === targetSy);
+      return {
+        targetSy,
+        sections: matching.length ? matching : ALL_CLASSES,
+        isPreview: matching.length === 0 && ALL_CLASSES.length > 0,
+      };
+    }
+
+    function renderSectionsGrid() {
       const policy = TRACK_CONFIG.capacity || DEFAULT_CAPACITY_POLICY;
       const grid = $("sectionsGrid");
-      const targetClasses = ALL_CLASSES.filter((c) => !targetSy || !c.schoolYear || String(c.schoolYear) === targetSy);
-      const list = targetClasses.length ? targetClasses : ALL_CLASSES;
+      const { targetSy, sections, isPreview } = getTargetSySections();
 
-      grid.innerHTML = list.map((c) => {
+      grid.innerHTML = sections.map((c) => {
         const count = CLASS_COUNTS.get(c.id) || 0;
         const cap = evaluateSectionCapacity(count, c, policy);
-        const pillCls = cap.level === "full" ? "pill-bad" : (cap.level === "low" || cap.level === "under" ? "pill-warn" : "pill-ok");
+        const pillCls = cap.level === "full"
+          ? "pill-bad"
+          : (cap.level === "low" || cap.level === "under" ? "pill-warn" : "pill-ok");
+        const syLabel = c.schoolYear || "SY";
+        const previewTag = isPreview
+          ? ` • <span style="color:#92400e; font-weight:700;">Preview for ${esc(targetSy)}</span>`
+          : "";
+
         return `
           <div class="sec-card">
             <strong>${esc(c.classLabel || c.id)}</strong>
-            <div class="meta">SY ${esc(c.schoolYear || "—")} • ${esc(c.trackCategory || c.strand || "General")}</div>
+            <div class="meta">SY ${esc(syLabel)} • ${esc(c.trackCategory || c.strand || "General")}${previewTag}</div>
             <span class="pill ${pillCls}">${esc(cap.label)}</span>
           </div>
         `;
@@ -512,6 +527,8 @@
       const q = $("searchBox").value.trim().toLowerCase();
 
       return ROLLOVERS.filter((r) => {
+        const isGraduated = r.disposition === "graduated" || r.placementStatus === "graduated";
+        if (!disp && !place && isGraduated) return false;
         if (srcCls && r.sourceClassId !== srcCls) return false;
         if (disp && r.disposition !== disp) return false;
         if (place && r.placementStatus !== place) return false;
@@ -647,17 +664,33 @@
       toast(`Staged ${count} learners from ${clsMeta.classLabel || classId}.`);
     });
 
-    function openReassignModal(ids) {
+   function openReassignModal(ids) {
       ASSIGN_TARGETS = ids;
       const sel = $("assignClassId");
       const policy = TRACK_CONFIG.capacity || DEFAULT_CAPACITY_POLICY;
-      sel.innerHTML = ALL_CLASSES.map((c) => {
-        const count = CLASS_COUNTS.get(c.id) || 0;
-        const cap = evaluateSectionCapacity(count, c, policy);
-        return `<option value="${esc(c.id)}">${esc(c.classLabel || c.id)} (${esc(c.schoolYear || "SY")}) — ${esc(cap.label)}</option>`;
-      }).join("");
 
       const first = ROLLOVERS.find((r) => r.id === ids[0]);
+      const targetGradeNum = Number(first?.targetGrade);
+      const { targetSy, sections, isPreview } = getTargetSySections();
+
+      const sortedSections = [...sections].sort((a, b) => {
+        const ga = parseGradeNum(a);
+        const gb = parseGradeNum(b);
+        const aMatch = Number.isFinite(targetGradeNum) && ga === targetGradeNum ? 0 : 1;
+        const bMatch = Number.isFinite(targetGradeNum) && gb === targetGradeNum ? 0 : 1;
+        if (aMatch !== bMatch) return aMatch - bMatch;
+        return (a.classLabel || "").localeCompare(b.classLabel || "");
+      });
+
+      sel.innerHTML = sortedSections.map((c) => {
+        const count = CLASS_COUNTS.get(c.id) || 0;
+        const cap = evaluateSectionCapacity(count, c, policy);
+        const gradeMatch = Number.isFinite(targetGradeNum) && parseGradeNum(c) === targetGradeNum;
+        const prefix = gradeMatch ? "★ " : "";
+        const previewSuffix = isPreview ? ` [Preview - not ${targetSy}]` : "";
+        return `<option value="${esc(c.id)}">${prefix}${esc(c.classLabel || c.id)} (${esc(c.schoolYear || "SY")}) — ${esc(cap.label)}${esc(previewSuffix)}</option>`;
+      }).join("");
+
       $("reassignTargetSummary").textContent = ids.length === 1
         ? `Learner: ${first?.fullName || ids[0]} (Target Grade: ${first?.targetGrade ?? "—"})`
         : `Bulk reassignment for ${ids.length} selected learners.`;
