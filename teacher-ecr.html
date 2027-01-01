@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ECR — Electronic Class Record — SCPHS</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --primary: #1e3c72;
@@ -1121,6 +1121,70 @@
         toast("⚠️ " + e.message, "error");
       }
     });
+
+
+    function toFirestoreDocId(value) {
+  return String(value || "subject")
+    .trim()
+    .replace(/[\/\\]+/g, "__")
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .slice(0, 140) || "subject";
+}
+
+function normalizeName(name) {
+  return String(name || "")
+    .toUpperCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function parseTermSheet(ws, termNum) {
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+  const maxRow = rows[9] || []; // Row 10 (0-indexed 9) = HIGHEST POSSIBLE SCORE
+
+  const wwMax = [5, 6, 7, 8, 9].map(c => Number(maxRow[c]) || 0).filter(v => v > 0);
+  const wwAssessments = (wwMax.length ? wwMax : [15, 20, 100, 100, 100]).map((max, i) => ({
+    id: `ww${i + 1}`, name: `WW${i + 1}`, max
+  }));
+
+  // Detect PT & ST boundaries from Row 8 headers if present, with TechPro defaults
+  const ptAssessments = [
+    { id: "pt1", name: "PT1", max: Number(maxRow[13]) || 50 },
+    { id: "pt2", name: "PT2", max: Number(maxRow[14]) || 100 },
+    { id: "pt3", name: "PT3", max: Number(maxRow[15]) || 100 },
+  ];
+  const stAssessments = [
+    { id: "st1", name: "ST1", max: Number(maxRow[19]) || 50 },
+    { id: "st2", name: "ST2", max: Number(maxRow[20]) || 50 },
+    { id: "te",  name: "TE",  max: Number(maxRow[21]) || 60 },
+  ];
+
+  const studentScoresByName = new Map();
+  for (let r = 11; r < rows.length; r++) {
+    const row = rows[r];
+    const rawName = String(row[1] || "").trim();
+    if (!rawName || /^(MALE|FEMALE|TOTAL|AVERAGE)/i.test(rawName)) continue;
+
+    const wwItems = wwAssessments.map((a, i) => ({
+      name: a.name, max: a.max, score: row[5 + i] === "" ? null : Number(row[5 + i])
+    }));
+    const ptItems = ptAssessments.map((a, i) => ({
+      name: a.name, max: a.max, score: row[13 + i] === "" ? null : Number(row[13 + i])
+    }));
+    const stItems = {
+      st1: { name: "ST1", max: stAssessments[0].max, score: row[19] === "" ? null : Number(row[19]) },
+      st2: { name: "ST2", max: stAssessments[1].max, score: row[20] === "" ? null : Number(row[20]) },
+      te:  { name: "TE",  max: stAssessments[2].max, score: row[21] === "" ? null : Number(row[21]) },
+    };
+    const sheetTermGrade = row[26] === "" ? null : Number(row[26]); // AA
+
+    studentScoresByName.set(normalizeName(rawName), {
+      term: termNum, wwItems, ptItems, stItems, sheetTermGrade
+    });
+  }
+
+  return { wwAssessments, ptAssessments, stAssessments, studentScoresByName };
+}
 
     // ✅ DELETE ASSESSMENT LOGIC
     window.deleteAssessment = async (type, index) => {
