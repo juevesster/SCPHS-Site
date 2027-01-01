@@ -1283,6 +1283,14 @@
     // ============================================================
     // OFFICIAL ANNEX 1 BEEF POPULATOR
     // ============================================================
+    function escBeef(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     function populateBEEFForm() {
       const clsLabel = CURRENT_CLASS_META?.classLabel || '';
       document.getElementById('beef-sy').textContent = CURRENT_CLASS_META?.schoolYear || '2026–2027';
@@ -1341,16 +1349,26 @@
       ];
       document.getElementById('beef-modality-grid').innerHTML = modOptions.map(m => {
         const checked = (m === modalityVal) ? '☑' : '☐';
-        return `<span>${checked} ${m}</span>`;
+        return `<span>${checked} ${escBeef(m)}</span>`;
       }).join('');
 
       const gradesCell = document.getElementById('beef-grades-cell');
       if (CURRENT_GRADES.length) {
+        const anyMerged = CURRENT_GRADES.some(r => r.hasDuplicateDocs);
+        const termNote = CURRENT_TERMS.length === 3
+          ? 'Terms 1–3 (DO 009 / SHS)'
+          : `Terms ${CURRENT_TERMS.join(', ')}`;
+        const lines = CURRENT_GRADES.map(r => {
+          const tStr = r.termGrades
+            .map((tg, i) => `T${CURRENT_TERMS[i]}=${tg !== null && tg !== undefined ? Math.round(tg * 100) / 100 : '—'}`)
+            .join(', ');
+          const finalStr = r.final !== null && r.final !== undefined ? Math.round(r.final * 100) / 100 : '—';
+          const mergedTag = r.hasDuplicateDocs ? ' [merged]' : '';
+          return `${escBeef(r.subject)}${escBeef(mergedTag)}: ${tStr} (Final: ${finalStr}, ${escBeef(r.remarks || '—')})`;
+        });
         gradesCell.innerHTML = `
-          <strong>GWA: ${CURRENT_GWA ?? '—'}</strong><br>
-          ${CURRENT_GRADES.map(r =>
-            `${r.subject}: ${r.termGrades.map((tg, i) => `T${CURRENT_TERMS[i]}=${tg ?? '—'}`).join(', ')} (Final: ${r.final ?? '—'})`
-          ).join('<br>')}
+          <strong>GWA: ${CURRENT_GWA ?? '—'}</strong> <span style="font-weight:400;">(${escBeef(termNote)}${anyMerged ? '; duplicate ECR docs merged' : ''})</span><br>
+          ${lines.join('<br>')}
         `;
       } else {
         gradesCell.textContent = `GWA: ${CURRENT_GWA ?? 'N/A'}`;
@@ -1360,10 +1378,14 @@
       document.getElementById('beef-sig-date').textContent = new Date().toLocaleDateString('en-PH');
     }
 
-    document.getElementById('btnPrintBeef')?.addEventListener('click', () => {
+      document.getElementById('btnPrintBeef')?.addEventListener('click', () => {
       populateBEEFForm();
       window.print();
     });
+
+    // ============================================================
+    // INIT (WAIT FOR AUTH SESSION FIRST)
+    // ============================================================
 
     // ============================================================
     // INIT (WAIT FOR AUTH SESSION FIRST)
