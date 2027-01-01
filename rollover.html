@@ -220,6 +220,7 @@
           <button type="button" class="btn btn-primary" id="btnLateEnrollee">+ Late / Walk-in</button>
           <button type="button" class="btn btn-warn" id="btnBulkReassign" disabled>⇄ Reassign Selected</button>
           <button type="button" class="btn btn-outline" id="btnAddTrack">+ Track/Strand</button>
+          <button type="button" class="btn btn-outline" id="btnCloneShells">🧱 Create Target SY Shells</button>
         </div>
       </div>
 
@@ -865,6 +866,37 @@
       }
       await refreshAll();
     });
+
+    $("btnCloneShells")?.addEventListener("click", async () => {
+  if (!canOverrideCapacity()) {
+    alert("Only Admin or Coordinator roles can generate new school-year section shells.");
+    return;
+  }
+  const sourceSy = $("sourceSy").value.trim() || "2026-2027";
+  const targetSy = $("targetSy").value.trim() || "2027-2028";
+  const ok = confirm(
+    `Create empty ${targetSy} section shells from ${sourceSy} classes? Existing students and ECR grades will NOT be copied.`
+  );
+  if (!ok) return;
+
+  const btn = $("btnCloneShells");
+  btn.disabled = true;
+  try {
+    const res = await cloneSectionShellsForTargetSy(db, {
+      sourceSy,
+      targetSy,
+      actor: CURRENT_USER || {},
+      policy: TRACK_CONFIG.capacity || DEFAULT_CAPACITY_POLICY,
+    });
+    await refreshAll();
+    toast(`Created ${res.created} ${targetSy} shells (${res.skipped} already existed).`);
+  } catch (err) {
+    console.error("[rollover] clone shells failed:", err);
+    alert("Could not create section shells: " + (err.message || err.code || err));
+  } finally {
+    btn.disabled = false;
+  }
+});
   </script>
 </body>
 </html>

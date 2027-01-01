@@ -229,3 +229,55 @@ export async function listRolloversForTargetSy(db, targetSy = "2027-2028") {
     .map(d => ({ id: d.id, ...d.data() }))
     .filter(r => String(r.targetSy) === String(targetSy));
 }
+
+export async function cloneSectionShellsForTargetSy(db, {
+  sourceSy = "2026-2027",
+  targetSy = "2027-2028",
+  actor = {},
+  policy = DEFAULT_CAPACITY_POLICY,
+}) {
+  const snap = await getDocs(collection(db, "classes"));
+  const sourceClasses = snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((c) => String(c.schoolYear || "") === String(sourceSy));
+
+  const existingIds = new Set(snap.docs.map((d) => d.id));
+  const batch = writeBatch(db);
+  let created = 0;
+  let skipped = 0;
+
+  for (const src of sourceClasses) {
+    const cleanBase = src.id.replace(/[-_](20\d{2}[-_]\d{4})$/, "");
+    const targetId = `${cleanBase}_${targetSy.replace(/[^a-zA-Z0-9-]/g, "")}`;
+
+    if (existingIds.has(targetId)) {
+      skipped++;
+      continue;
+    }
+
+    const targetRef = doc(db, "classes", targetId);
+    batch.set(targetRef, {
+      classLabel: src.classLabel || targetId,
+      gradeLevel: src.gradeLevel || "",
+      trackCategory: src.trackCategory || "",
+      strand: src.strand || "",
+      programCode: src.programCode || "",
+      schoolYear: targetSy,
+      maxCapacity: Number(src.maxCapacity) || policy.maxCapacity,
+      targetMin: Number(src.targetMin) || policy.targetMin,
+      lowAlertThreshold: Number(src.lowAlertThreshold) || policy.lowAlertThreshold,
+      clonedFromClassId: src.id,
+      clonedFromSy: sourceSy,
+      isEmptyShell: true,
+      createdBy: actor.email || actor.uid || "admin",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    created++;
+  }
+
+  if (created > 0) {
+    await batch.commit();
+  }
+  return { created, skipped, totalSource: sourceClasses.length };
+}
