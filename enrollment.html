@@ -749,6 +749,7 @@
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getCareerByLRN, saveCareerAssessment } from "./assets/js/career-bridge.js";
     import { renderEnrollmentResearchPanel } from "./assets/js/career-research-compare.js";
+    import { stageRolloverRecord, buildRolloverUrl } from "./assets/js/rollover-bridge.js";
 
     const form = document.getElementById('enroll-form');
     const classSelect = document.getElementById('f-classId');
@@ -1401,9 +1402,72 @@
       window.print();
     });
 
-    // ============================================================
-    // INIT (WAIT FOR AUTH SESSION FIRST)
-    // ============================================================
+    document.getElementById('btnPrintBeef')?.addEventListener('click', () => {
+      populateBEEFForm();
+      window.print();
+    });
+
+    function computeTargetSy(sy) {
+      const m = String(sy || "").match(/^(\d{4})\s*[-–]\s*(\d{4})$/);
+      return m ? `${Number(m[1]) + 1}-${Number(m[2]) + 1}` : "2027-2028";
+    }
+
+    function getRolloverParams() {
+      const sourceSy = CURRENT_CLASS_META?.schoolYear || "2026-2027";
+      return {
+        from: "enrollment",
+        sy: sourceSy,
+        targetSy: computeTargetSy(sourceSy),
+        classId: CURRENT_CLASS_ID || "",
+        studentId: SELECTED_STUDENT_ID || "",
+        lrn: document.getElementById('f-lrn')?.value.trim() || "",
+      };
+    }
+
+    document.getElementById('btnOpenRollover')?.addEventListener('click', () => {
+      location.href = buildRolloverUrl(getRolloverParams());
+    });
+
+    document.getElementById('btnStageAndRollover')?.addEventListener('click', async () => {
+      if (!CURRENT_CLASS_ID || !SELECTED_STUDENT_ID) {
+        alert("Select a class and learner from the roster first so their rollover record can be staged.");
+        return;
+      }
+      const btn = document.getElementById('btnStageAndRollover');
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Staging…";
+
+      try {
+        const rollParams = getRolloverParams();
+        const lastName = document.getElementById('f-lastName').value.trim().toUpperCase();
+        const firstName = document.getElementById('f-firstName').value.trim().toUpperCase();
+        const middleName = document.getElementById('f-middleName').value.trim().toUpperCase();
+        const fullName = `${lastName}, ${firstName}${middleName ? `, ${middleName}` : ""}`.trim();
+
+        await stageRolloverRecord(db, {
+          sourceSy: rollParams.sy,
+          targetSy: rollParams.targetSy,
+          sourceClassId: CURRENT_CLASS_ID,
+          sourceClassLabel: CURRENT_CLASS_META?.classLabel || CURRENT_CLASS_ID,
+          studentId: SELECTED_STUDENT_ID,
+          lrn: rollParams.lrn,
+          fullName,
+          sex: normalizeSex(document.getElementById('f-sex').value),
+          disposition: document.getElementById('f-nextDisposition')?.value || "promoted",
+          entryType: "rollover",
+          classMeta: CURRENT_CLASS_META || {},
+          actor: auth.currentUser || {},
+        });
+
+        location.href = buildRolloverUrl(rollParams);
+      } catch (err) {
+        console.error("[enrollment] stage rollover failed:", err);
+        alert("Could not stage rollover: " + (err.message || err.code || err));
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
 
     // ============================================================
     // INIT (WAIT FOR AUTH SESSION FIRST)
@@ -1422,6 +1486,7 @@
         form.style.display = 'block';
         progressSteps.style.display = 'flex';
         document.getElementById('btnPrintBeef').style.display = 'inline-flex';
+        document.getElementById('btnOpenRollover').style.display = 'inline-flex';
         await loadClasses();
       } catch (err) {
         console.error("[enrollment] init error:", err);
