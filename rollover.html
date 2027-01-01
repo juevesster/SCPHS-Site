@@ -372,6 +372,7 @@
       stageRolloverRecord,
       reassignRolloverSection,
       listRolloversForTargetSy,
+      cloneSectionShellsForTargetSy,
       parseGradeNum,
     } from "./assets/js/rollover-bridge.js";
 
@@ -892,7 +893,14 @@
     toast(`Created ${res.created} ${targetSy} shells (${res.skipped} already existed).`);
   } catch (err) {
     console.error("[rollover] clone shells failed:", err);
-    alert("Could not create section shells: " + (err.message || err.code || err));
+    if (err?.code === "permission-denied") {
+      const msg =
+        "Permission denied while creating Target SY shells. Check Firestore rules for classes (create/update for admin/staff) and verify your signed-in role.";
+      toast(msg);
+      alert(msg);
+    } else {
+      alert("Could not create section shells: " + (err?.message || err?.code || err));
+    }
   } finally {
     btn.disabled = false;
   }

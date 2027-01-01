@@ -22,6 +22,20 @@ export const DEFAULT_TRACK_CATALOG = {
   ],
 };
 
+function formatFirestoreError(err, actionLabel) {
+  const code = err?.code || "";
+  if (code === "permission-denied") {
+    const error = new Error(
+      `Missing Firestore permissions to ${actionLabel}. Confirm your account role (admin/coordinator) is allowed on classes and rollover rules.`
+    );
+    error.code = "permission-denied";
+    return error;
+  }
+  const error = new Error(err?.message || `Failed to ${actionLabel}.`);
+  error.code = code || "unknown";
+  return error;
+}
+
 export function parseGradeNum(classMeta) {
   const raw = String(classMeta?.gradeLevel || classMeta?.classLabel || "");
   const m = raw.match(/\b(7|8|9|10|11|12)\b/);
@@ -151,8 +165,12 @@ export async function stageRolloverRecord(db, payload) {
     createdAt: existing.createdAt || serverTimestamp(),
   };
 
-  await setDoc(ref, record, { merge: true });
-  return record;
+  try {
+    await setDoc(ref, record, { merge: true });
+    return record;
+  } catch (err) {
+    throw formatFirestoreError(err, `stage rollover for ${targetSy}`);
+  }
 }
 
 export async function reassignRolloverSection(db, {
@@ -169,65 +187,74 @@ export async function reassignRolloverSection(db, {
     throw new Error(`Section is at capacity (${cap.label}). Enable Admin/Coordinator override with a reason.`);
   }
 
-  const rolloverRef = doc(db, "enrollment_rollovers", rolloverId);
-  const snap = await getDoc(rolloverRef);
-  if (!snap.exists()) throw new Error("Rollover record not found.");
-  const r = snap.data();
+  try {
+    const rolloverRef = doc(db, "enrollment_rollovers", rolloverId);
+    const snap = await getDoc(rolloverRef);
+    if (!snap.exists()) throw new Error("Rollover record not found.");
+    const r = snap.data();
 
-  const batch = writeBatch(db);
-  const prevTargetClassId = r.targetClassId || "";
+    const batch = writeBatch(db);
+    const prevTargetClassId = r.targetClassId || "";
 
-  batch.set(rolloverRef, {
-    targetClassId: targetClass.id,
-    targetClassLabel: targetClass.classLabel || targetClass.id,
-    placementStatus: "assigned",
-    capacityOverride: Boolean(overrideCapacity && !cap.canAssignNormally),
-    overrideReason: overrideCapacity ? overrideReason : "",
-    assignedBy: actor.email || actor.uid || "coordinator",
-    assignedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }, { merge: true });
+    batch.set(rolloverRef, {
+      targetClassId: targetClass.id,
+      targetClassLabel: targetClass.classLabel || targetClass.id,
+      placementStatus: "assigned",
+      capacityOverride: Boolean(overrideCapacity && !cap.canAssignNormally),
+      overrideReason: overrideCapacity ? overrideReason : "",
+      assignedBy: actor.email || actor.uid || "coordinator",
+      assignedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
 
-  // Mirror next-SY placement into target class roster (non-destructive merge)
-  const newStudentRef = doc(db, "classes", targetClass.id, "students", r.studentId);
-  batch.set(newStudentRef, {
-    studentId: r.studentId,
-    lrn: r.lrn || "",
-    fullName: r.fullName || "",
-    sex: r.sex || "",
-    schoolYear: r.targetSy,
-    trackCategory: r.trackCategory || "",
-    programCode: r.programCode || "",
-    rolledOverFrom: {
-      schoolYear: r.sourceSy,
-      classId: r.sourceClassId,
-      disposition: r.disposition,
-      entryType: r.entryType,
-    },
-    enrollmentStatus: "Pending Confirmation",
-    updatedAt: serverTimestamp(),
-  }, { merge: true });
+    // Mirror next-SY placement into target class roster (non-destructive merge)
+    const newStudentRef = doc(db, "classes", targetClass.id, "students", r.studentId);
+    batch.set(newStudentRef, {
+      studentId: r.studentId,
+      lrn: r.lrn || "",
+      fullName: r.fullName || "",
+      sex: r.sex || "",
+      schoolYear: r.targetSy,
+      trackCategory: r.trackCategory || "",
+      programCode: r.programCode || "",
+      rolledOverFrom: {
+        schoolYear: r.sourceSy,
+        classId: r.sourceClassId,
+        disposition: r.disposition,
+        entryType: r.entryType,
+      },
+      enrollmentStatus: "Pending Confirmation",
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
 
-  // Mirror summary into enrollment_index
-  batch.set(doc(db, "enrollment_index", r.studentId), {
-    classId: targetClass.id,
-    classLabel: targetClass.classLabel || targetClass.id,
-    schoolYear: r.targetSy,
-    placementStatus: "assigned",
-    trackCategory: r.trackCategory || "",
-    programCode: r.programCode || "",
-    updatedAt: serverTimestamp(),
-  }, { merge: true });
+    // Mirror summary into enrollment_index
+    batch.set(doc(db, "enrollment_index", r.studentId), {
+      classId: targetClass.id,
+      classLabel: targetClass.classLabel || targetClass.id,
+      schoolYear: r.targetSy,
+      placementStatus: "assigned",
+      trackCategory: r.trackCategory || "",
+      programCode: r.programCode || "",
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
 
-  await batch.commit();
-  return { previousClassId: prevTargetClassId, newClassId: targetClass.id };
+    await batch.commit();
+    return { previousClassId: prevTargetClassId, newClassId: targetClass.id };
+  } catch (err) {
+    if (err?.message === "Rollover record not found.") throw err;
+    throw formatFirestoreError(err, `reassign section to ${targetClass?.classLabel || targetClass?.id || "target class"}`);
+  }
 }
 
 export async function listRolloversForTargetSy(db, targetSy = "2027-2028") {
-  const snap = await getDocs(collection(db, "enrollment_rollovers"));
-  return snap.docs
-    .map(d => ({ id: d.id, ...d.data() }))
-    .filter(r => String(r.targetSy) === String(targetSy));
+  try {
+    const snap = await getDocs(collection(db, "enrollment_rollovers"));
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((r) => String(r.targetSy) === String(targetSy));
+  } catch (err) {
+    throw formatFirestoreError(err, `load rollovers for ${targetSy}`);
+  }
 }
 
 export async function cloneSectionShellsForTargetSy(db, {
@@ -236,48 +263,52 @@ export async function cloneSectionShellsForTargetSy(db, {
   actor = {},
   policy = DEFAULT_CAPACITY_POLICY,
 }) {
-  const snap = await getDocs(collection(db, "classes"));
-  const sourceClasses = snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((c) => String(c.schoolYear || "") === String(sourceSy));
+  try {
+    const snap = await getDocs(collection(db, "classes"));
+    const sourceClasses = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((c) => String(c.schoolYear || "") === String(sourceSy));
 
-  const existingIds = new Set(snap.docs.map((d) => d.id));
-  const batch = writeBatch(db);
-  let created = 0;
-  let skipped = 0;
+    const existingIds = new Set(snap.docs.map((d) => d.id));
+    const batch = writeBatch(db);
+    let created = 0;
+    let skipped = 0;
 
-  for (const src of sourceClasses) {
-    const cleanBase = src.id.replace(/[-_](20\d{2}[-_]\d{4})$/, "");
-    const targetId = `${cleanBase}_${targetSy.replace(/[^a-zA-Z0-9-]/g, "")}`;
+    for (const src of sourceClasses) {
+      const cleanBase = src.id.replace(/[-_](20\d{2}[-_]\d{4})$/, "");
+      const targetId = `${cleanBase}_${targetSy.replace(/[^a-zA-Z0-9-]/g, "")}`;
 
-    if (existingIds.has(targetId)) {
-      skipped++;
-      continue;
+      if (existingIds.has(targetId)) {
+        skipped++;
+        continue;
+      }
+
+      const targetRef = doc(db, "classes", targetId);
+      batch.set(targetRef, {
+        classLabel: src.classLabel || targetId,
+        gradeLevel: src.gradeLevel || "",
+        trackCategory: src.trackCategory || "",
+        strand: src.strand || "",
+        programCode: src.programCode || "",
+        schoolYear: targetSy,
+        maxCapacity: Number(src.maxCapacity) || policy.maxCapacity,
+        targetMin: Number(src.targetMin) || policy.targetMin,
+        lowAlertThreshold: Number(src.lowAlertThreshold) || policy.lowAlertThreshold,
+        clonedFromClassId: src.id,
+        clonedFromSy: sourceSy,
+        isEmptyShell: true,
+        createdBy: actor.email || actor.uid || "admin",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+      created++;
     }
 
-    const targetRef = doc(db, "classes", targetId);
-    batch.set(targetRef, {
-      classLabel: src.classLabel || targetId,
-      gradeLevel: src.gradeLevel || "",
-      trackCategory: src.trackCategory || "",
-      strand: src.strand || "",
-      programCode: src.programCode || "",
-      schoolYear: targetSy,
-      maxCapacity: Number(src.maxCapacity) || policy.maxCapacity,
-      targetMin: Number(src.targetMin) || policy.targetMin,
-      lowAlertThreshold: Number(src.lowAlertThreshold) || policy.lowAlertThreshold,
-      clonedFromClassId: src.id,
-      clonedFromSy: sourceSy,
-      isEmptyShell: true,
-      createdBy: actor.email || actor.uid || "admin",
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    }, { merge: true });
-    created++;
+    if (created > 0) {
+      await batch.commit();
+    }
+    return { created, skipped, totalSource: sourceClasses.length };
+  } catch (err) {
+    throw formatFirestoreError(err, `create ${targetSy} section shells`);
   }
-
-  if (created > 0) {
-    await batch.commit();
-  }
-  return { created, skipped, totalSource: sourceClasses.length };
 }
