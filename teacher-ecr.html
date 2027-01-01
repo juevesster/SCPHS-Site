@@ -142,6 +142,7 @@
     .preview-options { display: flex; flex-direction: column; gap: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
     .preview-options label { display: flex; align-items: center; gap: 8px; font-size: 0.83rem; color: #0f2b4f; font-weight: 600; cursor: pointer; }
     .preview-note { font-size: 0.78rem; color: #475569; margin-bottom: 10px; line-height: 1.4; }
+    .manual-match-select { max-width: 270px; padding: 5px 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 0.76rem; font-family: inherit; background: #fff; color: #0f2b4f; }
   </style>
 </head>
 <body>
@@ -191,16 +192,16 @@
         </div>
         <div class="workflow-content">
           <p style="font-size: 0.85rem; color: #14532d; margin-bottom: 15px;">
-            Select the <strong>Active Term</strong> in the sidebar first, then import your Excel file. By default, only the selected term is imported so previously saved or approved terms stay safe.
+            Select the <strong>Active Term</strong> in the sidebar first, then import your Excel file. Unmatched names (e.g., spelling variants or suffix changes) can be manually mapped in the preview modal before confirming.
           </p>
           <div class="workflow-steps">
             <div class="wf-step">
-              <h4>1. Teacher / Admin (Import &amp; Save)</h4>
-              <p>Pick Term 1, then Term 2, then Term 3 in sequence. Review matched vs. cross-section learners in the preview modal, save scores, and click <strong>Submit for Review</strong>.</p>
+              <h4>1. Teacher / Admin (Import &amp; Confirm)</h4>
+              <p>Pick Term 1, then Term 2, then Term 3. Resolve any unmatched names using the dropdown, save scores, and click <strong>Submit for Review</strong>.</p>
             </div>
             <div class="wf-step adviser">
               <h4>2. Adviser (Review &amp; Approve)</h4>
-              <p>Verify computed grades per term and click <strong>Approve</strong> (or <strong>Return for Revision</strong>). Submitted/approved terms are protected from accidental import overwrites.</p>
+              <p>Verify computed grades per term and click <strong>Approve</strong> (or <strong>Return for Revision</strong>). Submitted/approved terms stay protected.</p>
             </div>
             <div class="wf-step student">
               <h4>3. Student (Release)</h4>
@@ -304,9 +305,9 @@
 
   <!-- Review Import Modal -->
   <div class="modal" id="ecrPreviewModal">
-    <div class="modal-panel" style="max-width:800px;">
+    <div class="modal-panel" style="max-width:860px;">
       <div class="modal-head">
-        <h3>📋 Review ECR Import</h3>
+        <h3>📋 Review ECR Import &amp; Manual Matching</h3>
         <button type="button" data-close-modal="ecrPreviewModal">✕</button>
       </div>
       <div class="modal-body">
@@ -328,7 +329,7 @@
           </label>
         </div>
 
-        <div id="ecrPreviewList" style="max-height:340px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;font-size:0.82rem;"></div>
+        <div id="ecrPreviewList" style="max-height:360px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;font-size:0.82rem;"></div>
       </div>
       <div class="modal-foot">
         <button class="btn btn-outline" type="button" data-close-modal="ecrPreviewModal">Cancel</button>
@@ -367,9 +368,12 @@
     let ASSESSMENTS = { ww: [], pt: [], st: [] };
     let STATUS = "draft";
     let CAN_EDIT = true;
+
     let PENDING_WORKBOOK = null;
     let PENDING_TERM_SHEETS = [];
-    let PENDING_ROSTER_LOOKUP = null;
+    let PENDING_ROSTER_ENTRIES = [];
+    let PENDING_ROSTER_BY_KEY = new Map();
+    let MANUAL_MATCH_OVERRIDES = new Map(); // normKey -> rosterKey | "__SKIP__"
 
     function esc(s) {
       return String(s == null ? "" : s)
@@ -397,11 +401,12 @@
       return doc(db, "classes", classId, "ecr", toFirestoreDocId(subjectCode), "terms", String(termStr), "scores", studentId);
     }
 
-    function normalizeName(name) {
+    function cleanName(name) {
       return String(name || "")
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .toUpperCase()
+        .replace(/\b(JR|SR|II|III|IV)\b/g, " ")
         .replace(/[^A-Z0-9,\s]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
@@ -822,7 +827,6 @@
       const existingTermData = existingEcrSnap.exists() ? (existingEcrSnap.data().terms?.[termKey] || {}) : {};
       const existingStatus = existingTermData.status || "draft";
 
-      // Never downgrade submitted or approved terms during import
       const nextStatus = (existingStatus === "submitted" || existingStatus === "approved")
         ? existingStatus
         : (options.fallbackStatus || "draft");
@@ -1011,37 +1015,94 @@
         const hasAnyData = wwItems.some(x => x.score !== null) || ptItems.some(x => x.score !== null) || Object.values(stItems).some(x => x.score !== null) || sheetTermGrade !== null;
         if (!hasAnyData) continue;
 
-        studentScoresByName.set(normalizeName(rawName), { term: termNum, wwItems, ptItems, stItems, sheetTermGrade });
+        const key = cleanName(rawName);
+        if (key) studentScoresByName.set(key, { rawName, term: termNum, wwItems, ptItems, stItems, sheetTermGrade });
       }
       return { wwAssessments, ptAssessments, stAssessments, studentScoresByName };
     }
 
-    async function buildSchoolRosterLookup() {
-      const lookup = new Map();
-      const register = (student, cls) => {
-        const info = { classId: cls.id, classLabel: cls.classLabel || cls.id, studentId: student.id, student };
-        const candidates = [
-          student.fullName,
-          student.lastName && student.firstName ? `${student.lastName}, ${student.firstName}` : "",
-          student.lastName && student.firstName ? `${student.lastName}, ${student.firstName} ${student.middleName?.[0] || ""}`.trim() : "",
-        ].filter(Boolean);
-        candidates.forEach(c => lookup.set(normalizeName(c), info));
+    async function buildSchoolRosterEntries() {
+      const seen = new Map(); // rosterKey -> entry
+      const addStudent = (student, cls) => {
+        const key = `${cls.id}::${student.id}`;
+        if (seen.has(key)) return;
+        const displayName = student.fullName || [student.lastName, student.firstName].filter(Boolean).join(", ") || student.id;
+        const cKey = cleanName(displayName);
+        const [surname = "", rest = ""] = cKey.split(",");
+        const tokens = rest.trim().split(/\s+/).filter(t => t.length > 1);
+        seen.set(key, {
+          rosterKey: key,
+          classId: cls.id,
+          classLabel: cls.classLabel || cls.id,
+          studentId: student.id,
+          student,
+          displayName,
+          cKey,
+          surname: surname.trim(),
+          tokens,
+        });
       };
 
-      STUDENTS.forEach(s => register(s, SELECTED_CLASS));
+      STUDENTS.forEach(s => addStudent(s, SELECTED_CLASS));
 
       const targetClasses = ALL_CLASSES.filter(c => c.id !== SELECTED_CLASS.id);
       await Promise.all(targetClasses.map(async (cls) => {
         try {
           const snap = await getDocs(collection(db, "classes", cls.id, "students"));
-          snap.forEach(d => register({ id: d.id, ...d.data() }, cls));
+          snap.forEach(d => addStudent({ id: d.id, ...d.data() }, cls));
         } catch {}
       }));
-      return lookup;
+
+      const entries = Array.from(seen.values()).sort((a, b) => {
+        const aCur = a.classId === SELECTED_CLASS.id ? 0 : 1;
+        const bCur = b.classId === SELECTED_CLASS.id ? 0 : 1;
+        if (aCur !== bCur) return aCur - bCur;
+        return a.displayName.localeCompare(b.displayName);
+      });
+
+      const byKey = new Map(entries.map(e => [e.rosterKey, e]));
+      return { entries, byKey };
+    }
+
+    function autoMatchRoster(normKey, entries) {
+      const exact = entries.find(e => e.cKey === normKey);
+      if (exact) return exact;
+
+      const [surname = "", rest = ""] = normKey.split(",");
+      const sClean = surname.trim();
+      const gTokens = rest.trim().split(/\s+/).filter(t => t.length > 1);
+      if (!sClean) return null;
+
+      const sameSurname = entries.filter(e => e.surname === sClean);
+      if (!sameSurname.length) return null;
+
+      if (gTokens.length) {
+        const overlap = sameSurname.filter(e =>
+          gTokens.some(tok => e.tokens.includes(tok) || e.tokens.some(et => et.startsWith(tok) || tok.startsWith(et)))
+        );
+        if (overlap.length === 1) return overlap[0];
+        if (overlap.length > 1) {
+          const firstHit = overlap.find(e => e.tokens[0] === gTokens[0]);
+          if (firstHit) return firstHit;
+        }
+      }
+
+      return sameSurname.length === 1 ? sameSurname[0] : null;
+    }
+
+    function resolveRowMatch(normKey) {
+      const override = MANUAL_MATCH_OVERRIDES.get(normKey);
+      if (override === "__SKIP__") return { status: "skipped", entry: null };
+      if (override && PENDING_ROSTER_BY_KEY.has(override)) {
+        return { status: "manual", entry: PENDING_ROSTER_BY_KEY.get(override) };
+      }
+      const auto = autoMatchRoster(normKey, PENDING_ROSTER_ENTRIES);
+      if (auto) return { status: "auto", entry: auto };
+      return { status: "unmatched", entry: null };
     }
 
     function buildPreviewFromWorkbook() {
-      if (!PENDING_WORKBOOK || !PENDING_ROSTER_LOOKUP) return;
+      if (!PENDING_WORKBOOK || !PENDING_ROSTER_ENTRIES.length) return;
       const activeOnly = $("chkActiveTermOnly")?.checked !== false;
       const sheets = activeOnly
         ? PENDING_TERM_SHEETS.filter(t => t.num === CURRENT_TERM)
@@ -1063,50 +1124,100 @@
       for (const t of sheets) {
         const parsed = parseTermSheet(PENDING_WORKBOOK.Sheets[t.name], t.num);
         parsed.studentScoresByName.forEach((entry, normKey) => {
-          let match = PENDING_ROSTER_LOOKUP.get(normKey);
-          if (!match) {
-            const prefix = normKey.split(" ").slice(0, 2).join(" ");
-            for (const [k, info] of PENDING_ROSTER_LOOKUP.entries()) {
-              if (k.startsWith(prefix)) { match = info; break; }
-            }
-          }
           if (!previewRows.has(normKey)) {
-            previewRows.set(normKey, { rawName: normKey, match: match || null, grades: { 1: "—", 2: "—", 3: "—" } });
+            previewRows.set(normKey, { normKey, rawName: entry.rawName, grades: { 1: "—", 2: "—", 3: "—" } });
           }
           previewRows.get(normKey).grades[t.num] = entry.sheetTermGrade ?? "—";
         });
       }
 
       const rowsArr = Array.from(previewRows.values());
-      const sameSectionCount = rowsArr.filter(r => r.match && r.match.classId === SELECTED_CLASS.id).length;
-      const crossSectionCount = rowsArr.filter(r => r.match && r.match.classId !== SELECTED_CLASS.id).length;
-      const skippedCount = rowsArr.filter(r => !r.match).length;
+      let sameSectionCount = 0;
+      let crossSectionCount = 0;
+      let manualCount = 0;
+      let unmatchedCount = 0;
+
+      const rosterOptionsHtml = PENDING_ROSTER_ENTRIES.map(e => {
+        const suffix = e.classId === SELECTED_CLASS.id ? "" : ` — ${e.classLabel}`;
+        return `<option value="${esc(e.rosterKey)}">${esc(e.displayName + suffix)}</option>`;
+      }).join("");
+
+      $("ecrPreviewList").innerHTML = rowsArr.map(r => {
+        const resolved = resolveRowMatch(r.normKey);
+        const entry = resolved.entry;
+
+        let badge = "⚠ UNMATCHED";
+        let color = "#dc2626";
+        let bg = "#fef2f2";
+
+        if (resolved.status === "skipped") {
+          badge = "⊘ SKIPPED";
+          color = "#64748b";
+          bg = "#f8fafc";
+        } else if (entry) {
+          if (resolved.status === "manual") manualCount++;
+          if (entry.classId === SELECTED_CLASS.id) {
+            sameSectionCount++;
+            badge = resolved.status === "manual" ? "✓ MANUAL (CURRENT)" : "✓ CURRENT";
+            color = "#059669";
+            bg = "#fff";
+          } else {
+            crossSectionCount++;
+            badge = resolved.status === "manual" ? `↔ MANUAL (${esc(entry.classLabel)})` : `↔ ${esc(entry.classLabel)}`;
+            color = "#1e40af";
+            bg = "#eff6ff";
+          }
+        } else {
+          unmatchedCount++;
+        }
+
+        const currentOverride = MANUAL_MATCH_OVERRIDES.get(r.normKey) || "";
+        const pickerHtml = (resolved.status === "unmatched" || resolved.status === "manual" || resolved.status === "skipped")
+          ? `
+            <select class="manual-match-select" data-norm-key="${esc(r.normKey)}">
+              <option value="">— Choose student manually —</option>
+              <option value="__SKIP__" ${currentOverride === "__SKIP__" ? "selected" : ""}>Skip this row</option>
+              ${rosterOptionsHtml.replace(
+                `value="${esc(currentOverride)}"`,
+                `value="${esc(currentOverride)}" selected`
+              )}
+            </select>
+          `
+          : "";
+
+        return `
+          <div style="display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid #f3f4f6;background:${bg};flex-wrap:wrap;">
+            <span style="min-width:155px;font-size:0.72rem;font-weight:800;color:${color};">${badge}</span>
+            <div style="flex:1;min-width:200px;">
+              <div style="font-weight:600;color:#0f2b4f;">${esc(entry ? entry.displayName : r.rawName)}</div>
+              ${entry && entry.displayName.toUpperCase() !== r.rawName.toUpperCase() ? `<div style="font-size:0.7rem;color:#64748b;">Excel: ${esc(r.rawName)}</div>` : ""}
+            </div>
+            ${pickerHtml}
+            <span style="font-size:0.75rem;color:#475569;min-width:135px;text-align:right;">T1: <strong>${r.grades[1]}</strong> · T2: <strong>${r.grades[2]}</strong> · T3: <strong>${r.grades[3]}</strong></span>
+          </div>
+        `;
+      }).join("");
+
+      $("ecrPreviewList").querySelectorAll(".manual-match-select").forEach(sel => {
+        sel.addEventListener("change", () => {
+          const k = sel.dataset.normKey;
+          if (!sel.value) MANUAL_MATCH_OVERRIDES.delete(k);
+          else MANUAL_MATCH_OVERRIDES.set(k, sel.value);
+          buildPreviewFromWorkbook();
+        });
+      });
 
       $("ecrPreviewSummary").innerHTML =
         `Sheets: <strong>${sheets.map(t => t.name).join(", ")}</strong> (${rowsArr.length} learners) — ` +
         `<span style="color:#059669;font-weight:700;">${sameSectionCount} in ${esc(SELECTED_CLASS.classLabel)}</span> · ` +
         `<span style="color:#1e40af;font-weight:700;">${crossSectionCount} in other sections</span> · ` +
-        `<span style="color:#dc2626;font-weight:700;">${skippedCount} unmatched</span>.`;
+        `<span style="color:#7c3aed;font-weight:700;">${manualCount} manual</span> · ` +
+        `<span style="color:#dc2626;font-weight:700;">${unmatchedCount} unmatched</span>.`;
 
       $("ecrPreviewNote").textContent =
-        STATUS === "submitted" || STATUS === "approved"
-          ? `Note: ${termLabel(CURRENT_TERM)} is currently ${STATUS.toUpperCase()}. Importing will keep its approval status locked.`
-          : "Existing scores are preserved unless you check 'Overwrite existing student scores'.";
-
-      $("ecrPreviewList").innerHTML = rowsArr.map(r => {
-        const isCurrent = r.match && r.match.classId === SELECTED_CLASS.id;
-        const isCross = r.match && r.match.classId !== SELECTED_CLASS.id;
-        const badge = isCurrent ? "✓ CURRENT" : isCross ? `↔ ${esc(r.match.classLabel)}` : "⚠ UNMATCHED";
-        const color = isCurrent ? "#059669" : isCross ? "#1e40af" : "#dc2626";
-        const bg = isCurrent ? "#fff" : isCross ? "#eff6ff" : "#fef2f2";
-        return `
-          <div style="display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid #f3f4f6;background:${bg};">
-            <span style="min-width:150px;font-size:0.72rem;font-weight:800;color:${color};">${badge}</span>
-            <span style="flex:1;font-weight:600;color:#0f2b4f;">${esc(r.match ? r.match.student.fullName : r.rawName)}</span>
-            <span style="font-size:0.75rem;color:#475569;min-width:135px;text-align:right;">T1: <strong>${r.grades[1]}</strong> · T2: <strong>${r.grades[2]}</strong> · T3: <strong>${r.grades[3]}</strong></span>
-          </div>
-        `;
-      }).join("");
+        unmatchedCount
+          ? `${unmatchedCount} row(s) still need manual selection (or Skip) before importing. Existing approved/submitted terms stay locked.`
+          : "All rows are resolved. Existing approved/submitted terms stay locked.";
     }
 
     $("btnImportExcel")?.addEventListener("click", () => {
@@ -1127,9 +1238,12 @@
 
         if (!termSheets.length) throw new Error("No TERM1, TERM2, or TERM3 sheets found in workbook.");
 
+        const roster = await buildSchoolRosterEntries();
         PENDING_WORKBOOK = wb;
         PENDING_TERM_SHEETS = termSheets;
-        PENDING_ROSTER_LOOKUP = await buildSchoolRosterLookup();
+        PENDING_ROSTER_ENTRIES = roster.entries;
+        PENDING_ROSTER_BY_KEY = roster.byKey;
+        MANUAL_MATCH_OVERRIDES.clear();
 
         $("chkActiveTermOnly").checked = true;
         $("chkOverwriteExisting").checked = false;
@@ -1143,7 +1257,7 @@
     $("chkActiveTermOnly")?.addEventListener("change", buildPreviewFromWorkbook);
 
     $("btnConfirmEcrImport")?.addEventListener("click", async () => {
-      if (!PENDING_WORKBOOK || !PENDING_ROSTER_LOOKUP) return;
+      if (!PENDING_WORKBOOK || !PENDING_ROSTER_ENTRIES.length) return;
       const btn = $("btnConfirmEcrImport");
       const activeOnly = $("chkActiveTermOnly")?.checked !== false;
       const routeCross = $("chkRouteCrossSection")?.checked !== false;
@@ -1173,20 +1287,16 @@
           const scoresByClass = new Map();
 
           parsed.studentScoresByName.forEach((entry, normKey) => {
-            let match = PENDING_ROSTER_LOOKUP.get(normKey);
-            if (!match) {
-              const prefix = normKey.split(" ").slice(0, 2).join(" ");
-              for (const [k, info] of PENDING_ROSTER_LOOKUP.entries()) {
-                if (k.startsWith(prefix)) { match = info; break; }
-              }
-            }
-            if (!match) return;
+            const resolved = resolveRowMatch(normKey);
+            if (!resolved.entry) return;
+            const match = resolved.entry;
             if (!scoresByClass.has(match.classId)) scoresByClass.set(match.classId, {});
             scoresByClass.get(match.classId)[match.studentId] = {
               ...entry,
-              studentName: match.student.fullName || "",
+              studentName: match.student.fullName || match.displayName || "",
               lrn: match.student.lrn || "",
               sex: match.student.sex || "",
+              manualMatched: resolved.status === "manual",
             };
           });
 
@@ -1215,7 +1325,9 @@
         $("ecrPreviewModal").classList.remove("show");
         PENDING_WORKBOOK = null;
         PENDING_TERM_SHEETS = [];
-        PENDING_ROSTER_LOOKUP = null;
+        PENDING_ROSTER_ENTRIES = [];
+        PENDING_ROSTER_BY_KEY.clear();
+        MANUAL_MATCH_OVERRIDES.clear();
 
         await loadECR();
 
