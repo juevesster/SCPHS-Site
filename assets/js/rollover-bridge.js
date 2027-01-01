@@ -36,6 +36,25 @@ function formatFirestoreError(err, actionLabel) {
   return error;
 }
 
+function splitFullName(fullName = "", fallback = {}) {
+  const parts = String(fullName || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return {
+    lastName: fallback.lastName || parts[0] || "",
+    firstName: fallback.firstName || parts[1] || "",
+    middleName: fallback.middleName || parts[2] || "",
+  };
+}
+
+function normalizeSex(sex = "") {
+  const raw = String(sex || "").trim();
+  if (/^f/i.test(raw)) return "F";
+  if (/^m/i.test(raw)) return "M";
+  return raw;
+}
+
 export function parseGradeNum(classMeta) {
   const raw = String(classMeta?.gradeLevel || classMeta?.classLabel || "");
   const m = raw.match(/\b(7|8|9|10|11|12)\b/);
@@ -116,6 +135,9 @@ export async function stageRolloverRecord(db, payload) {
     studentId,
     lrn = "",
     fullName = "",
+    lastName = "",
+    firstName = "",
+    middleName = "",
     sex = "",
     disposition = "promoted",
     entryType = "rollover", // "rollover" | "late_enrollment"
@@ -132,6 +154,11 @@ export async function stageRolloverRecord(db, payload) {
 
   const existingSnap = await getDoc(ref);
   const existing = existingSnap.exists() ? existingSnap.data() : {};
+  const names = splitFullName(fullName || existing.fullName || "", {
+    lastName: lastName || existing.lastName || "",
+    firstName: firstName || existing.firstName || "",
+    middleName: middleName || existing.middleName || "",
+  });
 
   // Preserve an already-assigned section unless explicitly cleared
   const keepAssignedSection =
@@ -148,7 +175,10 @@ export async function stageRolloverRecord(db, payload) {
     studentId,
     lrn,
     fullName,
-    sex,
+    lastName: names.lastName,
+    firstName: names.firstName,
+    middleName: names.middleName,
+    sex: normalizeSex(sex || existing.sex || ""),
     entryType,
     disposition,
     targetGrade: target.targetGrade,
@@ -193,10 +223,36 @@ export async function reassignRolloverSection(db, {
     if (!snap.exists()) throw new Error("Rollover record not found.");
     const r = snap.data();
 
+    // Pull source roster profile if available so SF1 fields stay populated
+    let sourceStudent = {};
+    if (r.sourceClassId && r.studentId) {
+      try {
+        const srcSnap = await getDoc(doc(db, "classes", r.sourceClassId, "students", r.studentId));
+        if (srcSnap.exists()) sourceStudent = srcSnap.data() || {};
+      } catch {
+        // Non-fatal: continue with rollover metadata
+      }
+    }
+
+    const names = splitFullName(r.fullName || sourceStudent.fullName || "", {
+      lastName: r.lastName || sourceStudent.lastName || "",
+      firstName: r.firstName || sourceStudent.firstName || "",
+      middleName: r.middleName || sourceStudent.middleName || "",
+    });
+    const sexNorm = normalizeSex(r.sex || sourceStudent.sex || "");
+    const resolvedFullName =
+      r.fullName ||
+      sourceStudent.fullName ||
+      [names.lastName, names.firstName, names.middleName].filter(Boolean).join(", ");
+
     const batch = writeBatch(db);
     const prevTargetClassId = r.targetClassId || "";
 
     batch.set(rolloverRef, {
+      lastName: names.lastName,
+      firstName: names.firstName,
+      middleName: names.middleName,
+      sex: sexNorm,
       targetClassId: targetClass.id,
       targetClassLabel: targetClass.classLabel || targetClass.id,
       placementStatus: "assigned",
@@ -209,14 +265,17 @@ export async function reassignRolloverSection(db, {
 
     // Mirror next-SY placement into target class roster (non-destructive merge)
     const newStudentRef = doc(db, "classes", targetClass.id, "students", r.studentId);
-    batch.set(newStudentRef, {
+    const rosterPayload = {
       studentId: r.studentId,
-      lrn: r.lrn || "",
-      fullName: r.fullName || "",
-      sex: r.sex || "",
+      lrn: r.lrn || sourceStudent.lrn || "",
+      fullName: resolvedFullName,
+      lastName: names.lastName,
+      firstName: names.firstName,
+      middleName: names.middleName,
+      sex: sexNorm,
       schoolYear: r.targetSy,
-      trackCategory: r.trackCategory || "",
-      programCode: r.programCode || "",
+      trackCategory: r.trackCategory || sourceStudent.trackCategory || "",
+      programCode: r.programCode || sourceStudent.programCode || "",
       rolledOverFrom: {
         schoolYear: r.sourceSy,
         classId: r.sourceClassId,
@@ -225,7 +284,21 @@ export async function reassignRolloverSection(db, {
       },
       enrollmentStatus: "Pending Confirmation",
       updatedAt: serverTimestamp(),
-    }, { merge: true });
+    };
+
+    const carryFields = [
+      "birthDate", "age", "religion", "motherTongue", "ip",
+      "addressHouse", "addressBarangay", "addressMunicipality", "addressProvince",
+      "fatherName", "motherName", "guardianName", "guardianRelationship",
+      "contactNumber", "gwa", "remarks",
+    ];
+    for (const field of carryFields) {
+      if (sourceStudent[field] !== undefined && sourceStudent[field] !== null && sourceStudent[field] !== "") {
+        rosterPayload[field] = sourceStudent[field];
+      }
+    }
+
+    batch.set(newStudentRef, rosterPayload, { merge: true });
 
     // Mirror summary into enrollment_index
     batch.set(doc(db, "enrollment_index", r.studentId), {
