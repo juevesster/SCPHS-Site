@@ -138,6 +138,10 @@
     .wf-step.student { border-left-color: #8b5cf6; }
     .wf-step h4 { margin: 0 0 8px 0; font-size: 0.9rem; color: #1e293b; }
     .wf-step p { margin: 0; font-size: 0.8rem; color: #64748b; line-height: 1.4; }
+
+    .preview-options { display: flex; flex-direction: column; gap: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+    .preview-options label { display: flex; align-items: center; gap: 8px; font-size: 0.83rem; color: #0f2b4f; font-weight: 600; cursor: pointer; }
+    .preview-note { font-size: 0.78rem; color: #475569; margin-bottom: 10px; line-height: 1.4; }
   </style>
 </head>
 <body>
@@ -182,25 +186,25 @@
     <div class="dashboard-scroll">
       <div class="workflow-guide">
         <div class="workflow-header" onclick="this.nextElementSibling.classList.toggle('show'); this.querySelector('.toggle-icon').innerText = this.nextElementSibling.classList.contains('show') ? '▲' : '▼';">
-          <div>How the Grading Workflow Works</div>
+          <div>How the Term-by-Term &amp; Team-Split Grading Workflow Works</div>
           <span class="toggle-icon">▼</span>
         </div>
         <div class="workflow-content">
           <p style="font-size: 0.85rem; color: #14532d; margin-bottom: 15px;">
-            Follow these steps to ensure grades are calculated, reviewed, and released correctly according to DepEd DO 015.
+            Select the <strong>Active Term</strong> in the sidebar first, then import your Excel file. By default, only the selected term is imported so previously saved or approved terms stay safe.
           </p>
           <div class="workflow-steps">
             <div class="wf-step">
-              <h4>1. Teacher (You)</h4>
-              <p>Enter scores manually or import a Tri-Term Excel workbook (<code>TERM1</code>, <code>TERM2</code>, <code>TERM3</code>). Team-split learners from other sections can be routed to their own class roster in the preview modal.</p>
+              <h4>1. Teacher / Admin (Import &amp; Save)</h4>
+              <p>Pick Term 1, then Term 2, then Term 3 in sequence. Review matched vs. cross-section learners in the preview modal, save scores, and click <strong>Submit for Review</strong>.</p>
             </div>
             <div class="wf-step adviser">
-              <h4>2. Adviser</h4>
-              <p>Review the computed grades and click <strong>Approve</strong> (or <strong>Return for Revision</strong>).</p>
+              <h4>2. Adviser (Review &amp; Approve)</h4>
+              <p>Verify computed grades per term and click <strong>Approve</strong> (or <strong>Return for Revision</strong>). Submitted/approved terms are protected from accidental import overwrites.</p>
             </div>
             <div class="wf-step student">
-              <h4>3. Student</h4>
-              <p>Approved grades appear on the Student Portal Dashboard and Report Card.</p>
+              <h4>3. Student (Release)</h4>
+              <p>Approved term grades appear on the Student Portal Dashboard and Report Card.</p>
             </div>
           </div>
         </div>
@@ -223,7 +227,7 @@
         </div>
 
         <div class="select-card">
-          <h3>🎯 Select Subject</h3>
+          <h3>🎯 Select Class &amp; Subject</h3>
           <div class="select-grid">
             <select id="classSelect"><option>Loading classes…</option></select>
             <select id="subjectSelect" disabled><option>Select class first</option></select>
@@ -240,7 +244,7 @@
             <button class="btn btn-success" id="btnSave">💾 Save Scores</button>
             <button class="btn btn-warning" id="btnSubmit">📤 Submit for Review</button>
             <button class="btn btn-outline" id="btnAddAssessment">➕ Add Assessment</button>
-            <button class="btn btn-primary" id="btnImportExcel">📥 Import Tri-Term Excel</button>
+            <button class="btn btn-primary" id="btnImportExcel">📥 Import Term Excel</button>
             <input type="file" id="ecrFileInput" accept=".xlsx,.xls" hidden />
             <button class="btn btn-outline" id="btnPrint">🖨 Print</button>
             <button class="btn btn-danger" id="btnReset" style="display:none;">🔄 Reset to Draft</button>
@@ -263,7 +267,7 @@
     <div class="modal-panel">
       <div class="modal-head">
         <h3>➕ Add Assessment</h3>
-        <button onclick="document.getElementById('addModal').classList.remove('show')">✕</button>
+        <button type="button" data-close-modal="addModal">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -292,30 +296,43 @@
         </div>
       </div>
       <div class="modal-foot">
-        <button class="btn btn-outline" onclick="document.getElementById('addModal').classList.remove('show')">Cancel</button>
-        <button class="btn btn-success" id="btnConfirmAdd">Add</button>
+        <button class="btn btn-outline" type="button" data-close-modal="addModal">Cancel</button>
+        <button class="btn btn-success" type="button" id="btnConfirmAdd">Add</button>
       </div>
     </div>
   </div>
 
-  <!-- Review Tri-Term Import Modal -->
+  <!-- Review Import Modal -->
   <div class="modal" id="ecrPreviewModal">
-    <div class="modal-panel" style="max-width:780px;">
+    <div class="modal-panel" style="max-width:800px;">
       <div class="modal-head">
-        <h3>📋 Review Tri-Term ECR Import</h3>
-        <button onclick="document.getElementById('ecrPreviewModal').classList.remove('show')">✕</button>
+        <h3>📋 Review ECR Import</h3>
+        <button type="button" data-close-modal="ecrPreviewModal">✕</button>
       </div>
       <div class="modal-body">
-        <p id="ecrPreviewSummary" style="margin:0 0 10px;font-size:0.88rem;color:#4b5563;"></p>
-        <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;color:#0f2b4f;font-weight:600;margin-bottom:12px;cursor:pointer;">
-          <input type="checkbox" id="chkRouteCrossSection" checked />
-          Route matched team-split learners from other sections (e.g., Ametrine, Tanzanite) to their own class ECR
-        </label>
+        <p id="ecrPreviewSummary" style="margin:0 0 8px;font-size:0.88rem;color:#334155;font-weight:600;"></p>
+        <div class="preview-note" id="ecrPreviewNote"></div>
+
+        <div class="preview-options">
+          <label>
+            <input type="checkbox" id="chkActiveTermOnly" checked />
+            Import <strong>Active Term only</strong> (<span id="previewActiveTermLabel">Term 1</span>) — recommended for step-by-step Term 1 → Term 2 → Term 3 uploads
+          </label>
+          <label>
+            <input type="checkbox" id="chkRouteCrossSection" checked />
+            Route matched team-split learners from other sections (e.g., Ametrine, Tanzanite, Citrine) to their own class ECR
+          </label>
+          <label>
+            <input type="checkbox" id="chkOverwriteExisting" />
+            Overwrite existing student scores in the target term (leave unchecked to only fill missing/new records)
+          </label>
+        </div>
+
         <div id="ecrPreviewList" style="max-height:340px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;font-size:0.82rem;"></div>
       </div>
       <div class="modal-foot">
-        <button class="btn btn-outline" onclick="document.getElementById('ecrPreviewModal').classList.remove('show')">Cancel</button>
-        <button class="btn btn-success" id="btnConfirmEcrImport">✓ Confirm Import</button>
+        <button class="btn btn-outline" type="button" data-close-modal="ecrPreviewModal">Cancel</button>
+        <button class="btn btn-success" type="button" id="btnConfirmEcrImport">✓ Confirm Import</button>
       </div>
     </div>
   </div>
@@ -350,12 +367,18 @@
     let ASSESSMENTS = { ww: [], pt: [], st: [] };
     let STATUS = "draft";
     let CAN_EDIT = true;
-    let PENDING_ECR_IMPORT = null;
+    let PENDING_WORKBOOK = null;
+    let PENDING_TERM_SHEETS = [];
+    let PENDING_ROSTER_LOOKUP = null;
 
     function esc(s) {
       return String(s == null ? "" : s)
         .replace(/&/g, "&amp;").replace(/</g, "&lt;")
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function termLabel(num) {
+      return Number(num) === 4 ? "Legacy" : `Term ${num}`;
     }
 
     function toFirestoreDocId(value) {
@@ -390,8 +413,15 @@
       t.textContent = msg;
       t.className = "toast show " + type;
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => t.className = "toast", 4000);
+      toastTimer = setTimeout(() => { t.className = "toast"; }, 4200);
     }
+
+    document.querySelectorAll("[data-close-modal]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = $(btn.dataset.closeModal);
+        if (target) target.classList.remove("show");
+      });
+    });
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
@@ -414,14 +444,14 @@
       $("navAvatar").textContent = (CURRENT_PROFILE?.name || user.email)[0].toUpperCase();
 
       $("termPicker").value = String(CURRENT_TERM);
-      $("activeTermBadge").textContent = CURRENT_TERM === 4 ? "Legacy" : `Term ${CURRENT_TERM}`;
+      $("activeTermBadge").textContent = termLabel(CURRENT_TERM);
 
       await loadMyClasses();
 
       $("loading").style.display = "none";
       $("content").style.display = "block";
 
-      if (INITIAL_CLASS_ID) {
+      if (INITIAL_CLASS_ID && MY_CLASSES.some(c => c.id === INITIAL_CLASS_ID)) {
         $("classSelect").value = INITIAL_CLASS_ID;
         await loadSubjectsForClass(INITIAL_CLASS_ID);
       }
@@ -429,7 +459,7 @@
 
     $("termPicker")?.addEventListener("change", (e) => {
       CURRENT_TERM = parseInt(e.target.value, 10);
-      $("activeTermBadge").textContent = CURRENT_TERM === 4 ? "Legacy" : `Term ${CURRENT_TERM}`;
+      $("activeTermBadge").textContent = termLabel(CURRENT_TERM);
       if (SELECTED_CLASS && SELECTED_SUBJECT) loadECR();
     });
 
@@ -449,7 +479,7 @@
           continue;
         }
         const isAdviser = cls.adviserUid === CURRENT_USER.uid;
-        const isTeacher = cls.teacherUids?.includes(CURRENT_USER.uid);
+        const isTeacher = Array.isArray(cls.teacherUids) && cls.teacherUids.includes(CURRENT_USER.uid);
         let isInProgram = false;
 
         if (!isAdviser && !isTeacher) {
@@ -480,9 +510,11 @@
           $("ecrBody").style.display = "none";
           $("subjectSelect").innerHTML = '<option>Select class first</option>';
           $("subjectSelect").disabled = true;
+          SELECTED_CLASS = null;
+          SELECTED_SUBJECT = null;
           return;
         }
-        SELECTED_CLASS = MY_CLASSES.find(c => c.id === id);
+        SELECTED_CLASS = MY_CLASSES.find(c => c.id === id) || null;
         await loadSubjectsForClass(id);
       });
     }
@@ -491,8 +523,9 @@
       const subSel = $("subjectSelect");
       subSel.innerHTML = "<option>Loading…</option>";
       subSel.disabled = true;
+      $("ecrBody").style.display = "none";
 
-      SELECTED_CLASS = MY_CLASSES.find(c => c.id === classId);
+      SELECTED_CLASS = MY_CLASSES.find(c => c.id === classId) || null;
       if (!SELECTED_CLASS) return;
 
       let programEntries = [];
@@ -524,8 +557,8 @@
 
       subSel.onchange = async () => {
         const code = subSel.value;
-        if (!code) { $("ecrBody").style.display = "none"; return; }
-        SELECTED_SUBJECT = subjectMap.get(code);
+        if (!code) { $("ecrBody").style.display = "none"; SELECTED_SUBJECT = null; return; }
+        SELECTED_SUBJECT = subjectMap.get(code) || null;
         await loadECR();
       };
     }
@@ -566,8 +599,7 @@
             return (a.fullName || a.lastName || "").localeCompare(b.fullName || b.lastName || "");
           });
 
-        const ecrRef = getEcrDocRef(SELECTED_CLASS.id, rawCode);
-        const ecrSnap = await getDoc(ecrRef);
+        const ecrSnap = await getDoc(getEcrDocRef(SELECTED_CLASS.id, rawCode));
         if (ecrSnap.exists()) {
           const termData = ecrSnap.data().terms?.[String(CURRENT_TERM)] || {};
           ASSESSMENTS = { ww: termData.ww || [], pt: termData.pt || [], st: termData.st || [] };
@@ -638,7 +670,7 @@
 
     function renderHeader() {
       $("ecrTitle").textContent = `📊 ${SELECTED_SUBJECT.name}`;
-      $("ecrSubtitle").textContent = `${SELECTED_CLASS.classLabel} · ${CURRENT_TERM === 4 ? "Legacy Term" : `Term ${CURRENT_TERM}`} · ${STUDENTS.length} students`;
+      $("ecrSubtitle").textContent = `${SELECTED_CLASS.classLabel} · ${termLabel(CURRENT_TERM)} · ${STUDENTS.length} students`;
     }
 
     function renderTable() {
@@ -661,11 +693,11 @@
         </tr>
         <tr>
           ${ASSESSMENTS.ww.map((a, i) => `
-            <th style="min-width:56px; position:relative;">${esc(a.name)} ${CAN_EDIT ? `<button class="del-assessment" onclick="deleteAssessment('ww', ${i})">✕</button>` : ""}</th>
+            <th style="min-width:56px; position:relative;">${esc(a.name)} ${CAN_EDIT ? `<button class="del-assessment" type="button" onclick="deleteAssessment('ww', ${i})">✕</button>` : ""}</th>
           `).join("")}
           <th style="min-width:44px;">Tot</th><th style="min-width:44px;">WS</th>
           ${ASSESSMENTS.pt.map((a, i) => `
-            <th style="min-width:56px; position:relative;">${esc(a.name)} ${CAN_EDIT ? `<button class="del-assessment" onclick="deleteAssessment('pt', ${i})">✕</button>` : ""}</th>
+            <th style="min-width:56px; position:relative;">${esc(a.name)} ${CAN_EDIT ? `<button class="del-assessment" type="button" onclick="deleteAssessment('pt', ${i})">✕</button>` : ""}</th>
           `).join("")}
           <th style="min-width:44px;">Tot</th><th style="min-width:44px;">WS</th>
           ${ASSESSMENTS.st.map(a => `<th style="min-width:56px;">${esc(a.name)}</th>`).join("")}
@@ -688,7 +720,7 @@
 
       let idx = 1;
       let lastSex = null;
-      const disabled = (STATUS === "draft" || STATUS === "returned") ? "" : "disabled";
+      const disabled = CAN_EDIT ? "" : "disabled";
 
       const studentRows = STUDENTS.map(s => {
         const sexHeader = s.sex !== lastSex
@@ -727,7 +759,11 @@
 
       tbody.innerHTML = maxRow + studentRows;
       tbody.querySelectorAll(".score-input").forEach(inp => inp.addEventListener("input", onScoreChange));
-      $("statText").textContent = `${STUDENTS.length} students · ${Object.keys(SCORES).length} with scores`;
+      const withScores = STUDENTS.filter(s => {
+        const sc = SCORES[s.id];
+        return sc && (sc.wwItems?.some(x => x?.score != null && x?.score !== "") || sc.ptItems?.some(x => x?.score != null && x?.score !== "") || Object.values(sc.stItems || {}).some(x => x?.score != null && x?.score !== ""));
+      }).length;
+      $("statText").textContent = `${STUDENTS.length} students · ${withScores} with scores`;
     }
 
     function onScoreChange(e) {
@@ -775,13 +811,28 @@
       $("btnSave").disabled = !CAN_EDIT;
       $("btnSubmit").disabled = !CAN_EDIT;
       $("btnAddAssessment").disabled = !CAN_EDIT;
-      $("btnImportExcel").disabled = !CAN_EDIT;
+      $("btnImportExcel").disabled = false;
       $("btnReset").style.display = (STATUS === "submitted" || STATUS === "approved") ? "inline-flex" : "none";
     }
 
-    async function persistTermToFirestore(termNum, assessmentsObj, scoresMap, statusStr, targetClassId = SELECTED_CLASS.id, meta = {}) {
+    async function persistTermToFirestore(termNum, assessmentsObj, scoresMap, targetClassId, options = {}) {
       const termKey = String(termNum);
       const ecrRef = getEcrDocRef(targetClassId, SELECTED_SUBJECT.code);
+      const existingEcrSnap = await getDoc(ecrRef);
+      const existingTermData = existingEcrSnap.exists() ? (existingEcrSnap.data().terms?.[termKey] || {}) : {};
+      const existingStatus = existingTermData.status || "draft";
+
+      // Never downgrade submitted or approved terms during import
+      const nextStatus = (existingStatus === "submitted" || existingStatus === "approved")
+        ? existingStatus
+        : (options.fallbackStatus || "draft");
+
+      const termConfig = {
+        ww: (existingTermData.ww && existingTermData.ww.length && !options.overwriteConfig) ? existingTermData.ww : assessmentsObj.ww,
+        pt: (existingTermData.pt && existingTermData.pt.length && !options.overwriteConfig) ? existingTermData.pt : assessmentsObj.pt,
+        st: (existingTermData.st && existingTermData.st.length && !options.overwriteConfig) ? existingTermData.st : assessmentsObj.st,
+        status: nextStatus,
+      };
 
       await setDoc(ecrRef, {
         subjectCode: SELECTED_SUBJECT.code,
@@ -790,36 +841,52 @@
         curriculum: SUBJECT_META?.curriculum || SELECTED_CLASS.curriculum,
         subjectGroup: getSubjectGroup(SUBJECT_META || {}),
         weights: WEIGHTS_CONFIG,
-        terms: { [termKey]: { ww: assessmentsObj.ww, pt: assessmentsObj.pt, st: assessmentsObj.st, status: statusStr } },
+        terms: { [termKey]: termConfig },
         updatedAt: serverTimestamp(),
       }, { merge: true });
 
+      let written = 0;
+      let skippedExisting = 0;
+
       for (const [studentId, sc] of Object.entries(scoresMap)) {
         if (!sc) continue;
+        const scoreRef = getScoreDocRef(targetClassId, SELECTED_SUBJECT.code, termKey, studentId);
+
+        if (!options.overwriteExisting) {
+          const existingScoreSnap = await getDoc(scoreRef);
+          if (existingScoreSnap.exists()) {
+            skippedExisting++;
+            continue;
+          }
+        }
+
         const computed = computeECR({
-          wwItems: assessmentsObj.ww.map((a, i) => ({ score: sc.wwItems?.[i]?.score ?? "", max: a.max })),
-          ptItems: assessmentsObj.pt.map((a, i) => ({ score: sc.ptItems?.[i]?.score ?? "", max: a.max })),
-          stItems: Object.fromEntries(assessmentsObj.st.map(a => [a.id, { score: sc.stItems?.[a.id]?.score ?? "", max: a.max }])),
+          wwItems: termConfig.ww.map((a, i) => ({ score: sc.wwItems?.[i]?.score ?? "", max: a.max })),
+          ptItems: termConfig.pt.map((a, i) => ({ score: sc.ptItems?.[i]?.score ?? "", max: a.max })),
+          stItems: Object.fromEntries(termConfig.st.map(a => [a.id, { score: sc.stItems?.[a.id]?.score ?? "", max: a.max }])),
           weights: WEIGHTS_CONFIG,
         });
 
-        await setDoc(getScoreDocRef(targetClassId, SELECTED_SUBJECT.code, termKey, studentId), {
+        await setDoc(scoreRef, {
           studentName: sc.studentName || "",
           lrn: sc.lrn || "",
           sex: sc.sex || "",
-          wwItems: assessmentsObj.ww.map((a, i) => ({ name: a.name, max: a.max, score: sc.wwItems?.[i]?.score ?? null })),
-          ptItems: assessmentsObj.pt.map((a, i) => ({ name: a.name, max: a.max, score: sc.ptItems?.[i]?.score ?? null })),
-          stItems: Object.fromEntries(assessmentsObj.st.map(a => [a.id, { name: a.name, max: a.max, score: sc.stItems?.[a.id]?.score ?? null }])),
+          wwItems: termConfig.ww.map((a, i) => ({ name: a.name, max: a.max, score: sc.wwItems?.[i]?.score ?? null })),
+          ptItems: termConfig.pt.map((a, i) => ({ name: a.name, max: a.max, score: sc.ptItems?.[i]?.score ?? null })),
+          stItems: Object.fromEntries(termConfig.st.map(a => [a.id, { name: a.name, max: a.max, score: sc.stItems?.[a.id]?.score ?? null }])),
           sheetTermGrade: sc.sheetTermGrade ?? null,
           computed,
-          ...meta,
+          ...(options.meta || {}),
           updatedAt: serverTimestamp(),
         }, { merge: true });
+        written++;
       }
+
+      return { written, skippedExisting, nextStatus };
     }
 
     $("btnSave").addEventListener("click", async () => {
-      if (!SELECTED_CLASS || !SELECTED_SUBJECT) return;
+      if (!SELECTED_CLASS || !SELECTED_SUBJECT || !CAN_EDIT) return;
       const btn = $("btnSave");
       btn.disabled = true;
       btn.textContent = "Saving…";
@@ -828,8 +895,12 @@
         for (const s of STUDENTS) {
           if (SCORES[s.id]) scoresById[s.id] = { ...SCORES[s.id], studentName: s.fullName || "", lrn: s.lrn || "", sex: s.sex || "" };
         }
-        await persistTermToFirestore(CURRENT_TERM, ASSESSMENTS, scoresById, STATUS, SELECTED_CLASS.id);
-        toast(`✓ Saved ${STUDENTS.length} students · Term ${CURRENT_TERM}`, "success");
+        await persistTermToFirestore(CURRENT_TERM, ASSESSMENTS, scoresById, SELECTED_CLASS.id, {
+          overwriteExisting: true,
+          overwriteConfig: true,
+          fallbackStatus: STATUS,
+        });
+        toast(`✓ Saved ${STUDENTS.length} students · ${termLabel(CURRENT_TERM)}`, "success");
       } catch (e) {
         toast("⚠️ " + (e.message || "Save failed"), "error");
       } finally {
@@ -839,7 +910,8 @@
     });
 
     $("btnSubmit").addEventListener("click", async () => {
-      if (!confirm("Submit these grades for adviser review?\n\nYou won't be able to edit them after submission.")) return;
+      if (!SELECTED_CLASS || !SELECTED_SUBJECT || !CAN_EDIT) return;
+      if (!confirm(`Submit ${termLabel(CURRENT_TERM)} grades for adviser review?\n\nYou won't be able to edit them after submission.`)) return;
       try {
         await setDoc(getEcrDocRef(SELECTED_CLASS.id, SELECTED_SUBJECT.code), {
           terms: { [String(CURRENT_TERM)]: { ww: ASSESSMENTS.ww, pt: ASSESSMENTS.pt, st: ASSESSMENTS.st, status: "submitted", submittedAt: serverTimestamp(), submittedBy: CURRENT_USER.uid } },
@@ -847,7 +919,7 @@
         STATUS = "submitted";
         updateStatus();
         renderTable();
-        toast("✓ Submitted for review", "success");
+        toast(`✓ ${termLabel(CURRENT_TERM)} submitted for review`, "success");
       } catch (e) {
         toast("⚠️ " + (e.message || "Submit failed"), "error");
       }
@@ -880,7 +952,7 @@
       }
       $("addModal").classList.remove("show");
       renderTable();
-      toast("✓ Assessment added — save to persist", "success");
+      toast("✓ Assessment added — click Save Scores to persist", "success");
     });
 
     $("btnPrint")?.addEventListener("click", () => {
@@ -891,7 +963,7 @@
     });
 
     $("btnReset")?.addEventListener("click", async () => {
-      if (!confirm("Reset this ECR to Draft?")) return;
+      if (!confirm(`Reset ${termLabel(CURRENT_TERM)} ECR to Draft?`)) return;
       try {
         await setDoc(getEcrDocRef(SELECTED_CLASS.id, SELECTED_SUBJECT.code), {
           terms: { [String(CURRENT_TERM)]: { status: "draft" } },
@@ -899,7 +971,7 @@
         STATUS = "draft";
         updateStatus();
         renderTable();
-        toast("✓ Status reset to Draft", "success");
+        toast(`✓ ${termLabel(CURRENT_TERM)} reset to Draft`, "success");
       } catch (e) {
         toast("⚠️ " + e.message, "error");
       }
@@ -968,6 +1040,75 @@
       return lookup;
     }
 
+    function buildPreviewFromWorkbook() {
+      if (!PENDING_WORKBOOK || !PENDING_ROSTER_LOOKUP) return;
+      const activeOnly = $("chkActiveTermOnly")?.checked !== false;
+      const sheets = activeOnly
+        ? PENDING_TERM_SHEETS.filter(t => t.num === CURRENT_TERM)
+        : PENDING_TERM_SHEETS;
+
+      $("previewActiveTermLabel").textContent = termLabel(CURRENT_TERM);
+
+      if (!sheets.length) {
+        $("ecrPreviewSummary").innerHTML = `<span style="color:#dc2626;">No ${esc(termLabel(CURRENT_TERM))} sheet found in this workbook.</span>`;
+        $("ecrPreviewNote").textContent = "Uncheck 'Import Active Term only' to preview other available tabs.";
+        $("ecrPreviewList").innerHTML = "";
+        $("btnConfirmEcrImport").disabled = true;
+        return;
+      }
+
+      $("btnConfirmEcrImport").disabled = false;
+      const previewRows = new Map();
+
+      for (const t of sheets) {
+        const parsed = parseTermSheet(PENDING_WORKBOOK.Sheets[t.name], t.num);
+        parsed.studentScoresByName.forEach((entry, normKey) => {
+          let match = PENDING_ROSTER_LOOKUP.get(normKey);
+          if (!match) {
+            const prefix = normKey.split(" ").slice(0, 2).join(" ");
+            for (const [k, info] of PENDING_ROSTER_LOOKUP.entries()) {
+              if (k.startsWith(prefix)) { match = info; break; }
+            }
+          }
+          if (!previewRows.has(normKey)) {
+            previewRows.set(normKey, { rawName: normKey, match: match || null, grades: { 1: "—", 2: "—", 3: "—" } });
+          }
+          previewRows.get(normKey).grades[t.num] = entry.sheetTermGrade ?? "—";
+        });
+      }
+
+      const rowsArr = Array.from(previewRows.values());
+      const sameSectionCount = rowsArr.filter(r => r.match && r.match.classId === SELECTED_CLASS.id).length;
+      const crossSectionCount = rowsArr.filter(r => r.match && r.match.classId !== SELECTED_CLASS.id).length;
+      const skippedCount = rowsArr.filter(r => !r.match).length;
+
+      $("ecrPreviewSummary").innerHTML =
+        `Sheets: <strong>${sheets.map(t => t.name).join(", ")}</strong> (${rowsArr.length} learners) — ` +
+        `<span style="color:#059669;font-weight:700;">${sameSectionCount} in ${esc(SELECTED_CLASS.classLabel)}</span> · ` +
+        `<span style="color:#1e40af;font-weight:700;">${crossSectionCount} in other sections</span> · ` +
+        `<span style="color:#dc2626;font-weight:700;">${skippedCount} unmatched</span>.`;
+
+      $("ecrPreviewNote").textContent =
+        STATUS === "submitted" || STATUS === "approved"
+          ? `Note: ${termLabel(CURRENT_TERM)} is currently ${STATUS.toUpperCase()}. Importing will keep its approval status locked.`
+          : "Existing scores are preserved unless you check 'Overwrite existing student scores'.";
+
+      $("ecrPreviewList").innerHTML = rowsArr.map(r => {
+        const isCurrent = r.match && r.match.classId === SELECTED_CLASS.id;
+        const isCross = r.match && r.match.classId !== SELECTED_CLASS.id;
+        const badge = isCurrent ? "✓ CURRENT" : isCross ? `↔ ${esc(r.match.classLabel)}` : "⚠ UNMATCHED";
+        const color = isCurrent ? "#059669" : isCross ? "#1e40af" : "#dc2626";
+        const bg = isCurrent ? "#fff" : isCross ? "#eff6ff" : "#fef2f2";
+        return `
+          <div style="display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid #f3f4f6;background:${bg};">
+            <span style="min-width:150px;font-size:0.72rem;font-weight:800;color:${color};">${badge}</span>
+            <span style="flex:1;font-weight:600;color:#0f2b4f;">${esc(r.match ? r.match.student.fullName : r.rawName)}</span>
+            <span style="font-size:0.75rem;color:#475569;min-width:135px;text-align:right;">T1: <strong>${r.grades[1]}</strong> · T2: <strong>${r.grades[2]}</strong> · T3: <strong>${r.grades[3]}</strong></span>
+          </div>
+        `;
+      }).join("");
+    }
+
     $("btnImportExcel")?.addEventListener("click", () => {
       if (!SELECTED_CLASS || !SELECTED_SUBJECT) { toast("⚠️ Select a class and subject first", "warning"); return; }
       $("ecrFileInput").value = "";
@@ -984,112 +1125,86 @@
           .map(num => ({ num, name: wb.SheetNames.find(n => new RegExp(`^TERM\\s*${num}$`, "i").test(n)) }))
           .filter(t => t.name);
 
-        if (!termSheets.length) throw new Error("No TERM1, TERM2, or TERM3 sheets found.");
+        if (!termSheets.length) throw new Error("No TERM1, TERM2, or TERM3 sheets found in workbook.");
 
-        const rosterLookup = await buildSchoolRosterLookup();
-        const parsedByTerm = [];
-        const previewRows = new Map();
+        PENDING_WORKBOOK = wb;
+        PENDING_TERM_SHEETS = termSheets;
+        PENDING_ROSTER_LOOKUP = await buildSchoolRosterLookup();
 
-        for (const t of termSheets) {
-          const parsed = parseTermSheet(wb.Sheets[t.name], t.num);
-          const termAssessments = { ww: parsed.wwAssessments, pt: parsed.ptAssessments, st: WEIGHTS_CONFIG.ex > 0 ? parsed.stAssessments : [] };
-          const scoresByClass = new Map(); // classId -> { [studentId]: entry }
-
-          parsed.studentScoresByName.forEach((entry, normKey) => {
-            let match = rosterLookup.get(normKey);
-            if (!match) {
-              const prefix = normKey.split(" ").slice(0, 2).join(" ");
-              for (const [k, info] of rosterLookup.entries()) {
-                if (k.startsWith(prefix)) { match = info; break; }
-              }
-            }
-
-            if (!previewRows.has(normKey)) {
-              previewRows.set(normKey, { rawName: normKey, match: match || null, grades: { 1: "—", 2: "—", 3: "—" } });
-            }
-            previewRows.get(normKey).grades[t.num] = entry.sheetTermGrade ?? "—";
-
-            if (match) {
-              if (!scoresByClass.has(match.classId)) scoresByClass.set(match.classId, {});
-              scoresByClass.get(match.classId)[match.studentId] = {
-                ...entry,
-                studentName: match.student.fullName || "",
-                lrn: match.student.lrn || "",
-                sex: match.student.sex || "",
-              };
-            }
-          });
-
-          parsedByTerm.push({ num: t.num, name: t.name, termAssessments, scoresByClass });
-        }
-
-        const rowsArr = Array.from(previewRows.values());
-        const sameSectionCount = rowsArr.filter(r => r.match && r.match.classId === SELECTED_CLASS.id).length;
-        const crossSectionCount = rowsArr.filter(r => r.match && r.match.classId !== SELECTED_CLASS.id).length;
-        const skippedCount = rowsArr.filter(r => !r.match).length;
-
-        PENDING_ECR_IMPORT = { parsedByTerm };
-
-        $("ecrPreviewSummary").innerHTML =
-          `Found <strong>${rowsArr.length}</strong> learners in <strong>${termSheets.map(t => t.name).join(", ")}</strong> — ` +
-          `<span style="color:#059669;font-weight:700;">${sameSectionCount} in ${esc(SELECTED_CLASS.classLabel)}</span> · ` +
-          `<span style="color:#1e40af;font-weight:700;">${crossSectionCount} in other sections</span> · ` +
-          `<span style="color:#dc2626;font-weight:700;">${skippedCount} unmatched</span>.`;
-
-        $("ecrPreviewList").innerHTML = rowsArr.map(r => {
-          const isCurrent = r.match && r.match.classId === SELECTED_CLASS.id;
-          const isCross = r.match && r.match.classId !== SELECTED_CLASS.id;
-          const badge = isCurrent ? "✓ CURRENT" : isCross ? `↔ ${esc(r.match.classLabel)}` : "⚠ SKIPPED";
-          const color = isCurrent ? "#059669" : isCross ? "#1e40af" : "#dc2626";
-          const bg = isCurrent ? "#fff" : isCross ? "#eff6ff" : "#fef2f2";
-          return `
-            <div style="display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid #f3f4f6;background:${bg};">
-              <span style="min-width:140px;font-size:0.72rem;font-weight:800;color:${color};">${badge}</span>
-              <span style="flex:1;font-weight:600;color:#0f2b4f;">${esc(r.match ? r.match.student.fullName : r.rawName)}</span>
-              <span style="font-size:0.75rem;color:#475569;min-width:130px;text-align:right;">T1: <strong>${r.grades[1]}</strong> · T2: <strong>${r.grades[2]}</strong> · T3: <strong>${r.grades[3]}</strong></span>
-            </div>
-          `;
-        }).join("");
-
+        $("chkActiveTermOnly").checked = true;
+        $("chkOverwriteExisting").checked = false;
+        buildPreviewFromWorkbook();
         $("ecrPreviewModal").classList.add("show");
       } catch (err) {
         toast("⚠️ Parse failed: " + (err.message || err), "error");
       }
     });
 
+    $("chkActiveTermOnly")?.addEventListener("change", buildPreviewFromWorkbook);
+
     $("btnConfirmEcrImport")?.addEventListener("click", async () => {
-      if (!PENDING_ECR_IMPORT) return;
+      if (!PENDING_WORKBOOK || !PENDING_ROSTER_LOOKUP) return;
       const btn = $("btnConfirmEcrImport");
+      const activeOnly = $("chkActiveTermOnly")?.checked !== false;
       const routeCross = $("chkRouteCrossSection")?.checked !== false;
+      const overwriteExisting = $("chkOverwriteExisting")?.checked === true;
+
+      const sheets = activeOnly
+        ? PENDING_TERM_SHEETS.filter(t => t.num === CURRENT_TERM)
+        : PENDING_TERM_SHEETS;
+
+      if (!sheets.length) return;
+
       btn.disabled = true;
       btn.textContent = "Importing…";
 
-      let savedCount = 0;
-      let permissionSkipped = 0;
+      let totalWritten = 0;
+      let totalSkippedExisting = 0;
+      let totalPermSkipped = 0;
 
       try {
-        for (const t of PENDING_ECR_IMPORT.parsedByTerm) {
-          for (const [classId, scoresMap] of t.scoresByClass.entries()) {
+        for (const t of sheets) {
+          const parsed = parseTermSheet(PENDING_WORKBOOK.Sheets[t.name], t.num);
+          const termAssessments = {
+            ww: parsed.wwAssessments,
+            pt: parsed.ptAssessments,
+            st: WEIGHTS_CONFIG.ex > 0 ? parsed.stAssessments : [],
+          };
+          const scoresByClass = new Map();
+
+          parsed.studentScoresByName.forEach((entry, normKey) => {
+            let match = PENDING_ROSTER_LOOKUP.get(normKey);
+            if (!match) {
+              const prefix = normKey.split(" ").slice(0, 2).join(" ");
+              for (const [k, info] of PENDING_ROSTER_LOOKUP.entries()) {
+                if (k.startsWith(prefix)) { match = info; break; }
+              }
+            }
+            if (!match) return;
+            if (!scoresByClass.has(match.classId)) scoresByClass.set(match.classId, {});
+            scoresByClass.get(match.classId)[match.studentId] = {
+              ...entry,
+              studentName: match.student.fullName || "",
+              lrn: match.student.lrn || "",
+              sex: match.student.sex || "",
+            };
+          });
+
+          for (const [classId, scoresMap] of scoresByClass.entries()) {
             const isCurrent = classId === SELECTED_CLASS.id;
             if (!isCurrent && !routeCross) continue;
             try {
-              await persistTermToFirestore(
-                t.num,
-                t.termAssessments,
-                scoresMap,
-                "draft",
-                classId,
-                isCurrent ? {} : { teamSplit: true, importedFromClassId: SELECTED_CLASS.id }
-              );
-              savedCount += Object.keys(scoresMap).length;
-              if (isCurrent && t.num === CURRENT_TERM) {
-                ASSESSMENTS = t.termAssessments;
-                SCORES = scoresMap;
-                STATUS = "draft";
-              }
+              const res = await persistTermToFirestore(t.num, termAssessments, scoresMap, classId, {
+                overwriteExisting,
+                overwriteConfig: false,
+                fallbackStatus: "draft",
+                meta: isCurrent ? {} : { teamSplit: true, importedFromClassId: SELECTED_CLASS.id },
+              });
+              totalWritten += res.written;
+              totalSkippedExisting += res.skippedExisting;
             } catch (err) {
               if (!isCurrent && (err.code === "permission-denied" || /permission/i.test(err.message))) {
-                permissionSkipped += Object.keys(scoresMap).length;
+                totalPermSkipped += Object.keys(scoresMap).length;
               } else {
                 throw err;
               }
@@ -1098,13 +1213,16 @@
         }
 
         $("ecrPreviewModal").classList.remove("show");
-        PENDING_ECR_IMPORT = null;
-        renderTable();
-        updateStatus();
-        const msg = permissionSkipped
-          ? `✓ Imported ${savedCount} records (${permissionSkipped} cross-section skipped by permissions)`
-          : `✓ Imported ${savedCount} student-term records`;
-        toast(msg, permissionSkipped ? "warning" : "success");
+        PENDING_WORKBOOK = null;
+        PENDING_TERM_SHEETS = [];
+        PENDING_ROSTER_LOOKUP = null;
+
+        await loadECR();
+
+        const parts = [`Imported ${totalWritten} student-term records`];
+        if (totalSkippedExisting) parts.push(`${totalSkippedExisting} kept existing`);
+        if (totalPermSkipped) parts.push(`${totalPermSkipped} cross-section skipped by permissions`);
+        toast("✓ " + parts.join(" · "), totalPermSkipped ? "warning" : "success");
       } catch (err) {
         toast("⚠️ Import failed: " + (err.message || err), "error");
       } finally {
@@ -1114,6 +1232,7 @@
     });
 
     window.deleteAssessment = async (type, index) => {
+      if (!CAN_EDIT) return;
       if (!confirm("Delete this assessment column?")) return;
       try {
         if (type === "ww") ASSESSMENTS.ww.splice(index, 1);
