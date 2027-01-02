@@ -732,7 +732,7 @@
         let approvedCount = 0;
         let draftCount = 0;
 
-        for (const subjDoc of ecrSnap.docs) {
+                for (const subjDoc of ecrSnap.docs) {
           const subjectDocId = subjDoc.id; // already sanitized by teacher-ecr.html
           const subjData = subjDoc.data() || {};
 
@@ -761,19 +761,29 @@
           });
         }
 
-        if (!records.length) {
-          alert(`No ECR Term ${term} records found for ${sectionLabel}.`);
+        // 👇 STRICT MODE FILTER GOES HERE 👇
+        const strictApprovedOnly = false; // flip to true if you only want approved/submitted ECRs
+        const filtered = strictApprovedOnly
+          ? records.filter(r => r.isApproved)
+          : records;
+
+        if (!filtered.length) {
+          alert(
+            strictApprovedOnly
+              ? `No APPROVED/SUBMITTED ECR records for Term ${term} in ${sectionLabel}. Approve ECRs first or set strictApprovedOnly = false.`
+              : `No ECR Term ${term} records found for ${sectionLabel}.`
+          );
           return;
         }
 
-        if (draftCount > 0) {
+        if (draftCount > 0 && !strictApprovedOnly) {
           setBanner(
             `<span>⚠ ${draftCount} subject(s) not yet approved (${approvedCount} approved). Showing draft preview.</span>`,
             "warn"
           );
         }
 
-        const form23Data = records.map(r => ({
+          const form23Data = filtered.map(r => ({
           subject: r.subject,
           gradeLevel,
           melcs: 4,
@@ -786,7 +796,7 @@
           failed: r.hasScores ? r.failedPct : 0,
         }));
 
-        const form24Data = records.map(r => ({
+        const form24Data = filtered.map(r => ({
           subject: r.subject,
           section: sectionLabel,
           term: `Term ${term}`,
@@ -803,11 +813,11 @@
         renderForm23(form23Data);
         renderForm24(form24Data);
         updateSummaryFromForm23(form23Data);
-        setBanner(
+          setBanner(
           `<span>Synced from <strong>ECR</strong> (${approvedCount}/${records.length} approved, ` +
-          `${records.filter(r => r.hasScores).length}/${records.length} with scores) for Term ${esc(term)}. ` +
+          `${filtered.filter(r => r.hasScores).length}/${filtered.length} shown) for Term ${esc(term)}. ` +
           `Click <strong>Save Changes</strong> to lock into ALO.</span>`,
-          draftCount === 0 && records.some(r => r.hasScores) ? "ok" : "warn"
+          draftCount === 0 && filtered.some(r => r.hasScores) ? "ok" : "warn"
         );
       } catch (e) {
         console.error("ECR sync error:", e);
