@@ -500,29 +500,122 @@
         let approvedCount = 0;
         let draftCount = 0;
 
+        const termCandidates = [
+          `Term ${term}`,
+          `term ${term}`,
+          `term${term}`,
+          `term_${term}`,
+          `t${term}`,
+          String(term),
+          `Q${term}`
+        ];
+
         for (const subjDoc of ecrSnap.docs) {
           const subjectCode = subjDoc.id;
           const subjData = subjDoc.data() || {};
-          const termRef = doc(db, "classes", classId, "ecr", subjectCode, "terms", `term${term}`);
-          let termSnap = await getDoc(termRef);
-          if (!termSnap.exists()) {
-            termSnap = await getDoc(doc(db, "classes", classId, "ecr", subjectCode, "terms", String(term)));
-          }
-          if (!termSnap.exists()) continue;
 
-          const termData = termSnap.data() || {};
-          const status = String(termData.status || subjData.status || "DRAFT").toUpperCase();
-          const isApproved = ["APPROVED", "SUBMITTED", "LOCKED", "FINAL"].includes(status);
+          // 1) Direct key lookup under terms/{candidate}
+          let termSnap = null;
+          let termData = null;
+
+          for (const key of termCandidates) {
+            const snap = await getDoc(doc(db, "classes", classId, "ecr", subjectCode, "terms", key));
+            if (snap.exists()) {
+              termSnap = snap;
+              termData = snap.data() || {};
+              break;
+            }
+          }
+
+          // 2) Fallback: scan terms/ subcollection for matching term id or field
+          if (!termSnap) {
+            const allTermsSnap = await getDocs(collection(db, "classes", classId, "ecr", subjectCode, "terms"));
+            const match = allTermsSnap.docs.find(d => {
+              const idLower = d.id.toLowerCase();
+              const data = d.data() || {};
+              return (
+                idLower === `term ${term}` ||
+                idLower === `term${term}` ||
+                idLower === `term_${term}` ||
+                idLower === `t${term}` ||
+                idLower === String(term) ||
+                String(data.term || data.termNumber || "") === String(term)
+              );
+            });
+            if (match) {
+              termSnap = match;
+              termData = match.data() || {};
+            }
+          }
+
+          // 3) Fallback: embedded term map/fields on the subject doc itself
+          if (!termData) {
+            const embedded =
+              subjData.terms?.[termCandidates[0]] ||
+              subjData.terms?.[termCandidates[2]] ||
+              subjData.terms?.[String(term)] ||
+              subjData[`term${term}`] ||
+              subjData[`Term ${term}`];
+            if (embedded && typeof embedded === "object") {
+              termData = embedded;
+            }
+          }
+
+          if (!termData) continue;
+
+          const status = String(
+            termData.status ||
+            termData.approvalStatus ||
+            subjData.status ||
+            "DRAFT"
+          ).toUpperCase();
+          const isApproved = ["APPROVED", "SUBMITTED", "LOCKED", "FINAL", "CERTIFIED"].includes(status);
           if (isApproved) approvedCount += 1;
           else draftCount += 1;
 
           let scoreDocs = [];
-          try {
-            const scoresSnap = await getDocs(collection(termSnap.ref, "scores"));
-            scoreDocs = scoresSnap.docs.map(d => d.data() || {});
-          } catch (_) {
-            // Optional subcollection
+          if (termSnap) {
+            try {
+              const scoresSnap = await getDocs(collection(termSnap.ref, "scores"));
+              scoreDocs = scoresSnap.docs.map(d => d.data() || {});
+            } catch (_) {
+              // Optional subcollection
+            }
           }
+
+          if (!scoreDocs.length && Array.isArray(termData.scores)) {
+            scoreDocs = termData.scores;
+          } else if (!scoreDocs.length && termData.scores && typeof termData.scores === "object") {
+            scoreDocs = Object.values(termData.scores);
+          }
+
+          const comp = extractComponentAverages(termData, scoreDocs);
+          const gradeVals = scoreDocs.map(d => d.finalGrade ?? d.quarterlyGrade ?? d.grade ?? d.transmuted);
+          const avgGrade = avgNums(gradeVals) ?? termData.averageGrade ?? termData.average ?? 0;
+
+          const compVals = [comp.ST1, comp.ST2, comp.ST3, comp.TE].filter(v => typeof v === "number");
+          const passedPct = compVals.length
+            ? Number((compVals.reduce((a, b) => a + b, 0) / compVals.length).toFixed(1))
+            : Number(Math.min(100, Math.max(0, avgGrade)).toFixed(1));
+
+          const weakest = [
+            ["ST1", comp.ST1],
+            ["ST2", comp.ST2],
+            ["ST3", comp.ST3],
+            ["TE", comp.TE]
+          ].filter(([, v]) => typeof v === "number").sort((a, b) => a[1] - b[1])[0];
+
+          records.push({
+            subject: subjData.subjectName || subjData.subject || subjData.title || subjectCode,
+            subjectCode,
+            status,
+            isApproved,
+            comp,
+            avgGrade: Number(avgGrade.toFixed(2)),
+            passedPct,
+            weakestLabel: weakest ? `${weakest[0]} (${weakest[1]}%)` : "ECR Approved Grade"
+          });
+        }
 
           const comp = extractComponentAverages(termData, scoreDocs);
           const gradeVals = scoreDocs.map(d => d.finalGrade ?? d.quarterlyGrade ?? d.grade ?? d.transmuted);
