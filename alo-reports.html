@@ -48,7 +48,7 @@
 
     /* Tables */
     .table-wrapper { width: 100%; margin-bottom: 20px; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
     th, td { border: 1px solid #000; padding: 7px 5px; text-align: center; vertical-align: middle; word-wrap: break-word; }
     th { background: #f1f5f9; font-weight: 800; text-transform: uppercase; font-size: 10px; }
     .text-left { text-align: left; }
@@ -57,11 +57,11 @@
     th.col-grade { width: 8%; }
     th.col-melcs { width: 7%; }
     th.col-delivered { width: 7%; }
-    th.col-least { width: 27%; }
+    th.col-least { width: 26%; }
     th.col-code { width: 13%; }
     th.col-passed { width: 8%; }
     th.col-failed { width: 8%; }
-    th.col-delete { width: 4%; }
+    th.col-delete, td.col-delete { width: 44px; white-space: nowrap; }
 
     td input { width: 100%; border: none; background: transparent; padding: 4px; font-family: inherit; font-size: 11px; text-align: center; outline: none; }
     td input:focus { background: #e0e7ff; border-radius: 4px; }
@@ -171,7 +171,7 @@
               <th class="col-code">Code / Source</th>
               <th class="col-passed">% Passed</th>
               <th class="col-failed">% Failed</th>
-              <th class="no-print col-delete" style="border: 1px solid #000; background: #f1f5f9;"></th>
+              <th class="no-print col-delete" aria-label="Delete row"></th>
             </tr>
           </thead>
           <tbody id="form23Body">
@@ -262,7 +262,12 @@
     onAuthStateChanged(auth, async (user) => {
       if (!user) { window.location.href = "login.html"; return; }
       CURRENT_USER = user;
-      CURRENT_PROFILE = await getCurrentUserProfile();
+      try {
+        CURRENT_PROFILE = await getCurrentUserProfile();
+      } catch (e) {
+        console.warn("Profile lookup failed:", e);
+        CURRENT_PROFILE = null;
+      }
 
       if (CURRENT_PROFILE?.name) {
         document.getElementById("sigTeacher").value = CURRENT_PROFILE.name.toUpperCase();
@@ -271,9 +276,9 @@
     });
 
     async function loadClasses() {
+      const select = document.getElementById("classSelect");
       try {
         const snap = await getDocs(collection(db, "classes"));
-        const select = document.getElementById("classSelect");
         const isPrivileged = CURRENT_PROFILE?.primaryRole === "admin" || CURRENT_PROFILE?.isSuperAdmin === true;
 
         CLASSES = snap.docs
@@ -291,6 +296,8 @@
         });
       } catch (e) {
         console.error("Failed to load classes", e);
+        select.innerHTML = '<option value="">-- Failed to load classes --</option>';
+        setBanner(`<span>Error loading classes: ${esc(e.message || e)}</span>`, "warn");
       }
     }
 
@@ -301,7 +308,6 @@
     }
 
     function extractComponentAverages(termData = {}, scoreDocs = []) {
-      // Support both term-level summary fields and per-student score docs (ST1, ST2, ST3, TE)
       const keys = ["st1", "st2", "st3", "te"];
       const summary = {};
       for (const k of keys) {
@@ -514,7 +520,6 @@
           const subjectCode = subjDoc.id;
           const subjData = subjDoc.data() || {};
 
-          // 1) Direct key lookup under terms/{candidate}
           let termSnap = null;
           let termData = null;
 
@@ -527,28 +532,30 @@
             }
           }
 
-          // 2) Fallback: scan terms/ subcollection for matching term id or field
           if (!termSnap) {
-            const allTermsSnap = await getDocs(collection(db, "classes", classId, "ecr", subjectCode, "terms"));
-            const match = allTermsSnap.docs.find(d => {
-              const idLower = d.id.toLowerCase();
-              const data = d.data() || {};
-              return (
-                idLower === `term ${term}` ||
-                idLower === `term${term}` ||
-                idLower === `term_${term}` ||
-                idLower === `t${term}` ||
-                idLower === String(term) ||
-                String(data.term || data.termNumber || "") === String(term)
-              );
-            });
-            if (match) {
-              termSnap = match;
-              termData = match.data() || {};
+            try {
+              const allTermsSnap = await getDocs(collection(db, "classes", classId, "ecr", subjectCode, "terms"));
+              const match = allTermsSnap.docs.find(d => {
+                const idLower = d.id.toLowerCase();
+                const data = d.data() || {};
+                return (
+                  idLower === `term ${term}` ||
+                  idLower === `term${term}` ||
+                  idLower === `term_${term}` ||
+                  idLower === `t${term}` ||
+                  idLower === String(term) ||
+                  String(data.term || data.termNumber || "") === String(term)
+                );
+              });
+              if (match) {
+                termSnap = match;
+                termData = match.data() || {};
+              }
+            } catch (_) {
+              // Optional subcollection
             }
           }
 
-          // 3) Fallback: embedded term map/fields on the subject doc itself
           if (!termData) {
             const embedded =
               subjData.terms?.[termCandidates[0]] ||
@@ -607,34 +614,6 @@
 
           records.push({
             subject: subjData.subjectName || subjData.subject || subjData.title || subjectCode,
-            subjectCode,
-            status,
-            isApproved,
-            comp,
-            avgGrade: Number(avgGrade.toFixed(2)),
-            passedPct,
-            weakestLabel: weakest ? `${weakest[0]} (${weakest[1]}%)` : "ECR Approved Grade"
-          });
-        }
-
-          const comp = extractComponentAverages(termData, scoreDocs);
-          const gradeVals = scoreDocs.map(d => d.finalGrade ?? d.quarterlyGrade ?? d.grade ?? d.transmuted);
-          const avgGrade = avgNums(gradeVals) ?? termData.averageGrade ?? termData.average ?? 0;
-
-          const compVals = [comp.ST1, comp.ST2, comp.ST3, comp.TE].filter(v => typeof v === "number");
-          const passedPct = compVals.length
-            ? Number((compVals.reduce((a, b) => a + b, 0) / compVals.length).toFixed(1))
-            : Number(Math.min(100, Math.max(0, avgGrade)).toFixed(1));
-
-          const weakest = [
-            ["ST1", comp.ST1],
-            ["ST2", comp.ST2],
-            ["ST3", comp.ST3],
-            ["TE", comp.TE]
-          ].filter(([, v]) => typeof v === "number").sort((a, b) => a[1] - b[1])[0];
-
-          records.push({
-            subject: subjData.subjectName || subjData.subject || subjectCode,
             subjectCode,
             status,
             isApproved,
