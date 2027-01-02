@@ -33,10 +33,9 @@
       flex-wrap: wrap;
       gap: 12px;
       margin-bottom: 20px;
-      position: relative;
-      z-index: 200;
       position: sticky;
       top: 0;
+      z-index: 200;
     }
     .header-title {
       font-size: 1.15rem; font-weight: 800; color: var(--primary);
@@ -54,14 +53,14 @@
       cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
       transition: 0.2s; text-decoration: none;
     }
-    .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-indigo { background: #3730a3; color: #fff; }
     .btn-success { background: var(--success); color: #fff; }
     .btn-warning { background: var(--warning); color: #fff; }
     .btn-danger { background: var(--danger); color: #fff; }
-    .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+    .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
 
     .toggle-label {
       display: inline-flex; align-items: center; gap: 6px;
@@ -123,17 +122,20 @@
     }
     .text-left { text-align: left; }
 
-    .form23-table {
-  table-layout: fixed;
-  width: 100%;
-}
-.form23-table th.col-delete,
-.form23-table td.col-delete {
-  width: 44px;
-  padding: 4px;
-  text-align: center;
-  vertical-align: middle;
-}
+    /* Form 23 fixed layout so 9 columns + DEL stay flush inside 100% width */
+    .form23-table { table-layout: fixed; width: 100%; }
+    .form23-table th.col-delete,
+    .form23-table td.col-delete {
+      padding: 4px 2px;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .form23-table td.col-delete .delete-row {
+      width: 100%;
+      padding: 4px 0;
+      border: none;
+      background: transparent;
+    }
 
     td input {
       width: 100%; border: none; background: transparent; padding: 4px;
@@ -177,10 +179,79 @@
       font-size: 0.78rem; font-weight: 700; color: #166534; text-transform: uppercase;
     }
 
+    /* Signatories Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 9999; padding: 20px;
+    }
+    .modal-panel {
+      background: #fff; border-radius: 14px; max-width: 680px; width: 100%;
+      overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,0.28);
+      animation: modalPop 0.16s ease-out;
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.97) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-head {
+      padding: 16px 22px; border-bottom: 1px solid #e5e7eb;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-head h3 {
+      font-size: 1.05rem; color: var(--primary);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .modal-head button {
+      background: none; border: none; font-size: 1.35rem;
+      color: #6b7280; cursor: pointer; line-height: 1;
+    }
+    .modal-head button:hover { color: #111827; }
+    .modal-body { padding: 20px 22px; max-height: 72vh; overflow-y: auto; }
+    .modal-foot {
+      padding: 14px 22px; border-top: 1px solid #e5e7eb;
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 10px; background: #fafbfc; flex-wrap: wrap;
+    }
+    .modal-foot-right { display: flex; gap: 10px; align-items: center; }
+    .sig-section-title {
+      font-size: 0.72rem; font-weight: 800; text-transform: uppercase;
+      color: var(--primary); letter-spacing: 0.05em;
+      margin: 0 0 10px; padding-bottom: 5px;
+      border-bottom: 1px dashed #cbd5e1;
+    }
+    .sig-section { margin-bottom: 18px; }
+    .sig-section:last-child { margin-bottom: 0; }
+    .form-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px;
+    }
+    .form-group label {
+      display: block; font-size: 0.7rem; font-weight: 700;
+      color: #374151; text-transform: uppercase; margin-bottom: 5px;
+      letter-spacing: 0.03em;
+    }
+    .form-group input {
+      width: 100%; padding: 8px 11px; border: 1px solid #d1d5db;
+      border-radius: 8px; font-size: 0.88rem; font-family: inherit;
+    }
+    .form-group input:focus {
+      outline: 2px solid var(--primary-light); border-color: transparent;
+    }
+    .modal-hint {
+      font-size: 0.75rem; color: var(--muted); margin-bottom: 14px;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 8px 12px; line-height: 1.4;
+    }
+
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .signatories { grid-template-columns: 1fr; gap: 24px; }
+    }
+
     @media print {
       @page { size: A4 landscape; margin: 10mm 12mm; }
       html, body { background: #fff !important; }
-      .no-print, .sync-banner, .ai-summary { display: none !important; }
+      .no-print, .sync-banner, .ai-summary, .modal-overlay { display: none !important; }
       .paper-wrap { margin: 0; max-width: 100%; padding: 0; }
       .paper {
         box-shadow: none; padding: 0; border-radius: 0;
@@ -219,6 +290,9 @@
       </button>
       <button class="btn btn-warning" onclick="syncFromExams()">
         <i class="fas fa-sync"></i> Sync Exams
+      </button>
+      <button class="btn btn-outline" onclick="openSignatoriesModal()" title="Manage Prepared / Checked / Approved signatories">
+        <i class="fas fa-user-edit"></i> Signatories
       </button>
       <button class="btn btn-success" onclick="saveALOData()">
         <i class="fas fa-save"></i> Save Changes
@@ -261,15 +335,15 @@
       <div class="table-wrapper">
         <table class="form23-table">
           <colgroup>
-          <col style="width: 14%;">
-          <col style="width: 9%;">
-          <col style="width: 7%;">
-          <col style="width: 7%;">
-          <col style="width: 25%;">
-          <col style="width: 14%;">
-          <col style="width: 8%;">
-          <col style="width: 8%;">
-          <col style="width: 8%;">   <!-- DEL column: was 44px -->
+            <col style="width: 15%;">
+            <col style="width: 9%;">
+            <col style="width: 7%;">
+            <col style="width: 7%;">
+            <col style="width: 25%;">
+            <col style="width: 13%;">
+            <col style="width: 8%;">
+            <col style="width: 8%;">
+            <col style="width: 8%;">
           </colgroup>
           <thead>
             <tr>
@@ -303,6 +377,13 @@
       <!-- FORM 24 -->
       <div class="table-wrapper">
         <table>
+          <colgroup>
+            <col style="width: 26%;">
+            <col style="width: 22%;">
+            <col style="width: 10%;">
+            <col style="width: 27%;">
+            <col style="width: 15%;">
+          </colgroup>
           <thead>
             <tr>
               <th colspan="5" style="background: #1e3c72; color: #fff; padding: 10px; font-size: 12px;">
@@ -310,11 +391,11 @@
               </th>
             </tr>
             <tr>
-              <th style="width: 30%;">Subject</th>
-              <th style="width: 18%;">Class Section</th>
-              <th style="width: 12%;">Term</th>
-              <th style="width: 24%;">ECR Breakdown (ST1 / ST2 / ST3 / TE)</th>
-              <th style="width: 16%;">Average Grade</th>
+              <th>Subject</th>
+              <th>Class Section</th>
+              <th>Term</th>
+              <th>ECR Breakdown (ST1 / ST2 / ST3 / TE)</th>
+              <th>Average Grade</th>
             </tr>
           </thead>
           <tbody id="form24Body">
@@ -323,22 +404,92 @@
         </table>
       </div>
 
-      <!-- Signatories -->
+      <!-- Signatories (Displayed on Paper + Printed) -->
       <div class="signatories">
         <div class="sig-block">
           <div class="sig-label">Prepared by:</div>
-          <input type="text" class="sig-input-name" id="sigTeacher" value="RICARDO E. JUEVES JR." placeholder="Teacher Name">
-          <input type="text" class="sig-input-title" id="sigTeacherTitle" value="Subject Teacher / Adviser" placeholder="Position">
+          <input type="text" class="sig-input-name" id="sigTeacher" value="RICARDO E. JUEVES JR." placeholder="Teacher Name" readonly>
+          <input type="text" class="sig-input-title" id="sigTeacherTitle" value="Subject Teacher / Adviser" placeholder="Position" readonly>
         </div>
         <div class="sig-block">
           <div class="sig-label">Checked by:</div>
-          <input type="text" class="sig-input-name" id="sigHead" placeholder="Dept Head Name">
-          <input type="text" class="sig-input-title" id="sigHeadTitle" value="Department Head" placeholder="Position">
+          <input type="text" class="sig-input-name" id="sigHead" placeholder="Dept Head Name" readonly>
+          <input type="text" class="sig-input-title" id="sigHeadTitle" value="Department Head" placeholder="Position" readonly>
         </div>
         <div class="sig-block">
           <div class="sig-label">Approved by:</div>
-          <input type="text" class="sig-input-name" id="sigPrincipal" placeholder="Principal Name">
-          <input type="text" class="sig-input-title" id="sigPrincipalTitle" value="School Principal" placeholder="Position">
+          <input type="text" class="sig-input-name" id="sigPrincipal" placeholder="Principal Name" readonly>
+          <input type="text" class="sig-input-title" id="sigPrincipalTitle" value="School Principal" placeholder="Position" readonly>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIGNATORIES MODAL -->
+  <div id="signatoriesModal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="sigModalTitle">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="sigModalTitle"><i class="fas fa-user-edit"></i> Manage Signatories</h3>
+        <button type="button" onclick="closeSignatoriesModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-hint">
+          Update the names and positions below. Click <strong>Apply</strong> to update this report and save automatically,
+          or check <strong>Save as School Defaults</strong> so these signatories load automatically for all classes and terms.
+        </div>
+
+        <div class="sig-section">
+          <div class="sig-section-title">Prepared by</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="mSigTeacher">Name</label>
+              <input type="text" id="mSigTeacher" placeholder="Subject Teacher / Adviser Name" />
+            </div>
+            <div class="form-group">
+              <label for="mSigTeacherTitle">Position / Title</label>
+              <input type="text" id="mSigTeacherTitle" placeholder="Subject Teacher / Adviser" />
+            </div>
+          </div>
+        </div>
+
+        <div class="sig-section">
+          <div class="sig-section-title">Checked by</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="mSigHead">Name</label>
+              <input type="text" id="mSigHead" placeholder="Department Head Name" />
+            </div>
+            <div class="form-group">
+              <label for="mSigHeadTitle">Position / Title</label>
+              <input type="text" id="mSigHeadTitle" placeholder="Department Head" />
+            </div>
+          </div>
+        </div>
+
+        <div class="sig-section">
+          <div class="sig-section-title">Approved by</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="mSigPrincipal">Name</label>
+              <input type="text" id="mSigPrincipal" placeholder="School Principal Name" />
+            </div>
+            <div class="form-group">
+              <label for="mSigPrincipalTitle">Position / Title</label>
+              <input type="text" id="mSigPrincipalTitle" placeholder="School Principal" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <label class="toggle-label" title="Store as default signatories for all ALO reports">
+          <input type="checkbox" id="mSaveAsDefault" />
+          Save as School Defaults
+        </label>
+        <div class="modal-foot-right">
+          <button type="button" class="btn btn-outline" onclick="closeSignatoriesModal()">Cancel</button>
+          <button type="button" class="btn btn-success" onclick="applySignatoriesModal()">
+            <i class="fas fa-check"></i> Apply &amp; Save
+          </button>
         </div>
       </div>
     </div>
@@ -357,6 +508,16 @@
     let CURRENT_PROFILE = null;
     let CLASSES = [];
     let LATEST_META = {};
+    let SCHOOL_DEFAULT_SIGNATORIES = null;
+
+    const DEFAULT_SIGNATORIES = {
+      teacherName: "RICARDO E. JUEVES JR.",
+      teacherTitle: "Subject Teacher / Adviser",
+      headName: "",
+      headTitle: "Department Head",
+      principalName: "",
+      principalTitle: "School Principal",
+    };
 
     const $ = (id) => document.getElementById(id);
 
@@ -393,6 +554,107 @@
       $("statLeastLearned").textContent = valid.filter(f => Number(f.passed) < 50).length;
     }
 
+    /* ==================== SIGNATORIES HELPERS ==================== */
+
+    function getSignatoryValues() {
+      return {
+        teacherName: $("sigTeacher").value.trim(),
+        teacherTitle: $("sigTeacherTitle").value.trim(),
+        headName: $("sigHead").value.trim(),
+        headTitle: $("sigHeadTitle").value.trim(),
+        principalName: $("sigPrincipal").value.trim(),
+        principalTitle: $("sigPrincipalTitle").value.trim(),
+      };
+    }
+
+    function applySignatoriesToPaper(s = {}) {
+      $("sigTeacher").value = (s.teacherName || "").toUpperCase();
+      $("sigTeacherTitle").value = s.teacherTitle || "Subject Teacher / Adviser";
+      $("sigHead").value = (s.headName || "").toUpperCase();
+      $("sigHeadTitle").value = s.headTitle || "Department Head";
+      $("sigPrincipal").value = (s.principalName || "").toUpperCase();
+      $("sigPrincipalTitle").value = s.principalTitle || "School Principal";
+    }
+
+    async function loadSchoolDefaultSignatories() {
+      try {
+        const snap = await getDoc(doc(db, "alo_settings", "signatories"));
+        if (snap.exists()) {
+          SCHOOL_DEFAULT_SIGNATORIES = snap.data();
+        }
+      } catch (e) {
+        console.warn("Could not load school default signatories:", e);
+      }
+    }
+
+    window.openSignatoriesModal = () => {
+      const s = getSignatoryValues();
+      $("mSigTeacher").value = s.teacherName;
+      $("mSigTeacherTitle").value = s.teacherTitle;
+      $("mSigHead").value = s.headName;
+      $("mSigHeadTitle").value = s.headTitle;
+      $("mSigPrincipal").value = s.principalName;
+      $("mSigPrincipalTitle").value = s.principalTitle;
+      $("mSaveAsDefault").checked = false;
+      $("signatoriesModal").style.display = "flex";
+      setTimeout(() => $("mSigTeacher").focus(), 50);
+    };
+
+    window.closeSignatoriesModal = () => {
+      $("signatoriesModal").style.display = "none";
+    };
+
+    window.applySignatoriesModal = async () => {
+      const updated = {
+        teacherName: $("mSigTeacher").value.trim(),
+        teacherTitle: $("mSigTeacherTitle").value.trim() || "Subject Teacher / Adviser",
+        headName: $("mSigHead").value.trim(),
+        headTitle: $("mSigHeadTitle").value.trim() || "Department Head",
+        principalName: $("mSigPrincipal").value.trim(),
+        principalTitle: $("mSigPrincipalTitle").value.trim() || "School Principal",
+      };
+
+      applySignatoriesToPaper(updated);
+      const saveAsDefault = $("mSaveAsDefault").checked;
+      closeSignatoriesModal();
+
+      try {
+        if (saveAsDefault) {
+          await setDoc(doc(db, "alo_settings", "signatories"), {
+            ...updated,
+            updatedBy: CURRENT_USER?.uid || null,
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
+          SCHOOL_DEFAULT_SIGNATORIES = updated;
+        }
+
+        const classId = $("classSelect").value;
+        const term = $("termSelect").value;
+        if (classId) {
+          await saveALOData({ silent: true, skipSignatoryOverwrite: true });
+        }
+        setBanner(
+          `<span>✓ Signatories updated${saveAsDefault ? " and saved as school defaults" : ""}.</span>`,
+          "ok"
+        );
+      } catch (e) {
+        console.error("Failed to persist signatories:", e);
+        alert("❌ Applied locally, but failed to save to Firestore: " + (e.message || e));
+      }
+    };
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && $("signatoriesModal").style.display === "flex") {
+        closeSignatoriesModal();
+      }
+    });
+
+    $("signatoriesModal")?.addEventListener("click", (e) => {
+      if (e.target === $("signatoriesModal")) closeSignatoriesModal();
+    });
+
+    /* ==================== AUTH & INIT ==================== */
+
     onAuthStateChanged(auth, async (user) => {
       if (!user) { window.location.href = "login.html"; return; }
       CURRENT_USER = user;
@@ -402,9 +664,18 @@
         console.warn("Profile lookup failed:", e);
         CURRENT_PROFILE = null;
       }
-      if (CURRENT_PROFILE?.name) {
-        $("sigTeacher").value = CURRENT_PROFILE.name.toUpperCase();
-      }
+
+      await loadSchoolDefaultSignatories();
+
+      // Start with school defaults if available, else profile/fallback
+      const initial = SCHOOL_DEFAULT_SIGNATORIES || {
+        ...DEFAULT_SIGNATORIES,
+        teacherName: CURRENT_PROFILE?.name
+          ? CURRENT_PROFILE.name.toUpperCase()
+          : DEFAULT_SIGNATORIES.teacherName,
+      };
+      applySignatoriesToPaper(initial);
+
       await loadClasses();
     });
 
@@ -435,19 +706,9 @@
       }
     }
 
-    function avgNums(arr) {
-      const nums = arr.map(Number).filter(n => Number.isFinite(n));
-      if (!nums.length) return null;
-      return nums.reduce((a, b) => a + b, 0) / nums.length;
-    }
+    /* ==================== METRICS EXTRACTION ==================== */
 
-    /**
-     * Extract metrics from teacher-ecr.html score rows.
-     * Each row: { studentName, lrn, sex, wwItems:[...], ptItems:[...],
-     *   stItems:{st1, st2, te}, sheetTermGrade,
-     *   computed:{ wwWs, ptWs, exWs, initialGrade, termGrade, descriptor } }
-     */
-    function extractMetricsFromTeacherECR(rows = [], termData = {}) {
+    function extractMetricsFromTeacherECR(rows = []) {
       const termGrades = [];
       const st1Pcts = [], st2Pcts = [], tePcts = [];
       const wwWsList = [], ptWsList = [], exWsList = [];
@@ -528,6 +789,8 @@
       };
     }
 
+    /* ==================== LOAD & RENDER ==================== */
+
     window.loadALOData = async () => {
       const classId = $("classSelect").value;
       const term = $("termSelect").value;
@@ -552,13 +815,10 @@
           renderForm24(data.form24?.length ? data.form24 : [{}]);
           updateSummaryFromForm23(data.form23 || []);
 
-          if (data.signatories) {
-            if (data.signatories.teacherName) $("sigTeacher").value = data.signatories.teacherName;
-            if (data.signatories.teacherTitle) $("sigTeacherTitle").value = data.signatories.teacherTitle;
-            if (data.signatories.headName) $("sigHead").value = data.signatories.headName;
-            if (data.signatories.headTitle) $("sigHeadTitle").value = data.signatories.headTitle;
-            if (data.signatories.principalName) $("sigPrincipal").value = data.signatories.principalName;
-            if (data.signatories.principalTitle) $("sigPrincipalTitle").value = data.signatories.principalTitle;
+          if (data.signatories && Object.values(data.signatories).some(Boolean)) {
+            applySignatoriesToPaper(data.signatories);
+          } else if (SCHOOL_DEFAULT_SIGNATORIES) {
+            applySignatoriesToPaper(SCHOOL_DEFAULT_SIGNATORIES);
           }
 
           const syncedTxt = data.syncedAt?.toDate
@@ -602,7 +862,7 @@
           <td><input type="number" step="0.1" value="${esc(row.passed ?? 0)}"></td>
           <td><input type="number" step="0.1" value="${esc(row.failed ?? 0)}"></td>
           <td class="no-print col-delete">
-            <button class="delete-row" onclick="this.closest('tr').remove()">
+            <button type="button" class="delete-row" onclick="this.closest('tr').remove()" title="Delete row">
               <i class="fas fa-trash"></i>
             </button>
           </td>
@@ -637,7 +897,7 @@
         <td><input type="number" step="0.1" value="0"></td>
         <td><input type="number" step="0.1" value="0"></td>
         <td class="no-print col-delete">
-          <button class="delete-row" onclick="this.closest('tr').remove()">
+          <button type="button" class="delete-row" onclick="this.closest('tr').remove()" title="Delete row">
             <i class="fas fa-trash"></i>
           </button>
         </td>
@@ -645,10 +905,15 @@
       $("form23Body").appendChild(tr);
     };
 
-    window.saveALOData = async () => {
+    /* ==================== SAVE & RESET ==================== */
+
+    window.saveALOData = async ({ silent = false, skipSignatoryOverwrite = false } = {}) => {
       const classId = $("classSelect").value;
       const term = $("termSelect").value;
-      if (!classId) { alert("Please select a class first."); return; }
+      if (!classId) {
+        if (!silent) alert("Please select a class first.");
+        return;
+      }
 
       const form23 = [];
       document.querySelectorAll("#form23Body tr").forEach(tr => {
@@ -683,19 +948,12 @@
         }
       });
 
-      if (!form23.length) {
-        alert("Cannot save: Form 23 has no subject rows with data.");
+      if (!form23.length && !skipSignatoryOverwrite) {
+        if (!silent) alert("Cannot save: Form 23 has no subject rows with data.");
         return;
       }
 
-      const signatories = {
-        teacherName: $("sigTeacher").value.trim(),
-        teacherTitle: $("sigTeacherTitle").value.trim(),
-        headName: $("sigHead").value.trim(),
-        headTitle: $("sigHeadTitle").value.trim(),
-        principalName: $("sigPrincipal").value.trim(),
-        principalTitle: $("sigPrincipalTitle").value.trim(),
-      };
+      const signatories = getSignatoryValues();
 
       try {
         await setDoc(doc(db, "alo_reports", `${classId}_${term}`), {
@@ -709,12 +967,13 @@
           signatories,
           updatedBy: CURRENT_USER.uid,
           updatedAt: serverTimestamp(),
+          syncedAt: serverTimestamp(),
         }, { merge: true });
         updateSummaryFromForm23(form23);
-        alert("✅ ALO Data saved successfully!");
+        if (!silent) alert("✅ ALO Data saved successfully!");
       } catch (e) {
         console.error("Error saving ALO:", e);
-        alert("❌ Failed to save ALO data: " + (e.message || e));
+        if (!silent) alert("❌ Failed to save ALO data: " + (e.message || e));
       }
     };
 
@@ -739,6 +998,8 @@
       }
     };
 
+    /* ==================== SYNC FROM ECR ==================== */
+
     window.syncFromECR = async () => {
       const classId = $("classSelect").value;
       const term = $("termSelect").value;
@@ -759,7 +1020,6 @@
         const records = [];
         let approvedCount = 0;
         let draftCount = 0;
-        let totalScoreDocs = 0;
 
         for (const subjDoc of ecrSnap.docs) {
           const subjectDocId = subjDoc.id;
@@ -775,10 +1035,9 @@
           const scoresSnap = await getDocs(
             collection(db, "classes", classId, "ecr", subjectDocId, "terms", String(term), "scores")
           );
-          totalScoreDocs += scoresSnap.size;
 
           const rows = scoresSnap.docs.map(d => d.data() || {});
-          const metrics = extractMetricsFromTeacherECR(rows, termData);
+          const metrics = extractMetricsFromTeacherECR(rows);
 
           records.push({
             subject: subjData.subjectName || subjData.subjectCode || subjectDocId,
@@ -790,7 +1049,6 @@
         }
 
         if (!records.length) {
-          // Diagnostic dump for debugging
           console.warn("[ALO] No ECR term records found. ecrSnap.size =", ecrSnap.size);
           for (const subjDoc of ecrSnap.docs) {
             const d = subjDoc.data() || {};
@@ -862,6 +1120,8 @@
         alert("❌ Failed to sync from ECR: " + (e.message || e));
       }
     };
+
+    /* ==================== SYNC FROM EXAMS ==================== */
 
     window.syncFromExams = async () => {
       const classId = $("classSelect").value;
