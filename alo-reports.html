@@ -23,8 +23,7 @@
       flex-wrap: wrap;
       gap: 12px;
       margin-bottom: 20px;
-      position: sticky;
-      top: 0;
+      position: relative;
       z-index: 200;
     }
     .header-title { font-size: 1.15rem; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 10px; }
@@ -75,14 +74,6 @@
     th { background: #f1f5f9; font-weight: 800; text-transform: uppercase; font-size: 10px; }
     .text-left { text-align: left; }
 
-    th.col-subject { width: 14%; }
-    th.col-grade { width: 8%; }
-    th.col-melcs { width: 7%; }
-    th.col-delivered { width: 7%; }
-    th.col-least { width: 26%; }
-    th.col-code { width: 13%; }
-    th.col-passed { width: 8%; }
-    th.col-failed { width: 8%; }
     th.col-delete, td.col-delete { width: 44px; white-space: nowrap; }
 
     td input { width: 100%; border: none; background: transparent; padding: 4px; font-family: inherit; font-size: 11px; text-align: center; outline: none; }
@@ -180,20 +171,31 @@
       <!-- FORM 23 -->
       <div class="table-wrapper">
         <table>
+          <colgroup>
+            <col style="width: 14%;">
+            <col style="width: 8%;">
+            <col style="width: 7%;">
+            <col style="width: 7%;">
+            <col style="width: 26%;">
+            <col style="width: 13%;">
+            <col style="width: 8%;">
+            <col style="width: 8%;">
+            <col style="width: 44px;">
+          </colgroup>
           <thead>
             <tr>
               <th colspan="9" style="background: #1e3c72; color: #fff; padding: 10px; font-size: 12px;">PART I: REPORT ON LEAST LEARNED COMPETENCIES (Form 23)</th>
             </tr>
             <tr>
-              <th class="col-subject">Subject</th>
-              <th class="col-grade">Grade Level</th>
-              <th class="col-melcs">No. of MELCs</th>
-              <th class="col-delivered">No. Delivered</th>
-              <th class="col-least">Least Learned MELC / Component</th>
-              <th class="col-code">Code / Source</th>
-              <th class="col-passed">% Passed</th>
-              <th class="col-failed">% Failed</th>
-              <th class="no-print col-delete" aria-label="Delete row"></th>
+              <th>Subject</th>
+              <th>Grade Level</th>
+              <th>No. of MELCs</th>
+              <th>No. Delivered</th>
+              <th>Least Learned MELC / Component</th>
+              <th>Code / Source</th>
+              <th>% Passed</th>
+              <th>% Failed</th>
+              <th class="no-print col-delete" aria-label="Delete row">Del</th>
             </tr>
           </thead>
           <tbody id="form23Body">
@@ -270,7 +272,7 @@
     }
 
     function updateSummaryFromForm23(rows) {
-      const valid = rows.filter(r => (r.subject || "").trim() || Number(r.passed) > 0);
+      const valid = rows.filter(r => (r.subject || "").trim() && (Number(r.passed) > 0 || Number(r.failed) > 0));
       if (!valid.length) {
         document.getElementById("aiSummary").style.display = "none";
         return;
@@ -290,7 +292,6 @@
         console.warn("Profile lookup failed:", e);
         CURRENT_PROFILE = null;
       }
-
       if (CURRENT_PROFILE?.name) {
         document.getElementById("sigTeacher").value = CURRENT_PROFILE.name.toUpperCase();
       }
@@ -410,6 +411,7 @@
         pickNumber(termData, ["averageGrade", "termGradeAvg", "avgTermGrade", "average", "avg"]) ??
         0;
 
+      const hasScores = termGrades.length > 0 || [compPct.ST1, compPct.ST2, compPct.ST3, compPct.TE].some(v => typeof v === "number");
       const passingCount = termGrades.filter(g => g >= 75).length;
       const passedPct = termGrades.length
         ? Number(((passingCount / termGrades.length) * 100).toFixed(1))
@@ -451,8 +453,10 @@
           : "ECR Term Grade";
 
       return {
+        hasScores,
         avgGrade: Number(avgGrade.toFixed(2)),
         passedPct,
+        failedPct: hasScores ? Number(Math.max(0, 100 - passedPct).toFixed(1)) : 0,
         breakdown: breakdownParts.length ? breakdownParts.join(" / ") : "No EX breakdown",
         weakestLabel
       };
@@ -620,7 +624,6 @@
       }
     };
 
-    // PRIMARY: Pull from ECR (WW/PT/EX, ST1/ST2/TE, TERM GRADE)
     window.syncFromECR = async () => {
       const classId = document.getElementById("classSelect").value;
       const term = document.getElementById("termSelect").value;
@@ -689,27 +692,39 @@
 
           let scoreDocs = [];
           if (termSnap) {
-            for (const subCol of ["scores", "students", "learners"]) {
+            for (const subCol of ["scores", "students", "learners", "entries", "rows", "grades", "records"]) {
               try {
                 const snap = await getDocs(collection(termSnap.ref, subCol));
                 if (!snap.empty) {
-                  scoreDocs = snap.docs.map(d => d.data() || {});
+                  scoreDocs = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
                   break;
                 }
               } catch (_) {}
             }
           }
 
-          if (!scoreDocs.length && Array.isArray(termData.scores)) {
-            scoreDocs = termData.scores;
-          } else if (!scoreDocs.length && termData.scores && typeof termData.scores === "object") {
-            scoreDocs = Object.values(termData.scores);
-          } else if (!scoreDocs.length && Array.isArray(termData.students)) {
-            scoreDocs = termData.students;
+          if (!scoreDocs.length) {
+            for (const field of ["scores", "students", "learners", "rows", "entries", "grades"]) {
+              const val = termData[field];
+              if (Array.isArray(val) && val.length) { scoreDocs = val; break; }
+              if (val && typeof val === "object" && Object.keys(val).length) {
+                scoreDocs = Object.entries(val).map(([id, row]) =>
+                  typeof row === "object" && row !== null ? { id, ...row } : { id, value: row }
+                );
+                break;
+              }
+            }
           }
 
           const metrics = extractECRMetrics(termData, scoreDocs);
-          console.debug(`[ECR Sync] ${subjectCode} Term ${term}:`, { status, scoreDocsCount: scoreDocs.length, metrics });
+          console.debug(`[ECR Inspect] ${subjectCode} Term ${term}:`, {
+            termDocId: termSnap?.id,
+            status,
+            termKeys: Object.keys(termData || {}),
+            scoreDocsCount: scoreDocs.length,
+            sampleScoreKeys: scoreDocs[0] ? Object.keys(scoreDocs[0]) : [],
+            metrics
+          });
 
           records.push({
             subject: subjData.subjectName || subjData.subject || subjData.title || subjectCode,
@@ -732,12 +747,11 @@
           if (!ok) return;
         }
 
-        // Deduplicate subjects so duplicate doc IDs don't double-render
         const dedupedMap = new Map();
         for (const r of records) {
           const key = normalizeSubjectKey(r.subject || r.subjectCode);
           const existing = dedupedMap.get(key);
-          if (!existing || (r.avgGrade > 0 && existing.avgGrade === 0) || (r.isApproved && !existing.isApproved)) {
+          if (!existing || (r.hasScores && !existing.hasScores) || (r.isApproved && !existing.isApproved)) {
             dedupedMap.set(key, r);
           }
         }
@@ -748,10 +762,12 @@
           gradeLevel,
           melcs: 4,
           delivered: 4,
-          leastLearned: `Weakest: ${r.weakestLabel} · Status: ${r.status}`,
+          leastLearned: r.hasScores
+            ? `Weakest: ${r.weakestLabel} · Status: ${r.status}`
+            : `No ECR scores loaded yet · Status: ${r.status}`,
           code: `ECR-${r.subjectCode}`,
-          passed: r.passedPct,
-          failed: Number(Math.max(0, 100 - r.passedPct).toFixed(1))
+          passed: r.hasScores ? r.passedPct : 0,
+          failed: r.hasScores ? r.failedPct : 0
         }));
 
         const form24Data = finalRecords.map(r => ({
@@ -781,7 +797,6 @@
       }
     };
 
-    // FALLBACK: Exam-based sync
     window.syncFromExams = async () => {
       const classId = document.getElementById("classSelect").value;
       const term = document.getElementById("termSelect").value;
