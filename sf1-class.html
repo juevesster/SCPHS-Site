@@ -890,6 +890,7 @@
       // Normalize birthDate for display
       STUDENTS.forEach(s => {
         s.birthDate = normalizeBirthDate(s.birthDate);
+        s.contactNumber = cleanContactNumber(s.contactNumber);
       });
 
       // Fetch career profiles from students_career/{lrn}
@@ -1211,7 +1212,7 @@
           motherName: $("f-motherName").value.trim(),
           guardianName: $("f-guardianName").value.trim(),
           guardianRelationship: $("f-guardianRelationship").value.trim(),
-          contactNumber: $("f-contactNumber").value.trim(),
+          contactNumber: cleanContactNumber($("f-contactNumber").value),
           remarks: $("f-remarks").value.trim(),
 
           // Career & GWA fields
@@ -1281,6 +1282,17 @@
 
         parsed.students.forEach(s => {
           s.birthDate = normalizeBirthDate(s.birthDate);
+
+          const rawContact = String(s.contactNumber ?? "").trim();
+          const cleaned = cleanContactNumber(rawContact);
+
+          // If parser accidentally pulled a remark like "T/I DATE:2022-08-22" into contactNumber
+          if (!cleaned && rawContact) {
+            if (!s.remarks) s.remarks = rawContact;
+            s.contactNumber = "";
+          } else {
+            s.contactNumber = cleaned;
+          }
         });
 
         PENDING_IMPORT = parsed;
@@ -1404,6 +1416,28 @@
       const filename = `SF1_${CLASS_INFO.schoolYear}_${CLASS_INFO.classLabel.replace(/\s+/g, "_")}.xls`;
       XLSX.writeFile(wb, filename);
       toast("✓ Exported", "success");
+    }
+
+    function cleanContactNumber(val) {
+      if (val == null) return "";
+      const raw = String(val).trim();
+      if (!raw) return "";
+
+      // Reject LIS remarks like "T/I DATE:2022-08-22", "T/O", "NLS", etc.
+      if (/[a-zA-Z]/.test(raw) && !/^(?:\+63|63|0)?9\d{9}$/.test(raw.replace(/[\s\-()]/g, ""))) {
+        return "";
+      }
+
+      // Strip spaces, dashes, parentheses
+      let digits = raw.replace(/\D/g, "");
+      // Restore leading 0 for PH 10-digit mobile numbers (Excel drops leading 0 on numbers)
+      if (digits.length === 10 && digits.startsWith("9")) {
+        digits = "0" + digits;
+      } else if (digits.length === 12 && digits.startsWith("639")) {
+        digits = "0" + digits.slice(2);
+      }
+
+      return digits.length >= 7 ? digits : "";
     }
   </script>
 </body>
