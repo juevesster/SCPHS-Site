@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Faculty Assignment, Load Balancer &amp; Approval Center</title>
-  
+
   <style>
     :root {
       --bg: #f4f6f9;
@@ -137,6 +137,10 @@
       gap: 18px;
     }
 
+    body:not(.is-super-admin) .grid-2 {
+      grid-template-columns: 1fr;
+    }
+
     @media (max-width: 1050px) {
       .grid-2 { grid-template-columns: 1fr; }
     }
@@ -232,6 +236,7 @@
     .super-admin-only { display: none; }
     body.is-super-admin .super-admin-only { display: inline-flex; }
     body.is-super-admin .card.super-admin-only { display: block; }
+    body.is-super-admin .admin-panel.super-admin-only { display: grid; }
   </style>
 </head>
 <body>
@@ -265,7 +270,6 @@
     </div>
 
     <div class="grid-2">
-      <!-- Left: Faculty Directory with Specializations & Load -->
       <div class="card">
         <div class="card-header">
           <h2>Faculty Directory &amp; Load Audit</h2>
@@ -307,9 +311,8 @@
         </div>
       </div>
 
-      <!-- Right: Manual Reassign + Balanced Auto-Assign & Approval -->
-      <div class="admin-panel">
-        <div class="card super-admin-only">
+      <div class="admin-panel super-admin-only">
+        <div class="card">
           <div class="card-header">
             <h2>Manual Subject Reassignment</h2>
           </div>
@@ -330,7 +333,7 @@
           <button id="manualReassignBtn" type="button" class="primary">Apply Manual Reassignment</button>
         </div>
 
-        <div class="card super-admin-only">
+        <div class="card">
           <div class="card-header">
             <h2>Balanced Auto-Assignment &amp; Approval</h2>
             <button id="generateDraftBtn" type="button" class="primary">Generate Balanced Draft</button>
@@ -342,7 +345,7 @@
           <button id="submitProposalBtn" type="button" class="success" disabled>Submit Draft for Approval</button>
         </div>
 
-        <div class="card super-admin-only">
+        <div class="card">
           <div class="card-header">
             <h2>Pending Approval Queue</h2>
           </div>
@@ -353,8 +356,44 @@
   </div>
 
   <script type="module">
+    const $ = (id) => document.getElementById(id);
+    const norm = (s = "") => String(s).trim().replace(/\s+/g, " ");
+    const escapeHtml = (str) => String(str ?? "").replace(/[&<>"']/g, (m) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+
+    function setStatus(msg, isWarn = false) {
+      const el = $("statusMsg");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.toggle("warn", Boolean(isWarn));
+    }
+
+    let authResolved = false;
+    const authWatchdog = setTimeout(() => {
+      if (!authResolved) {
+        setStatus(
+          "Auth/module initialization is taking longer than expected. Open DevTools (F12 → Console) to check for import/CORS errors or verify Firebase sign-in.",
+          true
+        );
+      }
+    }, 8000);
+
+    window.addEventListener("error", (ev) => {
+      authResolved = true;
+      clearTimeout(authWatchdog);
+      setStatus(`Script error: ${ev.message || "Failed to load module"}`, true);
+    });
+
+    window.addEventListener("unhandledrejection", (ev) => {
+      authResolved = true;
+      clearTimeout(authWatchdog);
+      const reason = ev.reason?.message || ev.reason || "Unhandled promise rejection";
+      setStatus(`Async error: ${reason}`, true);
+    });
+
     import {
-      collection, getDocs, doc, setDoc, writeBatch, serverTimestamp
+      collection, getDocs, doc, writeBatch, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
@@ -377,18 +416,6 @@
       proposals: [],
       latestDraft: null
     };
-
-    const $ = (id) => document.getElementById(id);
-    const norm = (s = "") => String(s).trim().replace(/\s+/g, " ");
-    const escapeHtml = (str) => String(str ?? "").replace(/[&<>"']/g, (m) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[m]));
-
-    function setStatus(msg, isWarn = false) {
-      const el = $("statusMsg");
-      el.textContent = msg;
-      el.classList.toggle("warn", Boolean(isWarn));
-    }
 
     function hydrateDirectorySets(rows = []) {
       return rows.map((t) => ({
@@ -596,7 +623,10 @@
       }
 
       const cls = state.classes.find((c) => c.id === classId);
-      if (!cls || !cls.schedule) return;
+      if (!cls || !cls.schedule) {
+        setStatus(`Selected class has no schedule data.`, true);
+        return;
+      }
 
       let updatedSlots = 0;
       for (const periods of Object.values(cls.schedule)) {
@@ -617,15 +647,22 @@
         return;
       }
 
-      const batch = writeBatch(db);
-      batch.set(doc(db, "classes", classId), {
-        schedule: cls.schedule,
-        updatedAt: serverTimestamp()
-      }, { merge: true });
-      await batch.commit();
+      $("manualReassignBtn").disabled = true;
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, "classes", classId), {
+          schedule: cls.schedule,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        await batch.commit();
 
-      setStatus(`Reassigned ${updatedSlots} slot(s) matching "${subjQuery}" in ${cls.sectionName || classId} to ${newTeacher}.`);
-      await loadAll();
+        setStatus(`Reassigned ${updatedSlots} slot(s) matching "${subjQuery}" in ${cls.sectionName || classId} to ${newTeacher}.`);
+        await loadAll();
+      } catch (err) {
+        setStatus(`Manual reassignment failed: ${err.message || err}`, true);
+      } finally {
+        $("manualReassignBtn").disabled = false;
+      }
     });
 
     $("generateDraftBtn").addEventListener("click", () => {
@@ -681,6 +718,9 @@
     });
 
     onAuthStateChanged(auth, async (user) => {
+      authResolved = true;
+      clearTimeout(authWatchdog);
+
       if (!user) {
         setStatus("Not signed in — redirecting to login...", true);
         setTimeout(() => { location.replace("login.html"); }, 1200);
