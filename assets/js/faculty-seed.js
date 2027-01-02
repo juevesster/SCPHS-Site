@@ -1,5 +1,4 @@
-
-// faculty-seed.js — Corrected: matches actual schedule data in Firestore
+// faculty-seed.js — Corrected: matches actual schedule data in Firestore (37 active faculty)
 export const MASTER_FACULTY_SEED = [
   // --- JHS CLASS ADVISERS (13) ---
   { fullName: "Joan B. Dayag", position: "Teacher III", roleTier: "ADVISER", advisedSection: "Grade 7 Diamond", levelScope: "JHS/SHS", specializations: ["MAPEH", "CPAR"] },
@@ -27,7 +26,7 @@ export const MASTER_FACULTY_SEED = [
   { fullName: "Rashun Pearl A. Coyao", position: "Teacher I", roleTier: "ADVISER", advisedSection: "Grade 12 - MOONSTONE (TVL)", levelScope: "JHS/SHS", specializations: ["TLE", "Entrepreneurship", "Work Immersion", "Physical Science", "HGP"] },
   { fullName: "Efrena P. Tiago", position: "Teacher II", roleTier: "ADVISER", advisedSection: "Grade 12 - PINK DIAMOND (TVL)", levelScope: "JHS/SHS", specializations: ["TLE", "EsP", "Entrepreneurship", "CPAR", "HGP"] },
 
-  // --- NON-ADVISERS & SPECIALISTS / ANCILLARY ---
+  // --- NON-ADVISERS & SPECIALISTS / ANCILLARY (15) ---
   { fullName: "Shallon H. Pugong", position: "Teacher", roleTier: "NON_ADVISER", advisedSection: null, levelScope: "JHS/SHS", specializations: ["TLE", "EsP"] },
   { fullName: "Arman P. Puyao", position: "Teacher / ICT Coordinator", roleTier: "HEAD_TEACHER", advisedSection: null, levelScope: "JHS/SHS", specializations: ["Mathematics", "TLE", "ICT", "Finite Math", "ARAL Program"] },
   { fullName: "Girly Fin B. Cumilang", position: "Teacher", roleTier: "NON_ADVISER", advisedSection: null, levelScope: "JHS/SHS", specializations: ["Science", "General Science"] },
@@ -42,6 +41,5 @@ export const MASTER_FACULTY_SEED = [
   { fullName: "Chester C. Boliquen", position: "Teacher", roleTier: "NON_ADVISER", advisedSection: null, levelScope: "JHS/SHS", specializations: ["Social Studies", "Pag-aaral ng Kasaysayan", "Intro to Social Sciences", "Phil. Politics & Gov.", "PG-Politics", "Driving"] },
   { fullName: "Ricardo E. Jueves Jr.", position: "Teacher", roleTier: "NON_ADVISER", advisedSection: null, levelScope: "JHS/SHS", specializations: ["TechPro", "Automotive", "Work Immersion", "Inquiries, Investigation, Immersion", "Agri/Auto Track"] },
   { fullName: "Bilenia A. Aladog", position: "Teacher", roleTier: "NON_ADVISER", advisedSection: null, levelScope: "JHS/SHS", specializations: ["TechPro", "Agriculture-OAP", "Entrepreneurship", "Agriculture/Auto Track", "CPAR"] },
-  { fullName: "Janette C. Kindot", position: "Teacher", roleTier: "NON_ADVISER", advisedSection: null, levelScope: "SHS", specializations: ["Inquiries, Investigation, Immersion"] },
   { fullName: "Nisan K. Binwag", position: "Teacher", roleTier: "NON_ADVISER", advisedSection: null, levelScope: "SHS", specializations: ["Science", "Physical Science"] },
 ];
