@@ -118,6 +118,9 @@
       td input { pointer-events: none; }
       .col-delete, th.col-delete { display: none !important; }
     }
+    .form23-table { table-layout: auto; width: 100%; }
+.form23-table th.col-delete,
+.form23-table td.col-delete { width: 44px; min-width: 44px; max-width: 44px; padding: 4px; }
   </style>
 </head>
 <body>
@@ -717,14 +720,38 @@
           }
 
           const metrics = extractECRMetrics(termData, scoreDocs);
-          console.debug(`[ECR Inspect] ${subjectCode} Term ${term}:`, {
-            termDocId: termSnap?.id,
-            status,
-            termKeys: Object.keys(termData || {}),
-            scoreDocsCount: scoreDocs.length,
-            sampleScoreKeys: scoreDocs[0] ? Object.keys(scoreDocs[0]) : [],
-            metrics
-          });
+          const subColCounts = {};
+if (termSnap) {
+  for (const subCol of ["scores", "students", "learners", "entries", "rows", "grades", "records", "items", "assessments"]) {
+    try {
+      const snap = await getDocs(collection(termSnap.ref, subCol));
+      subColCounts[subCol] = snap.size;
+      if (!scoreDocs.length && !snap.empty) {
+        scoreDocs = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
+      }
+    } catch (_) {
+      subColCounts[subCol] = "err";
+    }
+  }
+}
+
+console.info(`[ECR Inspect] ${subjectCode} Term ${term}:`, {
+  termDocId: termSnap?.id || null,
+  status,
+  termKeys: Object.keys(termData || {}),
+  subColCounts,
+  scoreDocsCount: scoreDocs.length,
+  sampleScore: scoreDocs[0] || null,
+  metrics
+});
+
+const loadedCount = finalRecords.filter(r => r.hasScores).length;
+setBanner(
+  `<span>Synced from <strong>ECR</strong> (${approvedCount}/${records.length} approved, ${loadedCount}/${finalRecords.length} with scores) for Term ${esc(term)}.` +
+  (loadedCount === 0 ? ` Check Console for <code>[ECR Inspect]</code> to see where student rows are stored.` : ` Click <strong>Save Changes</strong> to lock into ALO.`) +
+  `</span>`,
+  loadedCount > 0 && draftCount === 0 ? "ok" : "warn"
+);
 
           records.push({
             subject: subjData.subjectName || subjData.subject || subjData.title || subjectCode,
