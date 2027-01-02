@@ -13,7 +13,20 @@
     body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); }
 
     /* Header & Controls */
-    .no-print { background: #fff; padding: 16px 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; position: sticky; top: 0; z-index: 100; }
+    .no-print {
+      background: #fff;
+      padding: 16px 20px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+    }
     .header-title { font-size: 1.15rem; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 10px; }
     .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .form-select { padding: 9px 12px; border: 2px solid var(--border); border-radius: 8px; font-family: inherit; font-weight: 600; font-size: 0.88rem; outline: none; background: #fff; }
@@ -27,7 +40,16 @@
 
     /* Paper UI */
     .paper-wrap { max-width: 1140px; margin: 0 auto 50px; padding: 0 16px; }
-    .paper { background: #fff; padding: 36px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); font-family: 'Times New Roman', Times, serif; }
+    .paper {
+      background: #fff;
+      padding: 36px;
+      border-radius: 8px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+      font-family: 'Times New Roman', Times, serif;
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+    }
 
     /* Status / Source Banner */
     .sync-banner {
@@ -47,7 +69,7 @@
     .doc-subtitle { text-align: center; font-size: 12px; font-style: italic; margin-bottom: 18px; }
 
     /* Tables */
-    .table-wrapper { width: 100%; margin-bottom: 20px; overflow-x: auto; }
+    .table-wrapper { width: 100%; margin-bottom: 20px; overflow-x: auto; position: relative; z-index: 1; }
     table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
     th, td { border: 1px solid #000; padding: 7px 5px; text-align: center; vertical-align: middle; word-wrap: break-word; }
     th { background: #f1f5f9; font-weight: 800; text-transform: uppercase; font-size: 10px; }
@@ -101,7 +123,7 @@
       body { background: #fff; }
       .no-print, .sync-banner, .ai-summary { display: none !important; }
       .paper-wrap { margin: 0; max-width: 100%; padding: 0; }
-      .paper { box-shadow: none; padding: 0; border-radius: 0; }
+      .paper { box-shadow: none; padding: 0; border-radius: 0; overflow: visible; }
       td input { pointer-events: none; }
       .col-delete, th.col-delete { display: none !important; }
     }
@@ -307,20 +329,133 @@
       return nums.reduce((a, b) => a + b, 0) / nums.length;
     }
 
-    function extractComponentAverages(termData = {}, scoreDocs = []) {
-      const keys = ["st1", "st2", "st3", "te"];
-      const summary = {};
+    function pickNumber(obj, keys = []) {
+      if (!obj || typeof obj !== "object") return null;
       for (const k of keys) {
-        const upper = k.toUpperCase();
-        if (typeof termData?.[k] === "number") summary[upper] = termData[k];
-        else if (typeof termData?.averages?.[k] === "number") summary[upper] = termData.averages[k];
-        else {
-          const vals = scoreDocs.map(d => d[k] ?? d[upper] ?? d.scores?.[k] ?? d.scores?.[upper]);
-          const avg = avgNums(vals);
-          summary[upper] = avg !== null ? Number(avg.toFixed(1)) : null;
-        }
+        const v = obj[k];
+        if (typeof v === "number" && Number.isFinite(v)) return v;
+        if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
       }
-      return summary;
+      return null;
+    }
+
+    function normalizeSubjectKey(name = "") {
+      return String(name)
+        .toLowerCase()
+        .replace(/ricardo\s+e\.\s+jueves\s+jr\.?/gi, "")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+    }
+
+    function extractECRMetrics(termData = {}, scoreDocs = []) {
+      const maxMap = termData.maxScores || termData.totals || termData.max || {};
+      const exMax = {
+        ST1: pickNumber(maxMap, ["ST1", "st1", "ex1"]) ?? 30,
+        ST2: pickNumber(maxMap, ["ST2", "st2", "ex2"]) ?? 40,
+        TE:  pickNumber(maxMap, ["TE", "te", "ex3", "quarterlyExam"]) ?? 60
+      };
+
+      const rawBuckets = { ST1: [], ST2: [], ST3: [], TE: [], WW_WS: [], PT_WS: [], EX_WS: [] };
+      const termGrades = [];
+
+      for (const docRow of scoreDocs) {
+        const ex = docRow.ex || docRow.EX || docRow.components?.ex || {};
+        const ww = docRow.ww || docRow.WW || docRow.components?.ww || {};
+        const pt = docRow.pt || docRow.PT || docRow.components?.pt || {};
+        const scores = docRow.scores || {};
+
+        const st1 = pickNumber(docRow, ["st1", "ST1"]) ?? pickNumber(ex, ["st1", "ST1", "1"]) ?? pickNumber(scores, ["st1", "ST1"]);
+        const st2 = pickNumber(docRow, ["st2", "ST2"]) ?? pickNumber(ex, ["st2", "ST2", "2"]) ?? pickNumber(scores, ["st2", "ST2"]);
+        const st3 = pickNumber(docRow, ["st3", "ST3"]) ?? pickNumber(ex, ["st3", "ST3", "3"]) ?? pickNumber(scores, ["st3", "ST3"]);
+        const te  = pickNumber(docRow, ["te", "TE", "quarterlyExam", "qe"]) ?? pickNumber(ex, ["te", "TE", "quarterlyExam"]) ?? pickNumber(scores, ["te", "TE"]);
+
+        if (st1 !== null) rawBuckets.ST1.push(st1);
+        if (st2 !== null) rawBuckets.ST2.push(st2);
+        if (st3 !== null) rawBuckets.ST3.push(st3);
+        if (te  !== null) rawBuckets.TE.push(te);
+
+        const wwWs = pickNumber(docRow, ["wwWs", "ww_ws", "wwWeighted"]) ?? pickNumber(ww, ["ws", "WS", "weightedScore"]);
+        const ptWs = pickNumber(docRow, ["ptWs", "pt_ws", "ptWeighted"]) ?? pickNumber(pt, ["ws", "WS", "weightedScore"]);
+        const exWs = pickNumber(docRow, ["exWs", "ex_ws", "exWeighted"]) ?? pickNumber(ex, ["ws", "WS", "weightedScore"]);
+        if (wwWs !== null) rawBuckets.WW_WS.push(wwWs);
+        if (ptWs !== null) rawBuckets.PT_WS.push(ptWs);
+        if (exWs !== null) rawBuckets.EX_WS.push(exWs);
+
+        const tg = pickNumber(docRow, [
+          "termGrade", "term_grade", "TERM_GRADE",
+          "finalGrade", "final_grade", "quarterlyGrade",
+          "grade", "transmuted", "initial", "INITIAL"
+        ]);
+        if (tg !== null) termGrades.push(tg);
+      }
+
+      const toPct = (vals, maxVal) => {
+        const avg = avgNums(vals);
+        if (avg === null) return null;
+        if (maxVal && avg > 1 && maxVal > 0 && avg <= maxVal) {
+          return Number(((avg / maxVal) * 100).toFixed(1));
+        }
+        return Number(avg.toFixed(1));
+      };
+
+      const compPct = {
+        ST1: toPct(rawBuckets.ST1, exMax.ST1) ?? pickNumber(termData, ["st1Pct", "ST1_pct"]),
+        ST2: toPct(rawBuckets.ST2, exMax.ST2) ?? pickNumber(termData, ["st2Pct", "ST2_pct"]),
+        ST3: toPct(rawBuckets.ST3, 60) ?? pickNumber(termData, ["st3Pct", "ST3_pct"]),
+        TE:  toPct(rawBuckets.TE,  exMax.TE)  ?? pickNumber(termData, ["tePct",  "TE_pct"])
+      };
+
+      const avgGrade =
+        avgNums(termGrades) ??
+        pickNumber(termData, ["averageGrade", "termGradeAvg", "avgTermGrade", "average", "avg"]) ??
+        0;
+
+      const passingCount = termGrades.filter(g => g >= 75).length;
+      const passedPct = termGrades.length
+        ? Number(((passingCount / termGrades.length) * 100).toFixed(1))
+        : (() => {
+            const vals = [compPct.ST1, compPct.ST2, compPct.ST3, compPct.TE].filter(v => typeof v === "number");
+            return vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1)) : 0;
+          })();
+
+      const wsSummary = [
+        ["WW", avgNums(rawBuckets.WW_WS)],
+        ["PT", avgNums(rawBuckets.PT_WS)],
+        ["EX", avgNums(rawBuckets.EX_WS)]
+      ].filter(([, v]) => v !== null);
+
+      const weakestComp = [
+        ["ST1", compPct.ST1],
+        ["ST2", compPct.ST2],
+        ["ST3", compPct.ST3],
+        ["TE",  compPct.TE]
+      ].filter(([, v]) => typeof v === "number").sort((a, b) => a[1] - b[1])[0];
+
+      const weakestWs = wsSummary.sort((a, b) => a[1] - b[1])[0];
+
+      const breakdownParts = [
+        compPct.ST1 !== null ? `ST1:${compPct.ST1}%` : null,
+        compPct.ST2 !== null ? `ST2:${compPct.ST2}%` : null,
+        compPct.ST3 !== null ? `ST3:${compPct.ST3}%` : null,
+        compPct.TE  !== null ? `TE:${compPct.TE}%`   : null
+      ].filter(Boolean);
+
+      if (!breakdownParts.length && wsSummary.length) {
+        wsSummary.forEach(([k, v]) => breakdownParts.push(`${k}:${v.toFixed(1)}`));
+      }
+
+      const weakestLabel = weakestComp
+        ? `${weakestComp[0]} (${weakestComp[1]}%)`
+        : weakestWs
+          ? `${weakestWs[0]} WS (${weakestWs[1].toFixed(1)})`
+          : "ECR Term Grade";
+
+      return {
+        avgGrade: Number(avgGrade.toFixed(2)),
+        passedPct,
+        breakdown: breakdownParts.length ? breakdownParts.join(" / ") : "No EX breakdown",
+        weakestLabel
+      };
     }
 
     window.loadALOData = async () => {
@@ -485,7 +620,7 @@
       }
     };
 
-    // PRIMARY: Pull from ECR (ST1, ST2, ST3, TE + final approved adviser grades)
+    // PRIMARY: Pull from ECR (WW/PT/EX, ST1/ST2/TE, TERM GRADE)
     window.syncFromECR = async () => {
       const classId = document.getElementById("classSelect").value;
       const term = document.getElementById("termSelect").value;
@@ -507,13 +642,8 @@
         let draftCount = 0;
 
         const termCandidates = [
-          `Term ${term}`,
-          `term ${term}`,
-          `term${term}`,
-          `term_${term}`,
-          `t${term}`,
-          String(term),
-          `Q${term}`
+          `Term ${term}`, `term ${term}`, `term${term}`,
+          `term_${term}`, `t${term}`, String(term), `Q${term}`
         ];
 
         for (const subjDoc of ecrSnap.docs) {
@@ -525,11 +655,7 @@
 
           for (const key of termCandidates) {
             const snap = await getDoc(doc(db, "classes", classId, "ecr", subjectCode, "terms", key));
-            if (snap.exists()) {
-              termSnap = snap;
-              termData = snap.data() || {};
-              break;
-            }
+            if (snap.exists()) { termSnap = snap; termData = snap.data() || {}; break; }
           }
 
           if (!termSnap) {
@@ -539,54 +665,38 @@
                 const idLower = d.id.toLowerCase();
                 const data = d.data() || {};
                 return (
-                  idLower === `term ${term}` ||
-                  idLower === `term${term}` ||
-                  idLower === `term_${term}` ||
-                  idLower === `t${term}` ||
-                  idLower === String(term) ||
-                  String(data.term || data.termNumber || "") === String(term)
+                  idLower === `term ${term}` || idLower === `term${term}` ||
+                  idLower === `term_${term}` || idLower === `t${term}` ||
+                  idLower === String(term) || String(data.term || data.termNumber || "") === String(term)
                 );
               });
-              if (match) {
-                termSnap = match;
-                termData = match.data() || {};
-              }
-            } catch (_) {
-              // Optional subcollection
-            }
+              if (match) { termSnap = match; termData = match.data() || {}; }
+            } catch (_) {}
           }
 
           if (!termData) {
             const embedded =
-              subjData.terms?.[termCandidates[0]] ||
-              subjData.terms?.[termCandidates[2]] ||
-              subjData.terms?.[String(term)] ||
-              subjData[`term${term}`] ||
-              subjData[`Term ${term}`];
-            if (embedded && typeof embedded === "object") {
-              termData = embedded;
-            }
+              subjData.terms?.[termCandidates[0]] || subjData.terms?.[termCandidates[2]] ||
+              subjData.terms?.[String(term)] || subjData[`term${term}`] || subjData[`Term ${term}`];
+            if (embedded && typeof embedded === "object") termData = embedded;
           }
 
           if (!termData) continue;
 
-          const status = String(
-            termData.status ||
-            termData.approvalStatus ||
-            subjData.status ||
-            "DRAFT"
-          ).toUpperCase();
+          const status = String(termData.status || termData.approvalStatus || subjData.status || "DRAFT").toUpperCase();
           const isApproved = ["APPROVED", "SUBMITTED", "LOCKED", "FINAL", "CERTIFIED"].includes(status);
-          if (isApproved) approvedCount += 1;
-          else draftCount += 1;
+          if (isApproved) approvedCount += 1; else draftCount += 1;
 
           let scoreDocs = [];
           if (termSnap) {
-            try {
-              const scoresSnap = await getDocs(collection(termSnap.ref, "scores"));
-              scoreDocs = scoresSnap.docs.map(d => d.data() || {});
-            } catch (_) {
-              // Optional subcollection
+            for (const subCol of ["scores", "students", "learners"]) {
+              try {
+                const snap = await getDocs(collection(termSnap.ref, subCol));
+                if (!snap.empty) {
+                  scoreDocs = snap.docs.map(d => d.data() || {});
+                  break;
+                }
+              } catch (_) {}
             }
           }
 
@@ -594,33 +704,19 @@
             scoreDocs = termData.scores;
           } else if (!scoreDocs.length && termData.scores && typeof termData.scores === "object") {
             scoreDocs = Object.values(termData.scores);
+          } else if (!scoreDocs.length && Array.isArray(termData.students)) {
+            scoreDocs = termData.students;
           }
 
-          const comp = extractComponentAverages(termData, scoreDocs);
-          const gradeVals = scoreDocs.map(d => d.finalGrade ?? d.quarterlyGrade ?? d.grade ?? d.transmuted);
-          const avgGrade = avgNums(gradeVals) ?? termData.averageGrade ?? termData.average ?? 0;
-
-          const compVals = [comp.ST1, comp.ST2, comp.ST3, comp.TE].filter(v => typeof v === "number");
-          const passedPct = compVals.length
-            ? Number((compVals.reduce((a, b) => a + b, 0) / compVals.length).toFixed(1))
-            : Number(Math.min(100, Math.max(0, avgGrade)).toFixed(1));
-
-          const weakest = [
-            ["ST1", comp.ST1],
-            ["ST2", comp.ST2],
-            ["ST3", comp.ST3],
-            ["TE", comp.TE]
-          ].filter(([, v]) => typeof v === "number").sort((a, b) => a[1] - b[1])[0];
+          const metrics = extractECRMetrics(termData, scoreDocs);
+          console.debug(`[ECR Sync] ${subjectCode} Term ${term}:`, { status, scoreDocsCount: scoreDocs.length, metrics });
 
           records.push({
             subject: subjData.subjectName || subjData.subject || subjData.title || subjectCode,
             subjectCode,
             status,
             isApproved,
-            comp,
-            avgGrade: Number(avgGrade.toFixed(2)),
-            passedPct,
-            weakestLabel: weakest ? `${weakest[0]} (${weakest[1]}%)` : "ECR Approved Grade"
+            ...metrics
           });
         }
 
@@ -636,7 +732,18 @@
           if (!ok) return;
         }
 
-        const form23Data = records.map(r => ({
+        // Deduplicate subjects so duplicate doc IDs don't double-render
+        const dedupedMap = new Map();
+        for (const r of records) {
+          const key = normalizeSubjectKey(r.subject || r.subjectCode);
+          const existing = dedupedMap.get(key);
+          if (!existing || (r.avgGrade > 0 && existing.avgGrade === 0) || (r.isApproved && !existing.isApproved)) {
+            dedupedMap.set(key, r);
+          }
+        }
+        const finalRecords = Array.from(dedupedMap.values());
+
+        const form23Data = finalRecords.map(r => ({
           subject: r.subject,
           gradeLevel,
           melcs: 4,
@@ -647,11 +754,11 @@
           failed: Number(Math.max(0, 100 - r.passedPct).toFixed(1))
         }));
 
-        const form24Data = records.map(r => ({
+        const form24Data = finalRecords.map(r => ({
           subject: r.subject,
           section: sectionLabel,
           term: `Term ${term}`,
-          breakdown: `ST1:${r.comp.ST1 ?? "—"} / ST2:${r.comp.ST2 ?? "—"} / ST3:${r.comp.ST3 ?? "—"} / TE:${r.comp.TE ?? "—"}`,
+          breakdown: r.breakdown,
           average: r.avgGrade
         }));
 
@@ -665,7 +772,7 @@
         renderForm24(form24Data);
         updateSummaryFromForm23(form23Data);
         setBanner(
-          `<span>Synced from <strong>ECR</strong> (${approvedCount}/${records.length} approved/submitted) for Term ${esc(term)}. Click <strong>Save Changes</strong> to lock into ALO.</span>`,
+          `<span>Synced from <strong>ECR</strong> (${approvedCount}/${records.length} approved/submitted, ${finalRecords.length} unique subjects) for Term ${esc(term)}. Click <strong>Save Changes</strong> to lock into ALO.</span>`,
           draftCount === 0 ? "ok" : "warn"
         );
       } catch (e) {
