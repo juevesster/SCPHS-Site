@@ -74,7 +74,9 @@
     th { background: #f1f5f9; font-weight: 800; text-transform: uppercase; font-size: 10px; }
     .text-left { text-align: left; }
 
-    th.col-delete, td.col-delete { width: 44px; white-space: nowrap; }
+    .form23-table { table-layout: auto; width: 100%; }
+    .form23-table th.col-delete,
+    .form23-table td.col-delete { width: 44px; min-width: 44px; max-width: 44px; padding: 4px; white-space: nowrap; }
 
     td input { width: 100%; border: none; background: transparent; padding: 4px; font-family: inherit; font-size: 11px; text-align: center; outline: none; }
     td input:focus { background: #e0e7ff; border-radius: 4px; }
@@ -118,9 +120,6 @@
       td input { pointer-events: none; }
       .col-delete, th.col-delete { display: none !important; }
     }
-    .form23-table { table-layout: auto; width: 100%; }
-.form23-table th.col-delete,
-.form23-table td.col-delete { width: 44px; min-width: 44px; max-width: 44px; padding: 4px; }
   </style>
 </head>
 <body>
@@ -173,7 +172,7 @@
 
       <!-- FORM 23 -->
       <div class="table-wrapper">
-        <table>
+        <table class="form23-table">
           <colgroup>
             <col style="width: 14%;">
             <col style="width: 8%;">
@@ -694,15 +693,18 @@
           if (isApproved) approvedCount += 1; else draftCount += 1;
 
           let scoreDocs = [];
+          const subColCounts = {};
           if (termSnap) {
-            for (const subCol of ["scores", "students", "learners", "entries", "rows", "grades", "records"]) {
+            for (const subCol of ["scores", "students", "learners", "entries", "rows", "grades", "records", "items", "assessments"]) {
               try {
                 const snap = await getDocs(collection(termSnap.ref, subCol));
-                if (!snap.empty) {
+                subColCounts[subCol] = snap.size;
+                if (!scoreDocs.length && !snap.empty) {
                   scoreDocs = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
-                  break;
                 }
-              } catch (_) {}
+              } catch (_) {
+                subColCounts[subCol] = "err";
+              }
             }
           }
 
@@ -720,38 +722,22 @@
           }
 
           const metrics = extractECRMetrics(termData, scoreDocs);
-          const subColCounts = {};
-if (termSnap) {
-  for (const subCol of ["scores", "students", "learners", "entries", "rows", "grades", "records", "items", "assessments"]) {
-    try {
-      const snap = await getDocs(collection(termSnap.ref, subCol));
-      subColCounts[subCol] = snap.size;
-      if (!scoreDocs.length && !snap.empty) {
-        scoreDocs = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
-      }
-    } catch (_) {
-      subColCounts[subCol] = "err";
-    }
-  }
-}
+          const termShapes = Object.fromEntries(
+            Object.entries(termData || {}).map(([k, v]) => [
+              k,
+              Array.isArray(v) ? `array(${v.length})` : v && typeof v === "object" ? `obj(${Object.keys(v).length})` : typeof v
+            ])
+          );
 
-console.info(`[ECR Inspect] ${subjectCode} Term ${term}:`, {
-  termDocId: termSnap?.id || null,
-  status,
-  termKeys: Object.keys(termData || {}),
-  subColCounts,
-  scoreDocsCount: scoreDocs.length,
-  sampleScore: scoreDocs[0] || null,
-  metrics
-});
-
-const loadedCount = finalRecords.filter(r => r.hasScores).length;
-setBanner(
-  `<span>Synced from <strong>ECR</strong> (${approvedCount}/${records.length} approved, ${loadedCount}/${finalRecords.length} with scores) for Term ${esc(term)}.` +
-  (loadedCount === 0 ? ` Check Console for <code>[ECR Inspect]</code> to see where student rows are stored.` : ` Click <strong>Save Changes</strong> to lock into ALO.`) +
-  `</span>`,
-  loadedCount > 0 && draftCount === 0 ? "ok" : "warn"
-);
+          console.info(`[ECR Inspect] ${subjectCode} Term ${term}:`, {
+            termDocId: termSnap?.id || null,
+            status,
+            termShapes,
+            subColCounts,
+            scoreDocsCount: scoreDocs.length,
+            sampleScore: scoreDocs[0] || null,
+            metrics
+          });
 
           records.push({
             subject: subjData.subjectName || subjData.subject || subjData.title || subjectCode,
@@ -783,6 +769,7 @@ setBanner(
           }
         }
         const finalRecords = Array.from(dedupedMap.values());
+        const loadedCount = finalRecords.filter(r => r.hasScores).length;
 
         const form23Data = finalRecords.map(r => ({
           subject: r.subject,
@@ -815,8 +802,12 @@ setBanner(
         renderForm24(form24Data);
         updateSummaryFromForm23(form23Data);
         setBanner(
-          `<span>Synced from <strong>ECR</strong> (${approvedCount}/${records.length} approved/submitted, ${finalRecords.length} unique subjects) for Term ${esc(term)}. Click <strong>Save Changes</strong> to lock into ALO.</span>`,
-          draftCount === 0 ? "ok" : "warn"
+          `<span>Synced from <strong>ECR</strong> (${approvedCount}/${records.length} approved, ${loadedCount}/${finalRecords.length} with scores) for Term ${esc(term)}.` +
+          (loadedCount === 0
+            ? ` Check Console for <code>[ECR Inspect]</code> (<code>termShapes</code>) to see where student rows are stored.`
+            : ` Click <strong>Save Changes</strong> to lock into ALO.`) +
+          `</span>`,
+          loadedCount > 0 && draftCount === 0 ? "ok" : "warn"
         );
       } catch (e) {
         console.error("ECR sync error:", e);
